@@ -10,7 +10,7 @@ const base: NotificationRow = {
   type: "level_up",
   reference_id: "s1",
   title: "🎉 낭만송곳니님이 진화했어요!",
-  body: "시동러 → 꾸준러 · Lv.16",
+  body: "각성자 → 개척자 · Lv.16",
   read_at: null,
   created_at: new Date().toISOString(),
 };
@@ -18,11 +18,11 @@ const render = (over: Partial<NotificationRow> = {}) =>
   renderToStaticMarkup(<NotificationItem n={{ ...base, ...over }} onOpen={() => {}} />);
 
 describe("NotificationItem — 시안의 알림함 줄", () => {
-  it("진화 알림: 제목은 이모지 없이, 부제는 '시동러 → 꾸준러', 강조 줄이다", () => {
+  it("진화 알림: 제목은 이모지 없이, 부제는 '각성자 → 개척자', 강조 줄이다", () => {
     const h = render();
     expect(h).toContain("낭만송곳니님이 진화했어요!");
     expect(h).not.toContain("🎉 낭만송곳니"); // 앞 이모지는 아이콘 칸으로 옮겼다
-    expect(h).toContain("시동러 → 꾸준러 · Lv.16");
+    expect(h).toContain("각성자 → 개척자 · Lv.16");
     expect(h).toContain('data-highlight="true"');
     expect(h).toContain('data-kind="evolution"');
   });

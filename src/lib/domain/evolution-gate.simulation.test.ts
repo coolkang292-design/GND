@@ -79,7 +79,7 @@ describe.skipIf(process.env.EVOLUTION_GATE_SIMULATION !== "1")("진화 규칙 �
     const cell = (value: string | number | undefined) => String(value ?? "—").replace(/\|/g, "\\|").replace(/[\r\n]/g, " ");
     writeFileSync("docs/superpowers/evolution-gate-simulation-2026-11-13.md", [
       "# 진화 조건 읽기 전용 시뮬레이션", "", `측정: ${new Date().toISOString()}`, "",
-      "시동러까지 XP만 적용. 꾸준러부터 최소 N종목과 상위 N개 합/N의 평균 목표를 모두 평가한 초안이다.",
+      "각성자까지 XP만 적용. 개척자부터 최소 N종목과 상위 N개 합/N의 평균 목표를 모두 평가한 초안이다.",
       "실제 서버 규칙은 바꾸지 않았다. 현재 진행 중 단계의 참고 결과이며 최종 탈락 판정이 아니다.",
       "운동일은 현행 표시와 같은 완료·미삭제 세션 날짜 기준. 유산소는 정확히 같은 시간 또는 속도 조건만 비교했다.",
       "평균 목표·M의 정의·N 비율·습관/미션 조건은 운영 활성화 전 승인 대상이다. 계정 ID·인증 정보는 포함하지 않는다.", "",

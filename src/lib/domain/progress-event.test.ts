@@ -14,18 +14,18 @@ const evolution: ProgressEvent = {
   level: 16,
   prevLevel: 15,
   stage: 4,
-  stageName: "꾸준러",
+  stageName: "개척자",
   prevStage: 3,
-  prevStageName: "시동러",
+  prevStageName: "각성자",
 };
 const levelUp: ProgressEvent = {
   kind: "level_up",
   level: 5,
   prevLevel: 4,
   stage: 2,
-  stageName: "꿈틀러",
+  stageName: "도전자",
   prevStage: 2,
-  prevStageName: "꿈틀러",
+  prevStageName: "도전자",
 };
 
 describe("parseProgressEvent — DB가 준 값을 믿지 않고 모양을 확인한다", () => {
@@ -52,14 +52,14 @@ describe("parseProgressEvent — DB가 준 값을 믿지 않고 모양을 확인
   });
 });
 
-describe("roParticle — 단계 이름 뒤 조사 (꾸준러로 / 대장으로 / 전설로)", () => {
+describe("roParticle — 단계 이름 뒤 조사 (개척자로 / 개노답으로 / 전설로)", () => {
   it.each([
-    ["꾸준러", "로"], // 받침 없음
-    ["시동러", "로"],
-    ["불꽃러", "로"],
-    ["꿈틀러", "로"],
+    ["개척자", "로"], // 받침 없음
+    ["각성자", "로"],
+    ["정복자", "로"],
+    ["도전자", "로"],
     ["전설", "로"], // ㄹ 받침은 '로'
-    ["대장", "으로"], // ㅇ 받침
+    ["개노답", "으로"], // ㅂ 받침
     ["개노답", "으로"], // ㅂ 받침
   ])("%s → %s", (word, expected) => {
     expect(roParticle(word)).toBe(expected);
@@ -70,14 +70,14 @@ describe("roParticle — 단계 이름 뒤 조사 (꾸준러로 / 대장으로 /
   });
 });
 
-describe("progressBadgeText — 시안의 '꾸준러로 진화 / Lv.16 달성'", () => {
+describe("progressBadgeText — 시안의 '개척자로 진화 / Lv.16 달성'", () => {
   it("진화: 단계 이름을 강조 조각으로, 나머지는 '로 진화', 아래 줄은 'Lv.N 달성'", () => {
-    expect(progressBadgeText(evolution)).toEqual({ accent: "꾸준러", rest: "로 진화", sub: "Lv.16 달성" });
+    expect(progressBadgeText(evolution)).toEqual({ accent: "개척자", rest: "로 진화", sub: "Lv.16 달성" });
   });
 
-  it("받침 있는 단계도 맞는 조사를 쓴다 — 대장으로 진화", () => {
-    expect(progressBadgeText({ ...evolution, stage: 6, stageName: "대장" })).toEqual({
-      accent: "대장",
+  it("받침 있는 이름도 맞는 조사를 쓴다 — 개노답으로", () => {
+    expect(progressBadgeText({ ...evolution, stage: 1, stageName: "개노답" })).toEqual({
+      accent: "개노답",
       rest: "으로 진화",
       sub: "Lv.16 달성",
     });

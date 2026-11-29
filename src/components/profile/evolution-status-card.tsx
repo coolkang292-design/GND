@@ -397,7 +397,7 @@ export function EvolutionStatusView({
         <h3 className="mt-4 text-[14px] font-extrabold">다음엔 이렇게 진화해요</h3>
         <p className="mt-0.5 text-[11.5px] text-muted">
           {status.nextStage <= 3
-            ? "시동러까지는 경험치만으로 진화해요."
+            ? "각성자까지는 경험치만으로 진화해요."
             : separateGrowth ? "현재 진화는 경험치 기준이에요. 아래에서 성장 목표도 확인해 보세요."
             : `아래 ${cardCount}가지를 모두 채우면 진화할 수 있어요.`}
         </p>

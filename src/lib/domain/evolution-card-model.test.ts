@@ -92,10 +92,10 @@ describe("헤더·칸 막대", () => {
     expect(m.bigNote).toBe("목표를 크게 넘긴 조건 1개");
     expect(buildEvolutionCardModel(status({ conditions: [c("days", 71, 60, true)] })).bigNote).toBeNull();
   });
-  it("시동러까지(XP만)는 조건 수 문구 대신 짧은 헤더와 안내", () => {
+  it("각성자까지(XP만)는 조건 수 문구 대신 짧은 헤더와 안내", () => {
     const m = buildEvolutionCardModel(status({ mode: "xp_only", currentStage: 2, nextStage: 3, conditions: [c("xp", 10, 11, false)] }));
     expect(m.headline).toBe("진화 조건이 남았어요");
-    expect(m.sub).toBe("시동러까지는 경험치만으로 진화해요.");
+    expect(m.sub).toBe("각성자까지는 경험치만으로 진화해요.");
     expect(m.rows[0].hint).toMatch(/^마지막 조건이에요 · 1레벨 남았어요/);
   });
 });

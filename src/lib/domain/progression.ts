@@ -23,8 +23,8 @@ export interface LevelDefinition {
 }
 
 const STAGES: [StageKey, string][] = [
-  ["gaenodap", "개노답"], ["nuntteotgae", "꿈틀러"], ["ildanhagae", "시동러"],
-  ["mulgogagae", "꾸준러"], ["michyeobogae", "불꽃러"], ["paneuljjagae", "대장"],
+  ["gaenodap", "개노답"], ["nuntteotgae", "도전자"], ["ildanhagae", "각성자"],
+  ["mulgogagae", "개척자"], ["michyeobogae", "정복자"], ["paneuljjagae", "초월자"],
   ["jeonseorigae", "전설"],
 ];
 
@@ -56,11 +56,11 @@ export const MAX_LEVEL = 35;
  */
 export const STAGE_DESCRIPTIONS: Record<number, { name: string; desc: string }> = {
   1: { name: "개노답", desc: "생각만 많고 아직 안 움직여요. 여기가 출발선이에요. 작은 행동 하나가 탈출의 시작이에요." },
-  2: { name: "꿈틀러", desc: "드디어 몸이 반응해요. 작게라도 움직이기 시작했어요." },
-  3: { name: "시동러", desc: "완벽하지 않아도 일단 시작해요. 이제 멈추지 않아요." },
-  4: { name: "꾸준러", desc: "빠지지 않고 나와요. 운동이 습관으로 붙었어요." },
-  5: { name: "불꽃러", desc: "운동에 불이 붙었어요. 불꽃 연속 기록의 주인공이에요." },
-  6: { name: "대장", desc: "내 루틴을 직접 짜고 크루를 이끌어요." },
+  2: { name: "도전자", desc: "드디어 몸이 반응해요. 작게라도 움직이기 시작했어요." },
+  3: { name: "각성자", desc: "완벽하지 않아도 일단 시작해요. 이제 멈추지 않아요." },
+  4: { name: "개척자", desc: "빠지지 않고 나와요. 운동이 습관으로 붙었어요." },
+  5: { name: "정복자", desc: "운동에 불이 붙었어요. 불꽃 연속 기록의 주인공이에요." },
+  6: { name: "초월자", desc: "내 루틴을 직접 짜고 크루를 이끌어요." },
   7: { name: "전설", desc: "개노답을 완전히 탈출했어요. 운동이 곧 나예요." },
 };
 

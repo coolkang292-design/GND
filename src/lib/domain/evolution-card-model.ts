@@ -140,7 +140,7 @@ export function buildEvolutionCardModel(status: StageGateStatus): EvolutionCardM
   else headline = `조건 ${total}개 중 ${metCount}개를 채웠어요`;
 
   const sub = xpOnly
-    ? "시동러까지는 경험치만으로 진화해요."
+    ? "각성자까지는 경험치만으로 진화해요."
     : "경험치와 운동 습관을 채우고, 성장 기록 또는 아래 대체 경로 중 하나를 채우면 진화해요.";
 
   return {

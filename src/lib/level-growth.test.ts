@@ -96,7 +96,7 @@ describe("getMyStageGrowth", () => {
     const result = await getMyStageGrowth({ userId: "me", level: 21, currentStage: 3 });
     expect(t.hist.calls).toContainEqual({ method: "in", args: ["level", [11, 6]] });
     expect(result.stageIndex).toBe(3);
-    expect(result.stageName).toBe("시동러");
+    expect(result.stageName).toBe("각성자");
   });
   it("유산소 성장을 위해 거리도 읽되 본인 기록 필터를 유지한다", async () => {
     const t = wire(HISTORY);
@@ -129,7 +129,7 @@ describe("getMyStageGrowth", () => {
   it("현재 단계 진입 행이 없으면 no_baseline — 수치를 지어내지 않는다", async () => {
     const t = wire([{ level: 11, entered_at: PREV_ENTERED }]);
     const r = await getMyStageGrowth({ userId: "me", level: 18 });
-    expect(r).toEqual({ state: "no_baseline", level: 18, stageIndex: 4, stageName: "꾸준러" });
+    expect(r).toEqual({ state: "no_baseline", level: 18, stageIndex: 4, stageName: "개척자" });
     expect(t.sessionCalls).toHaveLength(0);
   });
 
@@ -216,7 +216,7 @@ describe("getMyStageGrowth", () => {
     const r = await getMyStageGrowth({ userId: "me", level: 18 });
     if (r.state !== "ready") throw new Error("ready가 아니다");
     expect(r.stageIndex).toBe(4);
-    expect(r.stageName).toBe("꾸준러");
+    expect(r.stageName).toBe("개척자");
     expect(r.enteredAt).toBe(ENTERED);
     expect(r.summary.growths).toHaveLength(1);
     expect(r.summary.growths[0].exerciseKey).toBe("벤치");

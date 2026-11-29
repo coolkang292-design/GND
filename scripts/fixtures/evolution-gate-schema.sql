@@ -16,7 +16,7 @@ create table public.user_progress(user_id uuid primary key references auth.users
 create table public.level_definitions(level smallint primary key, required_total_xp int,
   stage_index smallint, stage_name text, reward_key text, reward_label text);
 insert into public.level_definitions
-select n, xp, ceil(n/5.0), (array['개노답','꿈틀러','시동러','꾸준러','불꽃러','대장','전설'])[ceil(n/5.0)::int],
+select n, xp, ceil(n/5.0), (array['개노답','도전자','각성자','개척자','정복자','초월자','전설'])[ceil(n/5.0)::int],
   case when n=21 then 'test_reward' end, case when n=21 then '21레벨 혜택' end
 from unnest(array[0,200,400,600,800,1000,1400,1800,2200,2600,3000,3600,4200,4800,5400,6000,6800,7600,8400,9200,10000,11000,12000,13000,14000,15000,16200,17400,18600,19800,21000,22250,23500,24750,26000]) with ordinality a(xp,n);
 create table public.xp_transactions(id uuid primary key default gen_random_uuid(), user_id uuid,

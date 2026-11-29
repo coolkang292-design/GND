@@ -38,7 +38,7 @@ export function StageCarousel({
       </div>
       <p className="mt-0.5 text-[11px] text-muted">
         {gated
-          ? "시동러까지는 경험치로, 꾸준러부터는 진화 조건을 채워야 해요. 총 7단계."
+          ? "각성자까지는 경험치로, 개척자부터는 진화 조건을 채워야 해요. 총 7단계."
           : "레벨 5개마다 한 단계씩 진화해요. 총 7단계."}
       </p>
 

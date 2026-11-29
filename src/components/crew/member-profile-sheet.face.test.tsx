@@ -35,7 +35,7 @@ import { evaluateEvolution } from "@/lib/domain/evolution";
 
 function profile(over: Record<string, unknown> = {}) {
   return {
-    totalXp: 8040, currentLevel: 18, currentStage: 4, stageName: "꾸준러",
+    totalXp: 8040, currentLevel: 18, currentStage: 4, stageName: "개척자",
     characterPath: "/characters/char-4.png", characterVariant: "male",
     nextLevelRequiredXp: 8400, xpToNextLevel: 360, levelProgressPercent: 60,
     badges: [], joinedAt: null, levelUps: [], workoutCount: 0, totalMinutes: 0,
@@ -105,7 +105,7 @@ describe("프로필 시트 얼굴 아바타 — 우선순위: 사진 > 진화 �
 
   it("직접 올린 사진이 있으면 사진이 우선이다 (얼굴 이미지는 안 뜬다)", async () => {
     const { container } = open({ avatarUrl: "https://cdn.example/me.jpg" });
-    await screen.findByText(/꾸준러/);
+    await screen.findByText(/개척자/);
     expect(faceImg(container)).toBeNull();
     expect(container.querySelector('img[src="https://cdn.example/me.jpg"]')).not.toBeNull();
   });
@@ -147,7 +147,7 @@ describe("내 프로필 시트 — 다음 진화 현황", () => {
     mine.unmount();
 
     open({ avatarUrl: "🧔", own: false });
-    await screen.findByText(/꾸준러/);
+    await screen.findByText(/개척자/);
     expect(screen.queryByText("다음엔 이렇게 진화해요")).toBeNull();
   });
 });

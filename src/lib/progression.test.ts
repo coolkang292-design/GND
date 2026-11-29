@@ -19,19 +19,19 @@ beforeEach(() => {
   });
 });
 describe("실제 단계 표시 — XP 레벨과 분리", () => {
-  it("본인 Lv.21·서버4단계면 꾸준러 이미지 유지", async () => {
+  it("본인 Lv.21·서버4단계면 개척자 이미지 유지", async () => {
     const result = await getProgressSummary();
     expect(result.currentLevel).toBe(21);
     expect(result.currentStage).toBe(4);
-    expect(result.stageName).toBe("꾸준러");
+    expect(result.stageName).toBe("개척자");
     expect(result.characterPath).toBe("/characters/char-4.png");
   });
-  it("크루원 Lv.21·서버4단계도 꾸준러로 표시", async () => {
+  it("크루원 Lv.21·서버4단계도 개척자로 표시", async () => {
     mocks.rpc.mockResolvedValue({ data: { totalXp: 10000, currentStage: 4 }, error: null });
     const result = await getCrewMemberProfile("crew");
     expect(result.currentLevel).toBe(21);
     expect(result.currentStage).toBe(4);
-    expect(result.stageName).toBe("꾸준러");
+    expect(result.stageName).toBe("개척자");
     expect(result.characterPath).toBe("/characters/char-4.png");
   });
 });

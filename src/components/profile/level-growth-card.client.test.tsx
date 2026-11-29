@@ -23,7 +23,7 @@ const ready = (growths: unknown[]) => ({
   state: "ready",
   level: 17,
   stageIndex: 4,
-  stageName: "꾸준러",
+  stageName: "개척자",
   enteredAt: "2026-11-01T00:00:00Z",
   summary: {
     growths,
@@ -52,7 +52,7 @@ describe("LevelGrowthCard", () => {
       ready([growth("A", 40), growth("B", 30), growth("C", 20), growth("D", 10)]),
     );
     render(<LevelGrowthCard userId="me" level={17} />);
-    await waitFor(() => expect(screen.getByText("내 성장 · 4단계 꾸준러")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("내 성장 · 4단계 개척자")).toBeDefined());
     expect(screen.getAllByTestId("growth-record")).toHaveLength(3);
     const toggle = screen.getByTestId("growth-toggle");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");

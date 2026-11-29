@@ -97,7 +97,7 @@ describe("오늘의 진화 미션", () => {
 
   it("못 채운 조건을 서버 판정 그대로 보여 준다 (최근 운동은 진화 뒤 새로 센 값)", () => {
     const m = buildEvolutionMission({ status: baseStatus, baselines, todayKey: "2026-11-22" })!;
-    expect(m.nextStageName).toBe("대장");
+    expect(m.nextStageName).toBe("초월자");
     expect(m.rows.map((r) => r.key)).toEqual(["xp", "weeks", "recent", "growth_count", "growth_average", "steady"]);
     expect(m.rows.find((r) => r.key === "recent")!.valueText).toBe("2일 → 8일");
     expect(m.growthRequired).toBe(8);

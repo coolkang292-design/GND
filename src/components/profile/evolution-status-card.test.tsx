@@ -40,7 +40,7 @@ describe("EvolutionStatusView — 쉬운 말", () => {
     });
     const html = renderToStaticMarkup(<EvolutionStatusView status={status} />);
     expect(html).toContain("다음엔 이렇게 진화해요");
-    expect(html).toContain("5단계 불꽃러");
+    expect(html).toContain("5단계 정복자");
     expect(html).toContain("경험치 레벨");
     expect(html).toContain("운동한 날");
     expect(html).toContain("운동을 시작한 지");
@@ -79,7 +79,7 @@ describe("EvolutionStatusView — 쉬운 말", () => {
     expect(growth.tips![0]).toContain("벤치프레스: 4번 기록했어요 → 2번만 더 하면 잴 수 있어요");
   });
 
-  it("시동러 진입까지는 XP만 표시하고 습관·성장 조건을 요구하지 않는다", () => {
+  it("각성자 진입까지는 XP만 표시하고 습관·성장 조건을 요구하지 않는다", () => {
     const early: ExerciseGrowth = { ...bench, dayCount: 2, growthPct: null };
     const unmet = evaluateEvolution({
       totalXp: 3000, currentStage: 2, today: TODAY, workoutDays: days(30, 120),
@@ -87,7 +87,7 @@ describe("EvolutionStatusView — 쉬운 말", () => {
     });
     expect(unmet.conditions.map(c => c.key)).toEqual(["xp"]);
     const html = renderToStaticMarkup(<EvolutionStatusView status={unmet} />);
-    expect(html).toContain("시동러까지는 경험치만으로 진화해요");
+    expect(html).toContain("각성자까지는 경험치만으로 진화해요");
     expect(html).not.toContain("운동 습관");
     expect(html).not.toContain("예전의 나 기록 만들기");
 

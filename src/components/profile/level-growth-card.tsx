@@ -83,7 +83,7 @@ export function LevelGrowthView({
       <p className="mt-1 text-[11px] text-muted">기구가 바뀌면 기구가 표시된 다른 종목 이름으로 기록해 주세요.</p>
 
       {goal.mode === "xp_only" && (
-        <p className="mt-3 text-[12px] font-bold text-accent">시동러까지는 경험치만으로 진화해요.</p>
+        <p className="mt-3 text-[12px] font-bold text-accent">각성자까지는 경험치만으로 진화해요.</p>
       )}
       {goal.mode === "growth_preview" && score && (
         <div className="mt-3 rounded-2xl border border-accent/30 bg-accent-weak/30 p-3" data-testid="growth-goal-preview">

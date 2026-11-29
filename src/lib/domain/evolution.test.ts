@@ -39,7 +39,7 @@ describe("daysBetween", () => {
 });
 
 describe("evaluateEvolution — 3중 조건", () => {
-  it("꿈틀러 진입은 운동일수가 부족해도 XP만 충족하면 가능", () => {
+  it("도전자 진입은 운동일수가 부족해도 XP만 충족하면 가능", () => {
     const s = evaluateEvolution({
       totalXp: XP_FOR.lv6, currentStage: 1, today: TODAY,
       workoutDays: days(5, 40), growth: NO_GROWTH,
@@ -161,7 +161,7 @@ describe("evaluateEvolution — 3중 조건", () => {
     expect(s.allMet).toBe(false);
   });
 
-  it("시동러 진입도 성장 기준이 없어도 XP만 충족하면 가능", () => {
+  it("각성자 진입도 성장 기준이 없어도 XP만 충족하면 가능", () => {
     const s = evaluateEvolution({
       totalXp: XP_FOR.lv11, currentStage: 2, today: TODAY,
       workoutDays: days(18, 100), growth: growth(null, 0),

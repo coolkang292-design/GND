@@ -59,7 +59,7 @@ describe("CurrentStageCard", () => {
 describe("LevelRewards — 修正2 준비 중 혜택", () => {
   it("XP 레벨이 높아도 실제 단계보다 높은 캐릭터는 해금됐다고 쓰지 않는다", () => {
     const html=renderToStaticMarkup(<LevelRewards currentLevel={21} currentStage={4} gated defaultShowAll
-      rewards={[{level:21,rewardKey:"stage_evolve_5",rewardLabel:"불꽃러 캐릭터 진화",rewardStatus:"active"},
+      rewards={[{level:21,rewardKey:"stage_evolve_5",rewardLabel:"정복자 캐릭터 진화",rewardStatus:"active"},
         {level:21,rewardKey:"other_xp_reward",rewardLabel:"경험치 보상",rewardStatus:"active"}]}
       unlocks={new Set(["stage_evolve_5","other_xp_reward"])} />);
     expect(html).toContain("진화 조건 충족 시");
@@ -117,10 +117,10 @@ describe("LevelRewards — 修正2 준비 중 혜택", () => {
 describe("NextStagePreview", () => {
   it("타임라인의 잘린 첫 행을 진화 시점으로 표시하지 않는다", () => {
     const html = renderToStaticMarkup(<GrowthTimeline currentLevel={21} totalXp={10000} currentStage={4} />);
-    expect(html).not.toContain("꾸준러 진화 완료");
-    expect(html).toContain("불꽃러 진화 목표");
+    expect(html).not.toContain("개척자 진화 완료");
+    expect(html).toContain("정복자 진화 목표");
   });
-  it("서버 관문이 켜진 꾸준러 이후는 XP만으로 해금한다고 쓰지 않는다", () => {
+  it("서버 관문이 켜진 개척자 이후는 XP만으로 해금한다고 쓰지 않는다", () => {
     const html = renderToStaticMarkup(<NextStagePreview currentStage={4} totalXp={10000} gated />);
     expect(html).toContain("Lv.21 이상 + 진화 조건");
     expect(html).not.toContain("달성 시 해금");
@@ -129,7 +129,7 @@ describe("NextStagePreview", () => {
     const html = renderToStaticMarkup(
       <NextStagePreview currentStage={1} totalXp={740} />,
     );
-    expect(html).toContain("꿈틀러");
+    expect(html).toContain("도전자");
     expect(html).toContain("Lv.6 달성 시 해금");
     expect(html).toContain("260 XP 남음"); // 1000 - 740
   });
@@ -157,7 +157,7 @@ describe("GrowthTimeline", () => {
     const html = renderToStaticMarkup(
       <GrowthTimeline currentLevel={4} totalXp={740} />,
     );
-    expect(html).toContain("꿈틀러 진화"); // Lv.6
+    expect(html).toContain("도전자 진화"); // Lv.6
   });
 });
 
@@ -168,11 +168,11 @@ describe("StageGuideSheet — '7단계 안내'가 실제로 설명한다", () =>
     );
     for (const name of [
       "개노답",
-      "꿈틀러",
-      "시동러",
-      "꾸준러",
-      "불꽃러",
-      "대장",
+      "도전자",
+      "각성자",
+      "개척자",
+      "정복자",
+      "초월자",
       "전설",
     ]) {
       expect(html).toContain(name);
@@ -188,7 +188,7 @@ describe("StageGuideSheet — '7단계 안내'가 실제로 설명한다", () =>
       <StageGuideSheet currentStage={1} totalXp={110} onClose={() => {}} />,
     );
     expect(html).toContain("현재");
-    expect(html).toContain("890 XP 남음"); // 꿈틀러 1000 - 110
+    expect(html).toContain("890 XP 남음"); // 도전자 1000 - 110
   });
 
   it("접근성: dialog 역할과 제목 연결", () => {
@@ -205,7 +205,7 @@ describe("StageGuideSheet — '7단계 안내'가 실제로 설명한다", () =>
 describe("StageCarousel", () => {
   it("서버 ON에서는 5레벨마다 자동 진화라고 쓰지 않는다", () => {
     const html=renderToStaticMarkup(<StageCarousel currentStage={4} gated onHelpClick={()=>{}}/>);
-    expect(html).not.toContain("레벨 5개마다");expect(html).toContain("꾸준러부터는 진화 조건");
+    expect(html).not.toContain("레벨 5개마다");expect(html).toContain("개척자부터는 진화 조건");
   });
   it("헤더 ? 버튼으로 안내를 열 수 있다", () => {
     const html = renderToStaticMarkup(

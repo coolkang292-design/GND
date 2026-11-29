@@ -6,7 +6,7 @@ import { characterSrc } from "@/lib/domain/character-variant";
 import { progressBadgeText, type ProgressEvent } from "@/lib/domain/progress-event";
 
 /**
- * 레벨업·진화 배지 — 시안 `피드 도착`의 "캐릭터 그림 + 꾸준러로 진화 / Lv.16 달성" (2026-11-20, 사용자 시안).
+ * 레벨업·진화 배지 — 시안 `피드 도착`의 "캐릭터 그림 + 개척자로 진화 / Lv.16 달성" (2026-11-20, 사용자 시안).
  *
  * 피드 카드의 **본문 줄**이다 — 숫자 줄·기록 갱신 줄과 같은 상자 톤. 사진 카드든 사진 없는 카드든 같은 자리·같은
  * 모양이다(사용자 지시 2026-11-20 "사진에 표시말고 사진 없는 카드처럼"). 처음엔 사진 위에 겹쳤는데 사진을 가려서

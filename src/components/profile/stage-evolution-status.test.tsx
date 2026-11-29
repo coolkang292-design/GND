@@ -25,7 +25,7 @@ const count = (h: string, re: RegExp) => (h.match(re) ?? []).length;
 describe("진화 카드 — 달성 타일·초과 배지·남은 조건 막대", () => {
   const h = html(mixed);
   it("헤더: 조건 5개 중 4개, 칸 막대, 크게 넘긴 조건 안내", () => {
-    expect(h).toContain("다음 진화 · 불꽃러");
+    expect(h).toContain("다음 진화 · 정복자");
     expect(h).toContain("조건 5개 중 4개를 채웠어요");
     expect(h).toContain('aria-label="조건 5개 중 4개"');
     expect(count(h, /data-testid="evo-segment"/g)).toBe(5);
@@ -93,9 +93,9 @@ describe("상태별", () => {
     expect(er).not.toContain("성장 종목");
     expect(er).not.toContain('data-testid="alternate-path"');
   });
-  it("시동러까지는 경험치만: 막대 줄 하나, 대체 경로·성장 없음", () => {
+  it("각성자까지는 경험치만: 막대 줄 하나, 대체 경로·성장 없음", () => {
     const x = html({ ...base, mode: "xp_only", currentStage: 2, nextStage: 3, conditions: [c("xp", 10, 11, false)] });
-    expect(x).toContain("시동러까지는 경험치만으로 진화해요");
+    expect(x).toContain("각성자까지는 경험치만으로 진화해요");
     expect(x).toContain("마지막 조건이에요 · 1레벨 남았어요");
     expect(x).not.toContain("alternate-path");
     expect(x).not.toContain("성장 종목");
@@ -103,7 +103,7 @@ describe("상태별", () => {
   it("6단계: 경과 주·최근 운동 타일과 미션형 대체 경로(면제 문구 없음)", () => {
     const s = html({ ...base, currentStage: 5, nextStage: 6, conditions: [c("xp", 26, 26, true), c("weeks", 30, 40, false), c("recent", 9, 8, true, { windowDays: 28 }), c("steady", 1, 2, false)],
       alternate: { kind: "steady", current: 1, required: 4, met: false, exemptsSteady: false } });
-    expect(s).toContain("다음 진화 · 대장");
+    expect(s).toContain("다음 진화 · 초월자");
     expect(s).toContain("최근 운동 28일");
     expect(s).toContain("+1일");
     expect(s).toContain("성장 대신 꾸준함");

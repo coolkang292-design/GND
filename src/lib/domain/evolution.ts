@@ -141,7 +141,7 @@ export function evaluateEvolution(input: EvolutionInput): EvolutionStatus {
     };
   }
 
-  // 사용자 결정(2026-11-13): 시동러까지는 기존 XP 진화. 꾸준러 진입부터 추가 조건.
+  // 사용자 결정(2026-11-13): 각성자까지는 기존 XP 진화. 개척자 진입부터 추가 조건.
   if (next <= 3) {
     const met = level >= req.minLevel;
     return { currentStage: input.currentStage, nextStage: next, level, allMet: met,

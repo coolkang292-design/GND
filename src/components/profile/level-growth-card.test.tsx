@@ -29,7 +29,7 @@ const ready = (s: StageGrowth): StageGrowthResult => ({
   state: "ready",
   level: 17,
   stageIndex: 4,
-  stageName: "꾸준러",
+  stageName: "개척자",
   enteredAt: "2026-11-01T00:00:00Z",
   summary: s,
 });
@@ -60,15 +60,15 @@ describe("LevelGrowthView", () => {
     expect(out).toContain("상위 4종목 기준");
     expect(out).toContain("현재 진화는 경험치 기준이에요");
   });
-  it("시동러 진입까지는 성장 평균을 진화 조건으로 표시하지 않는다", () => {
+  it("각성자 진입까지는 성장 평균을 진화 조건으로 표시하지 않는다", () => {
     const r = ready(summary({ previousStageExerciseCount: 18, growths: [rec("벤치", 10)] }));
-    const out = html({ ...r, stageIndex: 2, stageName: "꿈틀러", level: 10 });
-    expect(out).toContain("시동러까지는 경험치만으로 진화해요");
+    const out = html({ ...r, stageIndex: 2, stageName: "도전자", level: 10 });
+    expect(out).toContain("각성자까지는 경험치만으로 진화해요");
     expect(out).not.toContain("진화 평가 평균");
   });
   it("제목은 단계 이름, 기준 문구, 성장한 종목 수 — 종합 %는 없다", () => {
     const out = html(ready(summary({ growths: [rec("벤치", 10), rec("스쿼트", 5)] })));
-    expect(out).toContain("내 성장 · 4단계 꾸준러");
+    expect(out).toContain("내 성장 · 4단계 개척자");
     expect(out).toContain("기준: 4단계에 들어올 때까지의 종목별 최고 기록");
     expect(out).toContain("성장한 운동 2종목");
     expect(out).toContain("+10.0%");

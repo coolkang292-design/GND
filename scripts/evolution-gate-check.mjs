@@ -100,13 +100,13 @@ try {
   await check('N0 입력은 계산 오류',async()=>await assert.rejects(score([],[],0),/invalid_required_count/));
   await fixture(1,0);
   await check('신규 사용자 시작단계 기준 생성',async()=>assert.equal((await one('select count(*)::int n from public.user_stage_history where user_id=$1',[A])).n,1));
-  await check('꿈틀러 XP만 진화',async()=>assert.equal((await xp(1000,'xp1')).newStage,2));
+  await check('도전자 XP만 진화',async()=>assert.equal((await xp(1000,'xp1')).newStage,2));
   uiFixtures.xp = await status();
-  await check('시동러 XP만 진화',async()=>assert.equal((await xp(2000,'xp2')).newStage,3));
-  await check('꾸준러는 XP만으로 통과 금지',async()=>assert.equal((await xp(3000,'xp3')).newStage,3));
+  await check('각성자 XP만 진화',async()=>assert.equal((await xp(2000,'xp2')).newStage,3));
+  await check('개척자는 XP만으로 통과 금지',async()=>assert.equal((await xp(3000,'xp3')).newStage,3));
   await check('원장 재송신 XP·진화·알림 중복 없음',async()=>{const n=(await one('select count(*)::int n from public.notifications')).n;assert.equal((await xp(3000,'xp3')).inserted,false);assert.equal((await one('select count(*)::int n from public.notifications')).n,n);});
   await fixture(1,0);
-  await check('대량 XP도 초기단계만 건너뛰고 꾸준러 보류',async()=>{const r=await xp(10000,'bulk');assert.equal(r.newStage,3);assert.equal(r.newLevel,21);assert.equal((await one('select count(*)::int n from public.user_unlocks')).n,1);assert.equal((await one('select count(*)::int n from public.notifications')).n,1);});
+  await check('대량 XP도 초기단계만 건너뛰고 개척자 보류',async()=>{const r=await xp(10000,'bulk');assert.equal(r.newStage,3);assert.equal(r.newLevel,21);assert.equal((await one('select count(*)::int n from public.user_unlocks')).n,1);assert.equal((await one('select count(*)::int n from public.notifications')).n,1);});
   await fixture();
   await check('M0은 N0 자동통과 금지',async()=>{const r=await status();assert.equal(r.state,'needs_baseline');assert.equal(r.requiredGrowthCount,null);});
   uiFixtures.preparing=await status();

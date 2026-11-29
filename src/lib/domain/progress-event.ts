@@ -1,8 +1,8 @@
 /**
  * 레벨업·진화 사건 — 피드 카드 배지와 알림함 줄이 같이 쓰는 순수 규칙 (0142·0143, 2026-11-20 사용자 시안).
  *
- * 시안: 알림함에 "낭만송곳니님이 진화했어요! / 시동러 → 꾸준러", 누르면 피드 카드 사진 위에 캐릭터 그림과
- * "꾸준러로 진화 / Lv.16 달성" 배지가 겹쳐 보인다.
+ * 시안: 알림함에 "낭만송곳니님이 진화했어요! / 각성자 → 개척자", 누르면 피드 카드 사진 위에 캐릭터 그림과
+ * "개척자로 진화 / Lv.16 달성" 배지가 겹쳐 보인다.
  *
  * ⚠️ 값은 DB(`workout_sessions.progress_event`)가 `notify_progress`로 써 준다. 화면이 레벨·단계를 다시
  *    계산하지 않는다 — 그 시점의 사실을 그대로 보여 주는 기록이다.
@@ -47,7 +47,7 @@ export function parseProgressEvent(raw: unknown): ProgressEvent | null {
 }
 
 /**
- * 단계 이름 뒤 조사 — "꾸준러**로** 진화", "대장**으로** 진화". 받침이 없거나 ㄹ이면 "로", 그 밖이면 "으로".
+ * 단계 이름 뒤 조사 — "개척자**로** 진화", "개노답**으로** 진화". 받침이 없거나 ㄹ이면 "로", 그 밖이면 "으로".
  * 한글이 아니면 "로"로 둔다.
  */
 export function roParticle(word: string): string {
@@ -59,7 +59,7 @@ export function roParticle(word: string): string {
 
 /**
  * 배지 문구 — 강조(단계 이름·레벨) / 나머지 / 아래 줄. 화면은 `accent`만 색을 입힌다.
- *   진화   : 꾸준러 + "로 진화"      / "Lv.16 달성"
+ *   진화   : 개척자 + "로 진화"      / "Lv.16 달성"
  *   레벨업 : "Lv.5" + " 레벨업"      / "Lv.4 → Lv.5"
  */
 export function progressBadgeText(e: ProgressEvent): { accent: string; rest: string; sub: string } {

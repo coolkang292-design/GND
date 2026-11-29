@@ -134,9 +134,9 @@ describe("FeedItemCard — 레벨업·진화 표시 (0142, 2026-11-20)", () => {
   });
 
   it("사진 카드에도 진화 문구가 보인다 — 알림이 가리키는 게시물이 사진 카드여도 표시가 있다", () => {
-    const html = render(withNote("https://example.com/workout.jpg", "🎉 시동러 단계로 진화! (Lv.5)"));
+    const html = render(withNote("https://example.com/workout.jpg", "🎉 각성자 단계로 진화! (Lv.5)"));
     expect(html).toContain('data-testid="feed-progress-note"');
-    expect(html).toContain("🎉 시동러 단계로 진화! (Lv.5)");
+    expect(html).toContain("🎉 각성자 단계로 진화! (Lv.5)");
   });
 
   it("레벨업·진화가 없으면 표시가 없다 (부정 확인)", () => {
@@ -154,11 +154,11 @@ describe("FeedItemCard — 레벨업·진화 표시 (0142, 2026-11-20)", () => {
 
 describe("FeedItemCard — 캐릭터 진화 배지 (0143, 시안 '피드 도착')", () => {
   const event = {
-    kind: "evolution" as const, level: 16, prevLevel: 15, stage: 4, stageName: "꾸준러", prevStage: 3, prevStageName: "시동러",
+    kind: "evolution" as const, level: 16, prevLevel: 15, stage: 4, stageName: "개척자", prevStage: 3, prevStageName: "각성자",
   };
   const withEvent = (photoUrl: string | null) => ({
     ...feedItem(photoUrl),
-    progressNote: "🎉 꾸준러 단계로 진화! (Lv.16)",
+    progressNote: "🎉 개척자 단계로 진화! (Lv.16)",
     progressEvent: event,
   });
   const render = (item: ReturnType<typeof feedItem>) =>
@@ -167,7 +167,7 @@ describe("FeedItemCard — 캐릭터 진화 배지 (0143, 시안 '피드 도착'
   it("사진 카드도 사진 위가 아니라 본문(숫자 줄 아래)에 배지가 나온다 — 사진 없는 카드와 같은 모양", () => {
     const h = render(withEvent("https://example.com/workout.jpg"));
     expect(h.match(/data-testid="progress-badge"/g)).toHaveLength(1); // 배지는 한 번만
-    expect(h).toContain("꾸준러");
+    expect(h).toContain("개척자");
     expect(h).toContain("Lv.16 달성");
     // 사진 위에 겹치는 래퍼가 없다 (부정 확인)
     expect(h).not.toContain("absolute inset-x-0 top-[72px]");
@@ -180,7 +180,7 @@ describe("FeedItemCard — 캐릭터 진화 배지 (0143, 시안 '피드 도착'
 
   it("사진 없는 카드: 본문에 같은 배지(inline)가 들어간다", () => {
     const h = render(withEvent(null));
-    expect(h).toContain("꾸준러");
+    expect(h).toContain("개척자");
     expect(h).toContain("Lv.16 달성");
     expect(h.match(/data-testid="progress-badge"/g)).toHaveLength(1);
     expect(h).not.toContain("feed-progress-note");

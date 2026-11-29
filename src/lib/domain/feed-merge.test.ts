@@ -223,12 +223,12 @@ describe("mergeSameDayFeed — 레벨업·진화 표시(progressNote, 0142)", ()
   it("두 운동에 각각 있으면 ' / '로 이어 붙이고 같은 문구는 한 번만 쓴다", () => {
     const merged = mergeSameDayFeed(
       [
-        item("late", "a", A_EVENING, { progressNote: "🎉 시동러 단계로 진화! (Lv.5)" }),
+        item("late", "a", A_EVENING, { progressNote: "🎉 각성자 단계로 진화! (Lv.5)" }),
         item("early", "a", A_MORNING, { progressNote: "⬆️ Lv.4 → Lv.5 레벨업" }),
       ],
       TZ,
     );
-    expect(merged[0].progressNote).toBe("⬆️ Lv.4 → Lv.5 레벨업 / 🎉 시동러 단계로 진화! (Lv.5)");
+    expect(merged[0].progressNote).toBe("⬆️ Lv.4 → Lv.5 레벨업 / 🎉 각성자 단계로 진화! (Lv.5)");
     const same = mergeSameDayFeed(
       [item("l", "a", A_EVENING, { progressNote: "x" }), item("e", "a", A_MORNING, { progressNote: "x" })],
       TZ,
@@ -243,8 +243,8 @@ describe("mergeSameDayFeed — 레벨업·진화 표시(progressNote, 0142)", ()
 });
 
 describe("mergeSameDayFeed — 레벨업·진화 배지 값(progressEvent, 0143)", () => {
-  const lv = { kind: "level_up" as const, level: 5, prevLevel: 4, stage: 2, stageName: "꿈틀러", prevStage: 2, prevStageName: "꿈틀러" };
-  const ev = { kind: "evolution" as const, level: 6, prevLevel: 5, stage: 3, stageName: "시동러", prevStage: 2, prevStageName: "꿈틀러" };
+  const lv = { kind: "level_up" as const, level: 5, prevLevel: 4, stage: 2, stageName: "도전자", prevStage: 2, prevStageName: "도전자" };
+  const ev = { kind: "evolution" as const, level: 6, prevLevel: 5, stage: 3, stageName: "각성자", prevStage: 2, prevStageName: "도전자" };
 
   it("같은 날 두 운동에 각각 있으면 더 큰 사건(진화) 하나만 배지로 남는다", () => {
     const merged = mergeSameDayFeed(

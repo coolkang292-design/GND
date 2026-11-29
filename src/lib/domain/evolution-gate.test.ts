@@ -14,14 +14,14 @@ const week = (w: number, ...dow: number[]) => dow.map(d => day(w * 7 + d));
 const weeks = (pattern: number[]) => pattern.flatMap((n, w) => week(w, ...Array.from({ length: n }, (_, i) => i * 2)));
 
 describe("진화 성장 목표", () => {
-  it.each([1, 2])("현재%d단계는 시동러까지 XP만으로 진화", current => {
+  it.each([1, 2])("현재%d단계는 각성자까지 XP만으로 진화", current => {
     expect(getStageGrowthGoal(current, null)).toMatchObject({ mode: "xp_only" });
   });
-  it("시동러→꾸준러 진입부터 M18의15%=3종목·평균3%", () => {
+  it("각성자→개척자 진입부터 M18의15%=3종목·평균3%", () => {
     expect(getStageGrowthGoal(3, 18)).toMatchObject({ mode: "growth_preview", nextStage: 4,
       requiredCount: 3, averageTargetPct: 3 });
   });
-  it("꾸준러→불꽃러는4종목·평균5%, 대장 25%·+8%, 전설 30%·+10%", () => {
+  it("개척자→정복자는4종목·평균5%, 초월자 25%·+8%, 전설 30%·+10%", () => {
     expect(getStageGrowthGoal(4, 18)).toMatchObject({ requiredCount: 4, averageTargetPct: 5 });
     expect(getStageGrowthGoal(5, 18)).toMatchObject({ requiredCount: 5, averageTargetPct: 8 });
     expect(getStageGrowthGoal(6, 18)).toMatchObject({ requiredCount: 6, averageTargetPct: 10 });

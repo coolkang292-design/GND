@@ -9,10 +9,10 @@ vi.mock("@/lib/character-faces", () => ({ useCharacterFace: () => face.src }));
 import { ProgressBadge } from "./progress-badge";
 
 const evolution: ProgressEvent = {
-  kind: "evolution", level: 16, prevLevel: 15, stage: 4, stageName: "꾸준러", prevStage: 3, prevStageName: "시동러",
+  kind: "evolution", level: 16, prevLevel: 15, stage: 4, stageName: "개척자", prevStage: 3, prevStageName: "각성자",
 };
 const levelUp: ProgressEvent = {
-  kind: "level_up", level: 5, prevLevel: 4, stage: 2, stageName: "꿈틀러", prevStage: 2, prevStageName: "꿈틀러",
+  kind: "level_up", level: 5, prevLevel: 4, stage: 2, stageName: "도전자", prevStage: 2, prevStageName: "도전자",
 };
 // next/image가 그림 주소를 %2F로 감싸서 내보낸다 — 슬래시만 되돌려 경로를 읽는다 (HTML 전체를 해독하면 `%` 클래스에서 깨진다)
 const html = (event: ProgressEvent) =>
@@ -22,11 +22,11 @@ beforeEach(() => {
   face.src = null;
 });
 
-describe("ProgressBadge — 시안의 '캐릭터 + 꾸준러로 진화 / Lv.16 달성'", () => {
+describe("ProgressBadge — 시안의 '캐릭터 + 개척자로 진화 / Lv.16 달성'", () => {
   it("진화: 단계 이름 + '로 진화' + 'Lv.16 달성'", () => {
     const h = html(evolution);
     expect(h).toContain('data-testid="progress-badge"');
-    expect(h).toContain("꾸준러");
+    expect(h).toContain("개척자");
     expect(h).toContain("로 진화");
     expect(h).toContain("Lv.16 달성");
   });
