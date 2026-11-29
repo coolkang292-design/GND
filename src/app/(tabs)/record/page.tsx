@@ -253,6 +253,7 @@ import {
 } from "@/lib/domain/session-flow";
 import { dayKey, resolveTimeZone, DEFAULT_TIMEZONE } from "@/lib/domain/time";
 import { getMyBadgeMetrics } from "@/lib/badges";
+import { loadCatalogCache, sameCatalog, saveCatalogCache } from "@/lib/catalog-cache";
 import { TodayStatusCard } from "@/components/record/today-status-card";
 import { Icon } from "@/components/ui/icon";
 import { CompletionHeroCard } from "@/components/record/completion-hero-card";
@@ -399,6 +400,8 @@ const EMPTY_PREVIOUS: ReadonlyMap<string, PreviousSet[]> = new Map();
 const PLAN_FLUSH_WAIT_MS = 1500;
 /** 고친 것을 모아서 쓰는 간격 — 이슈 #33 TASK-03의 500~800ms 안 */
 const PLAN_PUSH_DEBOUNCE_MS = 600;
+/** 앱 복귀 때 겹쳐 오는 focus·visibilitychange를 한 번의 챌린지 다시 읽기로 합치는 창 */
+const CHALLENGE_RELOAD_COALESCE_MS = 2000;
 
 /** 오늘 계획 자동 저장 상태 (이슈 #33 TASK-03) */
 type PlanSaveState = "idle" | "saving" | "saved" | "offline" | "error";
@@ -595,7 +598,14 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const [subTab, setSubTab] = useState<"workout" | "calendar">(() =>
     takeCalendarView() ? "calendar" : "workout",
   );
-  const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
+  // 다시 방문하면 이 폰에 남긴 종목 목록으로 바로 시작한다 (2026-11-29, `catalog-cache.ts`).
+  // 오늘 계획 첫 읽기가 종목 목록을 기다리므로(`runFirstPull`), 목록이 늦으면 계획 카드도 늦었다.
+  // 서버 목록은 아래 로드 이펙트가 늘 새로 받아 내용이 다를 때만 바꾼다.
+  const [catalog, setCatalog] = useState<CatalogExercise[]>(
+    () => loadCatalogCache(userId) ?? [],
+  );
+  /** 서버 목록을 한 번이라도 받았는가 — 그 뒤의 목록만 보관본으로 남긴다 */
+  const catalogFreshRef = useRef(false);
   const [groupId, setGroupId] = useState<string | null>(null);
   const [prevVolume, setPrevVolume] = useState<number | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -1239,7 +1249,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
           getLastCompletedWeightVolume(userId),
         ]);
         if (cancelled) return;
-        setCatalog(cat);
+        catalogFreshRef.current = true;
+        // 보관본과 같으면 그대로 둔다 — 새 배열로 바꾸면 목록을 쓰는 곳이 괜히 다시 돈다
+        setCatalog((current) => (sameCatalog(current, cat) ? current : cat));
+        saveCatalogCache(userId, cat);
         setGroupId(groups[0]?.id ?? null);
         setPrevVolume(prev);
       } catch {
@@ -1947,55 +1960,62 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * `head: true` 개수 질의라 행을 하나도 안 받는다. 실패하면 `false`로 남긴다 —
    * 못 읽었을 때 버튼을 띄우면 눌러도 빈 목록이 나온다.
    */
+  //
+  // 다섯 조회를 **한꺼번에** 보낸다 (2026-11-29). 예전엔 하나가 끝나야 다음 것을 보내서
+  // 가장 느린 것 하나가 아니라 다섯의 합만큼 걸렸다. 서로의 값을 쓰지 않으므로 순서가 필요 없다.
+  // 각자 끝나는 대로 자기 카드만 채우고, 하나가 실패해도 나머지는 그대로다.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const has = await hasCompletedHistory(userId);
+    const history = hasCompletedHistory(userId)
+      .then((has) => {
         if (!cancelled) setHasHistory(has);
-      } catch {
+      })
+      .catch(() => {
         // 기록 자체는 막지 않는다
-      }
-      try {
-        // ⚠️ 실패하면 `null`로 남긴다 — 카드만 안 그린다. 기록은 그대로 된다.
-        const rows = await getCompletedSessionMinutes(userId);
+      });
+    // ⚠️ 실패하면 `null`로 남긴다 — 카드만 안 그린다. 기록은 그대로 된다.
+    getCompletedSessionMinutes(userId)
+      .then((rows) => {
         if (!cancelled) setSessionMinutes(rows);
-      } catch {
+      })
+      .catch(() => {
         // 카드가 안 뜰 뿐이다
-      }
-      try {
-        const m = await getMyBadgeMetrics();
+      });
+    getMyBadgeMetrics()
+      .then((m) => {
         if (!cancelled)
           setCumulative({
             totalMinutes: m.total_minutes,
             volumeKg: m.weight_volume_kg,
             distanceMeters: m.cardio_distance_m,
           });
-      } catch {
+      })
+      .catch(() => {
         // 누적 카드만 안 뜬다
-      }
-      try {
-        const today = await getTodayCompletedSessions(
-          userId,
-          new Date(),
-          resolveTimeZone(),
-        );
+      });
+    getTodayCompletedSessions(userId, new Date(), resolveTimeZone())
+      .then((today) => {
         if (!cancelled) setTodaySessions(today);
-      } catch {
+      })
+      .catch(() => {
         // 오늘 한 운동 목록만 안 뜬다
-      }
-      try {
-        const facts = await getSuggestionFacts(userId);
+      });
+    // ⚠️ 제안 판단(`pickSuggestionKindWhenReady`)은 `hasHistory`도 읽는다. 예전엔 줄 서서 돌아
+    //    `hasHistory`가 언제나 먼저 섰다. 동시에 보내면 그 순서가 사라지므로 **이력 조회가
+    //    끝난 뒤에** 문을 연다 — 먼저 열면 이력 있는 사람에게 첫 방문 제안이 뜬다.
+    //    이력 조회가 실패해도 예전처럼 `false`로 두고 연다.
+    Promise.all([getSuggestionFacts(userId), history])
+      .then(([facts]) => {
         if (cancelled) return;
         setDidWorkoutToday(facts.didWorkoutToday);
         setLastSessionWasInterval(facts.lastSessionWasInterval);
         setSignedUpDayKey(facts.signedUpDayKey);
         // ⚠️ 세 값을 **다 세운 뒤에** 연다. 먼저 열면 반쯤 채워진 상태로 판단한다.
         setFactsReady(true);
-      } catch {
+      })
+      .catch(() => {
         // 못 읽으면 제안이 안 뜰 뿐이다 — 기록은 그대로 된다
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
@@ -2079,9 +2099,20 @@ function WorkoutScreen({ userId }: { userId: string }) {
         // 챌린지가 없거나 못 읽어도 기록은 그대로 돼야 한다
       }
     };
-    const onVisible = () => { if (document.visibilityState === "visible") void loadContexts(); };
-    const onFocus = () => { void loadContexts(); };
-    void loadContexts();
+    // 앱으로 돌아오면 `focus`와 `visibilitychange`가 거의 동시에 둘 다 온다 — 예전엔 한 번 돌아올 때
+    // 챌린지 목록 + 챌린지마다 목표를 **두 벌** 읽었다 (2026-11-29). 둘 중 하나만 오는 환경
+    // (데스크톱 창 전환 = focus만, 홈 화면 앱 = visibility만)도 있어 리스너는 둘 다 두고,
+    // 2초 안에 다시 온 요청만 합친다. 처음 읽기는 언제나 간다.
+    let lastLoadStartMs = Number.NEGATIVE_INFINITY;
+    const requestLoad = () => {
+      const now = Date.now();
+      if (now - lastLoadStartMs < CHALLENGE_RELOAD_COALESCE_MS) return;
+      lastLoadStartMs = now;
+      void loadContexts();
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") requestLoad(); };
+    const onFocus = () => { requestLoad(); };
+    requestLoad();
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -2961,7 +2992,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
   }): Promise<CatalogExercise | null> {
     try {
       const created = await createCustomExercise({ ...input, userId });
-      setCatalog((c) => [...c, created]);
+      setCatalog((c) => {
+        const next = [...c, created];
+        // 새로 만든 종목은 보관본에도 바로 넣는다 — 다음 방문에 목록이 늦어도 고를 수 있다.
+        // 서버 목록을 아직 못 받았으면 남기지 않는다(보관본만으로 보관본을 덮지 않는다)
+        if (catalogFreshRef.current) saveCatalogCache(userId, next);
+        return next;
+      });
       return created; // 피커가 선택 목록에 담는다 — 추가는 '선택한 n개 추가'로
     } catch (e) {
       showToast(errorMessage(e));
