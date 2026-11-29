@@ -22,11 +22,25 @@ import { activeExerciseNamesLabel } from "@/lib/domain/social";
  * 탭하면 시트가 열리고 거기서 응원한다 — 트레이 자체에 버튼을 붙이면 한 줄로
  * 줄인 의미가 없어진다.
  */
-export function StoryTray() {
+export function StoryTray({
+  focusSessionId = null,
+}: {
+  /**
+   * 운동 시작 알림에서 온 세션 (2026-11-29) — 그 사람이 아직 운동 중이면 응원 시트를 바로 연다.
+   *
+   * ⚠️ 시트를 닫으면 다시 열지 않는다(`dismissedFocus`). 안 그러면 주소에 `?session=`이
+   *    남아 있는 한 닫기를 눌러도 곧바로 다시 뜬다. 다른 알림(다른 id)이 오면 다시 연다.
+   */
+  focusSessionId?: string | null;
+} = {}) {
   const { sessions, myUserId } = useActiveCrewSessions();
   const [openSessionId, setOpenSessionId] = useState<string | null>(null);
+  const [dismissedFocus, setDismissedFocus] = useState<string | null>(null);
+  const focused =
+    focusSessionId && focusSessionId !== dismissedFocus ? focusSessionId : null;
   // Derive from polled sessions so the open sheet does not freeze old exercise names.
-  const open = sessions.find((s) => s.sessionId === openSessionId) ?? null;
+  const open =
+    sessions.find((s) => s.sessionId === (openSessionId ?? focused)) ?? null;
 
   if (sessions.length === 0) return null;
 
@@ -70,7 +84,10 @@ export function StoryTray() {
         <StoryCheerSheet
           session={open}
           isMine={open.userId === myUserId}
-          onClose={() => setOpenSessionId(null)}
+          onClose={() => {
+            setOpenSessionId(null);
+            if (focused) setDismissedFocus(focused);
+          }}
         />
       )}
     </>

@@ -35,15 +35,18 @@ const CHALLENGE_DEEP_LINK_TYPES = new Set([
  *
  * ⚠️⚠️ **`cheer_received`를 여기 넣지 마라.** `send_cheer`는
  * `notify(..., c.id, ...)`로 **cheers 행 id**를 넘긴다 — 세션 id가 아니다.
- * 넣으면 존재하지 않는 게시물로 보내게 된다. 세션 id를 넘기는 것은
- * `notify_reaction`(`new.session_id`) · `record_beaten`(`p_session_id`) ·
- * `post_session_comment`(`p_session_id`) 셋뿐이다.
- * (응원은 애초에 **진행 중** 세션이라 게시물이 아직 없다 — `/feed`가 맞다.)
+ * 넣으면 존재하지 않는 게시물로 보내게 된다. 응원은 아래 `?cheer=`로 따로 보내고,
+ * 피드가 그 응원 행에서 세션을 찾는다 (2026-11-29).
+ *
+ * `workout_started`는 세션 id다(운영 920/920 일치, 2026-11-29 실측). 진행 중 세션이라
+ * 게시물이 아직 없을 수 있다 — 그 판단은 **누르는 순간 피드가** 한다(진행 중이면 응원 시트,
+ * 끝났으면 게시물). 주소는 "무엇"만 말하고, "어떻게 보일지"는 화면이 정한다.
  */
 const SESSION_DEEP_LINK_TYPES = new Set([
   "comment_received", // 0082
   "reaction_received",
   "record_beaten",
+  "workout_started", // 2026-11-29
   // 0142 — 크루원의 레벨업·진화. `notify_progress`가 그 사건을 일으킨 운동 게시물의 id를 넣는다.
   // 그 게시물에 `progress_note`("⬆️ Lv.4 → Lv.5 레벨업")가 붙어 피드 카드에 보인다.
   // ⚠️ 0142 이전 알림 143건과 크루에게 안 보이는(비공개) 운동의 알림은 `reference_id`가 없다 →
@@ -53,6 +56,9 @@ const SESSION_DEEP_LINK_TYPES = new Set([
 
 // 알림 유형별 푸시 탭 이동 목적지 (설계 §3)
 const PUSH_URL_BY_TYPE: Record<string, string> = {
+  // 2026-11-29 — 둘 다 예전엔 표에 없어서 `/home`으로 떨어졌다. id가 있으면 아래에서 붙는다.
+  workout_started: "/feed",
+  cheer_received: "/feed",
   reaction_received: "/feed",
   record_beaten: "/feed",
   // 0082 — 댓글. reference_id가 있으면 아래에서 `?session=`이 붙는다.
@@ -128,6 +134,10 @@ export function pushPayloadFor(notification: {
       deepLink = `/feed?session=${notification.referenceId}`;
     } else if (CHALLENGE_DEEP_LINK_TYPES.has(notification.type)) {
       deepLink = `/challenge?open=${notification.referenceId}`;
+    } else if (notification.type === "cheer_received") {
+      // 응원 행 id — 세션 id가 아니다. 피드가 `cheers`에서 세션을 찾는다(받는 사람은 그 행을 읽을 수 있다).
+      // 아직 운동 중이면 기록 탭(지금 하는 운동)으로, 끝났으면 내 게시물로 간다.
+      deepLink = `/feed?cheer=${notification.referenceId}`;
     }
   }
 

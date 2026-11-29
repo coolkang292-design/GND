@@ -144,6 +144,34 @@ describe("mergeSameDayFeed — 같은 사람·같은 날은 카드 하나", () =
     expect(m.thread.cheerTally).toEqual([{ type: "fire", count: 3 }]);
   });
 
+  /**
+   * 2026-11-29 — 둘째 운동에만 좋아요(또는 응원→좋아요)가 있으면 묶음 카드 하트가 꺼져 보였다.
+   * 대표 세션의 `myReactions`만 봤기 때문이다. 하트 숫자는 사람 수(`likers`)라 2가 아니라 1이다.
+   */
+  it("내 좋아요가 둘째 운동에만 있어도 묶음 카드 하트가 켜진다", () => {
+    const [m] = mergeSameDayFeed(
+      [
+        item("late", "a", A_EVENING, { likers: ["me"], myReactions: new Set(["like"]) }),
+        item("early", "a", A_MORNING, { likers: [], myReactions: new Set() }),
+      ],
+      TZ,
+    );
+    expect(m.sessionId).toBe("early");
+    expect(m.myReactions.has("like")).toBe(true);
+    expect(m.likers).toEqual(["me"]);
+  });
+
+  it("같은 사람이 두 운동 다 좋아요해도 명단은 한 명이다", () => {
+    const [m] = mergeSameDayFeed(
+      [
+        item("late", "a", A_EVENING, { likers: ["me"] }),
+        item("early", "a", A_MORNING, { likers: ["me"] }),
+      ],
+      TZ,
+    );
+    expect(m.likers).toEqual(["me"]);
+  });
+
   it("한마디는 대표(첫 운동) 것이 우선, 없으면 다른 운동 것을 보인다", () => {
     const onlyLate = mergeSameDayFeed(
       [

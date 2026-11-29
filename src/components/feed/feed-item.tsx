@@ -347,9 +347,13 @@ function CardFooter({
       <div className="flex items-center gap-5 px-4 py-2">
         <ReactionBar
           sessionId={item.sessionId}
+          sessionIds={item.sessionIds}
           userId={userId}
-          counts={item.reactions}
-          myReactions={item.myReactions}
+          likers={item.likers}
+          /* 명단 줄(아래 `○○님 외 N명`)과 하트 숫자가 같은 목록을 본다 (2026-11-29) */
+          onLikersChange={
+            onItemChange ? (likers) => onItemChange({ ...item, likers }) : undefined
+          }
           likeTrigger={likeTrigger}
         />
         <button

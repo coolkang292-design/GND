@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
 import type { CommentAuthor } from "@/components/feed/comment-thread";
@@ -24,7 +25,10 @@ import { dayKey, resolveTimeZone } from "@/lib/domain/time";
 import { mergeSameDayFeed } from "@/lib/domain/feed-merge";
 import {
   FEED_PAGE_SIZE,
+  getActiveCrewSessions,
+  getCheerSessionId,
   getCrewFeed,
+  getMySessionStatus,
   type FeedItem,
 } from "@/lib/social";
 import Image from "next/image";
@@ -32,6 +36,7 @@ import { Icon } from "@/components/ui/icon";
 
 export default function FeedPage() {
   const { userId, loading, configured } = useAuth();
+  const router = useRouter();
   const [items, setItems] = useState<FeedItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [ready, setReady] = useState(false);
@@ -56,20 +61,33 @@ export default function FeedPage() {
     ⚠️ 조회는 탭과 **무관하게** 마운트 때 한 번 돈다 — 모집 개수를 탭 배지에
        띄워야 탭이 있는 줄 알고 누른다. 안 보이면 나눈 의미가 사라진다.
   */
-  const [tab, setTab] = useState<FeedTab>("feed");
+  const [tabState, setTabState] = useState<{ tab: FeedTab; key: string | null }>({
+    tab: "feed",
+    key: null,
+  });
   const { items: recruits, setItems: setRecruits } = useDiscoverableChallenges();
 
   /**
-   * 알림에서 온 게시물 (0082) — `/feed?session=<id>`.
+   * 알림에서 온 대상 (0082, 2026-11-29 확장) — `/feed?session=<id>` 또는 `/feed?cheer=<id>`.
    *
    * 그 세션이 첫 페이지 20건 밖에 있을 수 있어서 **따로 한 건을 집어 와**
    * 상단에 고정한다. 목록에도 있으면 아래에서 빼서 두 번 그리지 않는다.
    *
-   * `null`은 "요청이 없었다", `"missing"`은 "요청은 있었는데 못 찾았다"다.
-   * 둘을 합치면 지워졌거나 크루가 끊긴 게시물로 들어왔을 때 **아무 말 없이
-   * 그냥 피드가 뜨고**, 사용자는 알림이 고장 났다고 생각한다.
+   * `view`
+   *  - FeedItem: 끝난 운동 → 게시물 고정
+   *  - `"live"`: 아직 운동 중인 크루(운동 시작 알림) → 위 진행 중 줄에서 응원 시트를 연다
+   *  - `"missing"`: 못 찾았다. 합치면 지워졌거나 크루가 끊긴 게시물로 들어왔을 때 **아무 말 없이
+   *    그냥 피드가 뜨고**, 사용자는 알림이 고장 났다고 생각한다.
+   *
+   * ⚠️ `key`를 같이 둔다. 피드에 있는 채로 다른 알림을 누르면 주소만 바뀐다 — 옛 결과를
+   *    지우는 effect 대신 **key가 지금 주소와 다르면 "불러오는 중"으로 읽는다**
+   *    (`react-hooks/set-state-in-effect` 규칙). 옛 카드가 새 알림 밑에 남지 않는다.
    */
-  const [pinned, setPinned] = useState<FeedItem | "missing" | null>(null);
+  const [resolved, setResolved] = useState<{
+    key: string;
+    sessionId: string | null;
+    view: FeedItem | "live" | "missing";
+  } | null>(null);
 
   /**
    * ⚠️ `useSearchParams`를 쓰지 않는다 — Suspense 경계를 요구해 빌드가 깨진다.
@@ -86,10 +104,37 @@ export default function FeedPage() {
    *    다음 렌더의 스냅샷이 달라져 고정 카드가 **스스로 사라진다.** 남겨 두면
    *    그 게시물의 고정 링크가 되고, 탭바로 `/feed`에 다시 오면 알아서 풀린다.
    */
-  const pinnedId = useSyncExternalStore(
+  const sessionParam = useSyncExternalStore(
     () => () => {},
     () => new URLSearchParams(window.location.search).get("session"),
     () => null,
+  );
+  /** 응원 알림 (2026-11-29) — 응원 행 id. 세션은 `cheers`에서 찾는다 (`domain/push.ts`) */
+  const cheerParam = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("cheer"),
+    () => null,
+  );
+  const deepKey = sessionParam
+    ? `session:${sessionParam}`
+    : cheerParam
+      ? `cheer:${cheerParam}`
+      : null;
+  const target = resolved && resolved.key === deepKey ? resolved : null;
+  /** 목록에서 뺄 세션 — 응원 알림은 세션을 찾기 전까지 모른다 */
+  const pinnedId = sessionParam ?? target?.sessionId ?? null;
+  const pinned = target?.view ?? null;
+
+  /**
+   * 새 알림으로 들어오면 모집 탭에 있었어도 **피드 탭으로** 보여 준다 (2026-11-29).
+   * 고정 카드는 피드 탭에만 있어서, 모집 탭이 열려 있으면 알림을 눌러도 아무것도 안 보였다.
+   * 사용자가 그 뒤에 탭을 고르면 그 선택을 따른다(`key`가 같아진다).
+   */
+  const tab: FeedTab =
+    deepKey && tabState.key !== deepKey ? "feed" : tabState.tab;
+  const setTab = useCallback(
+    (next: FeedTab) => setTabState({ tab: next, key: deepKey }),
+    [deepKey],
   );
   /**
    * 운동 완료 화면에서 왔는가 (2026-10-19) — `&from=complete`.
@@ -129,23 +174,89 @@ export default function FeedPage() {
   }, [configured, loading, userId]);
 
   useEffect(() => {
-    if (!configured || loading || !userId || !pinnedId) return;
+    if (!configured || loading || !userId || !deepKey) return;
     let cancelled = false;
+    const key = deepKey;
 
     async function load() {
+      const done = (sessionId: string | null, view: FeedItem | "live" | "missing") => {
+        if (!cancelled) setResolved({ key, sessionId, view });
+      };
       try {
-        // 같은 질의에 id 조건만 더한 것이라 가시성 규칙이 갈라지지 않는다
-        const found = await getCrewFeed(userId!, undefined, false, pinnedId!);
-        if (!cancelled) setPinned(found[0] ?? "missing");
+        const sid = sessionParam ?? (cheerParam ? await getCheerSessionId(cheerParam) : null);
+        if (!sid) return done(null, "missing");
+
+        // 끝난 운동이면 게시물. 같은 질의에 id 조건만 더한 것이라 가시성 규칙이 갈라지지 않는다
+        const found = await getCrewFeed(userId!, undefined, false, sid);
+        if (found[0]) return done(sid, found[0]);
+
+        if (cheerParam) {
+          // 응원은 **내** 운동에 온다. 아직 운동 중이면 지금 하고 있는 운동 화면으로 보낸다
+          const status = await getMySessionStatus(sid, userId!);
+          if (status === "active") {
+            if (!cancelled) router.replace("/record");
+            return;
+          }
+          return done(sid, "missing");
+        }
+
+        // 운동 시작 알림 — 아직 운동 중이면 진행 중 줄에서 그 사람 응원 시트를 연다
+        const active = await getActiveCrewSessions(userId!);
+        return done(sid, active.some((a) => a.sessionId === sid) ? "live" : "missing");
       } catch {
-        if (!cancelled) setPinned("missing");
+        done(sessionParam, "missing");
       }
     }
     void load();
     return () => {
       cancelled = true;
     };
-  }, [configured, loading, userId, pinnedId]);
+  }, [configured, loading, userId, deepKey, sessionParam, cheerParam, router]);
+
+  /**
+   * 앱으로 돌아오면 첫 페이지를 다시 읽는다 (2026-11-29).
+   *
+   * 피드를 띄워 둔 채 폰을 잠갔다가 돌아오면, 그 사이 크루가 운동을 끝내 생긴 좋아요
+   * (응원 → 좋아요, 0153)·댓글이 안 보였다. 피드 조회는 마운트 때 한 번뿐이라서다.
+   *
+   * ⚠️ 목록을 통째로 갈아 끼우지 않는다 — 스크롤 위치·더 불러온 페이지·열린 댓글이 날아간다.
+   *    같은 카드(`sessionId`)는 새 값으로 바꾸고, 처음 보는 카드만 맨 위에 붙인다.
+   * ⚠️ Realtime 구독을 쓰지 않는다. 크루가 한 자릿수라 돌아올 때 한 번 읽으면 충분하고,
+   *    구독은 이벤트마다 RLS 판정을 더 돌린다(계획서 §2).
+   */
+  useEffect(() => {
+    if (!configured || loading || !userId) return;
+    let last = Date.now();
+    let cancelled = false;
+    async function refresh() {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - last < 30_000) return;
+      last = Date.now();
+      try {
+        const page = mergeSameDayFeed(await getCrewFeed(userId!), resolveTimeZone());
+        if (cancelled) return;
+        const fresh = new Map(page.map((i) => [i.sessionId, i]));
+        setItems((prev) => {
+          const known = new Set(prev.map((i) => i.sessionId));
+          const added = page.filter((i) => !known.has(i.sessionId));
+          return [...added, ...prev.map((i) => fresh.get(i.sessionId) ?? i)];
+        });
+        setResolved((prev) => {
+          if (!prev || typeof prev.view !== "object") return prev;
+          const next = fresh.get(prev.view.sessionId);
+          return next ? { ...prev, view: next } : prev;
+        });
+      } catch {
+        /* 다시 읽기는 덤이다 — 실패해도 지금 화면을 그대로 둔다 */
+      }
+    }
+    const onVisible = () => void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [configured, loading, userId]);
 
   // 날짜별 히스토리 그룹 — 크루 운동을 날짜 단위로 훑어볼 수 있게 (2026-07-18)
   // 기준 시각은 마운트 시 1회 고정 (렌더 중 Date.now()는 purity 규칙 위반)
@@ -173,9 +284,9 @@ export default function FeedPage() {
     setItems((prev) =>
       prev.map((i) => (i.sessionId === next.sessionId ? next : i)),
     );
-    setPinned((prev) =>
-      prev && prev !== "missing" && prev.sessionId === next.sessionId
-        ? next
+    setResolved((prev) =>
+      prev && typeof prev.view === "object" && prev.view.sessionId === next.sessionId
+        ? { ...prev, view: next }
         : prev,
     );
   }, []);
@@ -254,9 +365,9 @@ export default function FeedPage() {
         <>
       {/* Phase C: 진행 중 크루를 카드 대신 가로 한 줄로. 카드는 1명당 ~180px라
           3명이 운동 중이면 첫 화면에 게시물이 하나도 안 보였다. 홈은 그대로 카드다. */}
-      <StoryTray />
+      <StoryTray focusSessionId={pinned === "live" ? pinnedId : null} />
 
-      {pinnedId && (
+      {deepKey && pinned !== "live" && (
         <section className="flex flex-col gap-2">
           <p className="flex items-center gap-2 text-xs font-extrabold text-accent">
             {pinnedFromCompletion ? (

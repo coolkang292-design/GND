@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Phase D의 사진 상호작용만 서버를 건드린다. 나머지 테스트는 순수 렌더라
 // 부분 모킹으로 충분하다.
-const mocks = vi.hoisted(() => ({ toggleReaction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  toggleReaction: vi.fn(),
+  clearMyReactions: vi.fn(),
+}));
 vi.mock("@/lib/social", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/social")>()),
   toggleReaction: mocks.toggleReaction,
+  clearMyReactions: mocks.clearMyReactions,
 }));
 import type { BreakdownExercise } from "@/components/workout/set-breakdown";
 import { EMPTY_SESSION_THREAD } from "@/lib/domain/session-comments";
@@ -618,15 +622,56 @@ describe("FeedItemCard — 액션 줄", () => {
    * ⚠️⚠️ 회귀 방어. 하트가 `like`만 세면 운영 DB에 쌓인 🔥 12건·👏 3건이
    * 화면에서 사라진다 — 눌러 준 사람의 반응이 없어진 것이다.
    */
-  it("옛 🔥·👏를 합산해서 하트 옆에 낸다", () => {
+  /**
+   * 2026-11-29 — 하트 숫자 = **반응한 사람 수**(`likers`). 예전엔 종류별 개수를 더해
+   * 🔥와 ❤️를 둘 다 누른 한 사람이 2로 세져 "누가 좋아했나" 명단과 어긋났다.
+   * 옛 🔥·👏만 누른 사람도 명단에 있으므로 여전히 센다.
+   */
+  it("하트 숫자는 반응한 사람 수다 — 한 사람이 🔥와 ❤️를 둘 다 눌러도 1", () => {
     const item = {
       ...feedItem(null),
-      reactions: { fire: 12, clap: 3, like: 1 },
+      reactions: { fire: 2, clap: 1, like: 1 },
+      likers: ["a", "b", "c"],
     };
     render(
       <FeedItemCard item={item} userId="me" onProfileClick={() => {}} />,
     );
-    expect(screen.getByRole("button", { name: "좋아요 16" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "좋아요 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "좋아요 3개 모두 보기" })).toBeTruthy();
+  });
+
+  /**
+   * 2026-11-29 — 같은 날 묶음 카드에서 하트를 끄면 **묶인 세션 전부**에서 내 반응을 지운다.
+   * 대표 세션만 지우면, 둘째 운동에 남은 내 좋아요(응원 → 좋아요 포함) 때문에 하트가 안 꺼진다.
+   * 끄면 명단 줄도 같이 줄어야 한다(하트 숫자와 같은 목록).
+   */
+  it("묶음 카드에서 하트를 끄면 묶인 세션 전부에서 지우고 명단도 준다", async () => {
+    mocks.clearMyReactions.mockReset();
+    mocks.clearMyReactions.mockResolvedValue(undefined);
+    let current: FeedItem = {
+      ...feedItem(null),
+      sessionIds: ["s-early", "s-late"],
+      likers: ["me", "b"],
+    };
+    const onItemChange = (next: FeedItem) => {
+      current = next;
+    };
+    const { rerender } = render(
+      <FeedItemCard item={current} userId="me" onProfileClick={() => {}} onItemChange={onItemChange} />,
+    );
+    const heart = screen.getByRole("button", { name: "좋아요 2" });
+    expect(heart.getAttribute("aria-pressed")).toBe("true");
+
+    await act(async () => {
+      fireEvent.click(heart);
+    });
+    expect(mocks.clearMyReactions).toHaveBeenCalledWith(["s-early", "s-late"], "me");
+    expect(current.likers).toEqual(["b"]);
+
+    rerender(
+      <FeedItemCard item={current} userId="me" onProfileClick={() => {}} onItemChange={onItemChange} />,
+    );
+    expect(screen.getByRole("button", { name: "좋아요 1" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   /** 0을 그리면 안 누른 것이 `0`으로 줄을 채워 지저분해진다 */
@@ -714,6 +759,7 @@ describe("FeedItemCard — 사진 탭 (Phase D)", () => {
     const liked = feedItem(PHOTO);
     liked.myReactions = new Set(["like"]);
     liked.reactions = { fire: 0, clap: 0, like: 1 };
+    liked.likers = ["me"]; // 하트가 켜졌는지는 명단에 내가 있는가로 본다 (2026-11-29)
     renderPhotoCard(liked);
 
     fireEvent.doubleClick(screen.getByLabelText(/인증사진 크게 보기/));

@@ -94,8 +94,9 @@ function mergeGroup(group: FeedItem[]): FeedItem {
     tabataMinutes: tabata.length ? tabata.reduce((a, b) => a + b, 0) : null,
     breakdown: sorted.flatMap((i) => i.breakdown),
     reactions,
-    // 내가 누른 표시는 대표 세션 것만 — 누르면 대표 세션에 걸리기 때문이다
-    myReactions: anchor.myReactions,
+    // 내가 누른 표시는 묶인 세션 **어디든** 있으면 켜진다 (2026-11-29). 예전엔 대표 세션만 봐서
+    // 둘째 운동에 응원·좋아요를 한 사람의 하트가 꺼져 보였다. 켤 때는 여전히 대표 세션에 건다.
+    myReactions: new Set(sorted.flatMap((i) => [...i.myReactions])),
     thread: mergeThreads(sorted.map((i) => i.thread)),
     likers: unique(sorted.flatMap((i) => i.likers)),
     people: anchor.people,

@@ -6,7 +6,7 @@ describe("pushPayloadFor", () => {
   it("uses the notification title and body as-is", () => {
     expect(
       pushPayloadFor({ type: "cheer_received", title: "응원 도착", body: "화이팅!" }),
-    ).toEqual({ title: "응원 도착", body: "화이팅!", url: "/home" });
+    ).toEqual({ title: "응원 도착", body: "화이팅!", url: "/feed" });
   });
 
   it("falls back to GND title and empty body", () => {
@@ -18,10 +18,11 @@ describe("pushPayloadFor", () => {
   });
 
   it.each([
-    ["cheer_received", "/home"],
+    // 2026-11-29 — 둘 다 예전엔 `/home`이었다. id 없는 옛 알림도 피드로 간다
+    ["cheer_received", "/feed"],
     ["poke", "/home"],
     ["morning_briefing", "/home"],
-    ["workout_started", "/home"],
+    ["workout_started", "/feed"],
     ["record_viewed", "/home"],
     ["reaction_received", "/feed"],
     ["record_beaten", "/feed"],
@@ -186,10 +187,10 @@ describe("게시물 딥링크 (reference_id)", () => {
 
   /**
    * ⚠️⚠️ 회귀 방어. `send_cheer`는 `notify(..., c.id, ...)`로 **cheers 행 id**를
-   * 넘긴다 — 세션 id가 아니다. 응원을 딥링크 목록에 넣으면 **존재하지 않는
-   * 게시물**로 보내게 된다. 응원은 애초에 진행 중 세션이라 게시물이 없다.
+   * 넘긴다 — 세션 id가 아니다. 응원을 **세션** 딥링크 목록에 넣으면 존재하지 않는
+   * 게시물로 보내게 된다. 그래서 `?session=`이 아니라 `?cheer=`다.
    */
-  it("cheer_received는 reference_id가 있어도 딥링크로 만들지 않는다", () => {
+  it("cheer_received는 세션이 아니라 응원 id로 보낸다 (?cheer=)", () => {
     expect(
       pushPayloadFor({
         type: "cheer_received",
@@ -197,7 +198,18 @@ describe("게시물 딥링크 (reference_id)", () => {
         body: "b",
         referenceId: "11111111-2222-3333-4444-555555555555",
       }).url,
-    ).toBe("/home");
+    ).toBe("/feed?cheer=11111111-2222-3333-4444-555555555555");
+  });
+
+  it("workout_started는 세션 딥링크다 (reference_id = 세션 id)", () => {
+    expect(
+      pushPayloadFor({
+        type: "workout_started",
+        title: "t",
+        body: "b",
+        referenceId: "aaaaaaaa-2222-3333-4444-555555555555",
+      }).url,
+    ).toBe("/feed?session=aaaaaaaa-2222-3333-4444-555555555555");
   });
 
   it("reference_id가 없으면 예전 그대로 유형별 고정 주소", () => {

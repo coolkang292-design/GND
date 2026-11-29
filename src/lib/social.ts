@@ -877,6 +877,63 @@ export async function getTodaysWorkoutUserIds(
   return new Set((data ?? []).map((r) => r.user_id));
 }
 
+/**
+ * 이 카드(묶인 세션 전부)에 **내가 남긴 반응을 전부** 지운다 — 하트 끄기 (2026-11-29).
+ *
+ * ⚠️ 같은 날 묶음 카드는 내 좋아요가 대표가 아닌 세션에 있을 수 있다(그 운동에 응원했거나
+ *    따로 눌렀다). 대표 세션만 지우면 **꺼지지 않는 하트**가 된다. 옛 🔥·👏도 같이 걷는다.
+ * 정책 `reactions_delete_own`이 내 행만 지우게 막는다.
+ */
+export async function clearMyReactions(
+  sessionIds: string[],
+  userId: string,
+): Promise<void> {
+  if (sessionIds.length === 0) return;
+  const supabase = getSupabaseBrowserClient();
+  const { error } = await supabase
+    .from("reactions")
+    .delete()
+    .in("session_id", sessionIds)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
+/**
+ * 응원 알림(`/feed?cheer=<id>`)이 가리키는 세션 (2026-11-29).
+ *
+ * `cheer_received.reference_id`는 **응원 행 id**다(세션 id가 아니다 — `domain/push.ts`).
+ * 받는 사람은 `cheers_select_related`로 그 행을 읽을 수 있다. 못 찾으면 null.
+ */
+export async function getCheerSessionId(cheerId: string): Promise<string | null> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase
+    .from("cheers")
+    .select("session_id")
+    .eq("id", cheerId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data as { session_id: string }).session_id;
+}
+
+/**
+ * 내 세션의 상태 — 응원 알림을 눌렀을 때 아직 운동 중인지 본다 (2026-11-29).
+ * 남의 세션이거나 못 읽으면 null.
+ */
+export async function getMySessionStatus(
+  sessionId: string,
+  myUserId: string,
+): Promise<string | null> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .select("status")
+    .eq("id", sessionId)
+    .eq("user_id", myUserId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data as { status: string }).status;
+}
+
 // ── 응원·찌르기 RPC ──────────────────────────────────────────
 
 /**
