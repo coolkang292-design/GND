@@ -74,6 +74,13 @@
       "core": false,
       "what": "응원 포인트 적립·한도."
     },
+    "cheer-like-check": {
+      "assertions": 23,
+      "source": "measured",
+      "tier": "accounts",
+      "core": false,
+      "what": "0153 — 운동 중 응원한 크루원은 완료 때 좋아요 1개(알림 없음·한 번만·차단/비크루 제외·출처 위조 차단)."
+    },
     "bug-report-check": {
       "assertions": 20,
       "source": "derived",

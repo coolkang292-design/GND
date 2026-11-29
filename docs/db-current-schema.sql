@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 114개 · 정책 93개 · 인덱스 117개
+-- 함수 117개 · 정책 93개 · 인덱스 117개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -1197,6 +1197,45 @@ begin
     'newBadges', v_badges,
     'pausedSeconds', v_paused
   );
+end $function$;
+
+-- ── convert_session_cheers_to_likes ──
+CREATE OR REPLACE FUNCTION public.convert_session_cheers_to_likes(p_session_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_inserted integer := 0;
+begin
+  perform set_config('gnd.cheer_like', 'on', true);
+
+  insert into public.reactions (session_id, user_id, reaction_type, source)
+  select distinct s.id, c.sender_id, 'like', 'cheer'
+    from public.workout_sessions s
+    join public.cheers c on c.session_id = s.id
+   where s.id = p_session_id
+     and s.status = 'completed'
+     and s.visibility = 'group'
+     and s.deleted_at is null
+     and c.cheer_type <> 'comment'
+     and c.sender_id <> s.user_id
+     and exists (
+       select 1 from public.crew_links l
+        where l.user_a = least(s.user_id, c.sender_id)
+          and l.user_b = greatest(s.user_id, c.sender_id)
+     )
+     and not public.is_blocked_between(s.user_id, c.sender_id)
+     and not exists (
+       select 1 from public.reactions r
+        where r.session_id = s.id and r.user_id = c.sender_id
+     )
+  on conflict (session_id, user_id, reaction_type) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  perform set_config('gnd.cheer_like', 'off', true);
+  return v_inserted;
 end $function$;
 
 -- ── create_challenge_room ──
@@ -3557,6 +3596,11 @@ declare
   v_owner uuid;
   v_nick text;
 begin
+  -- 0153: 응원에서 바뀐 좋아요는 알리지 않는다. 그 사람은 이미 응원 알림을 받았다.
+  if new.source = 'cheer' then
+    return new;
+  end if;
+
   select user_id into v_owner from workout_sessions where id = new.session_id;
   if v_owner is not null and v_owner <> new.user_id then
     select nickname into v_nick from profiles where id = new.user_id;
@@ -3932,6 +3976,19 @@ begin
 
   return jsonb_build_object('id', c.id, 'created_at', c.created_at,
                             'parent_id', c.parent_id);
+end $function$;
+
+-- ── reactions_guard_source ──
+CREATE OR REPLACE FUNCTION public.reactions_guard_source()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if coalesce(current_setting('gnd.cheer_like', true), '') <> 'on' then
+    new.source := 'manual';
+  end if;
+  return new;
 end $function$;
 
 -- ── record_level_entry ──
@@ -5196,6 +5253,24 @@ AS $function$
            or public.is_crew_with(s.user_id)) -- 0039
   )
 $function$;
+
+-- ── workout_sessions_cheer_likes ──
+CREATE OR REPLACE FUNCTION public.workout_sessions_cheer_likes()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  begin
+    perform public.convert_session_cheers_to_likes(new.id);
+  exception when others then
+    perform set_config('gnd.cheer_like', 'off', true);
+    raise warning 'cheer_likes_failed: session=% sqlstate=% msg=%',
+      new.id, sqlstate, sqlerrm;
+  end;
+  return new;
+end $function$;
 
 -- ════════════════════════════════════════════════════════════
 -- RLS 정책
