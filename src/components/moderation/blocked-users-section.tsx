@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Avatar } from "@/components/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { listBlockedUsers, unblockUser, type BlockedUser } from "@/lib/moderation";
 
 /**
@@ -69,7 +69,8 @@ export function BlockedUsersSection() {
             key={u.id}
             className="flex items-center gap-2.5 rounded-card-sm border border-line bg-surface-2 px-3 py-2"
           >
-            <Avatar
+            <UserAvatar
+              userId={u.id}
               src={u.avatarUrl}
               className="flex h-8 w-8 flex-none items-center justify-center overflow-hidden rounded-full bg-surface text-base"
             />

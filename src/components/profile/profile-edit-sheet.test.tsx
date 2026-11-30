@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getMyProfile: vi.fn(),
   upsertMyProfile: vi.fn(),
+  getCharacterStage: vi.fn(),
+  refreshCharacterFace: vi.fn(),
 }));
 
 vi.mock("@/components/auth-provider", () => ({
@@ -17,8 +19,20 @@ vi.mock("@/lib/crew", () => ({
   upsertMyProfile: mocks.upsertMyProfile,
 }));
 
+// 단계 조회(RPC)만 막는다. 얼굴 경로 규칙(`evolutionAvatarSrc`)은 실물을 쓴다.
+vi.mock("@/lib/character-faces", () => ({
+  getCharacterStage: mocks.getCharacterStage,
+  refreshCharacterFace: mocks.refreshCharacterFace,
+}));
+
 import { ProfileEditSheet } from "./profile-edit-sheet";
 import { AVATARS } from "@/lib/domain/avatars";
+
+/** 미리보기 동그라미에 그려진 이미지 주소 (없으면 null = 이모지로 그렸다) */
+function previewSrc(): string | null {
+  const img = screen.queryByRole("img", { name: "내 프로필 사진" });
+  return img?.getAttribute("src") ?? null;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,6 +43,7 @@ beforeEach(() => {
     weekly_goal: 5,
   });
   mocks.upsertMyProfile.mockResolvedValue(undefined);
+  mocks.getCharacterStage.mockResolvedValue(3);
 });
 
 afterEach(() => cleanup());
@@ -63,22 +78,60 @@ describe("프로필 편집 시트 — 온보딩에서 뺀 값을 바꾸는 유�
   it("열면 지금 값을 채워 넣는다 (빈 칸으로 덮어쓰지 않는다)", async () => {
     await open();
     expect(screen.getByDisplayValue("스칼레또")).not.toBeNull();
-    expect(
-      screen.getByRole("button", { name: "🤓", pressed: true }),
-    ).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "무쇠" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("온보딩과 같은 이모지 배열을 쓴다 (복사본이 아니다)", async () => {
+  /**
+   * ⚠️⚠️ 2026-12-01 사용자 지시 — 프로필 사진의 기본은 **진화 캐릭터 얼굴**이다.
+   *    밖의 동그라미는 올린 사진 > 캐릭터 얼굴 > 이모지 순서라, 여기서 이모지를 보여주면
+   *    "남에게 보이는 모습"과 다르다. 미리보기가 이모지로 돌아가면 여기서 실패한다.
+   */
+  it("미리보기는 지금 단계의 캐릭터 얼굴이고, 무쇠/하루를 바꾸면 저장 전에도 바로 바뀐다", async () => {
     await open();
+    await waitFor(() => expect(previewSrc()).toBe("/characters/avatar/evolution_avatar_03.webp"));
+    fireEvent.click(screen.getByRole("radio", { name: "하루" }));
+    expect(previewSrc()).toBe("/characters/female/avatar/evolution_avatar_03.webp");
+  });
+
+  it("이모지 고르기가 없다 — 밖에서 안 보이는 선택지라서 (부정 확인)", async () => {
+    await open();
+    expect(screen.queryByText("또는 이모지로")).toBeNull();
     for (const a of AVATARS) {
-      expect(screen.getByRole("button", { name: a })).not.toBeNull();
+      expect(screen.queryByRole("button", { name: a })).toBeNull();
     }
   });
 
-  it("이모지와 닉네임을 바꿔 저장한다", async () => {
+  it("단계를 모르면(조회 실패) 미리보기는 기존 아바타로 남는다 — 편집은 막지 않는다", async () => {
+    mocks.getCharacterStage.mockResolvedValue(null);
+    await open();
+    expect(previewSrc()).toBeNull();
+    expect(screen.getByRole("button", { name: "저장" })).not.toBeNull();
+  });
+
+  it("올린 사진이 있으면 사진이 먼저다. 「사진 빼고 캐릭터로」를 누르면 캐릭터 얼굴로 돌아간다", async () => {
+    mocks.getMyProfile.mockResolvedValue({
+      id: "me",
+      nickname: "스칼레또",
+      avatar_url: "https://x.supabase.co/storage/v1/object/public/avatars/me.jpg",
+      weekly_goal: 5,
+    });
+    await open();
+    await waitFor(() => expect(previewSrc()).toContain("/avatars/me.jpg"));
+
+    fireEvent.click(screen.getByRole("button", { name: "사진 빼고 캐릭터로" }));
+    expect(previewSrc()).toBe("/characters/avatar/evolution_avatar_03.webp");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    // 사진이 아닌 값(기본 이모지)으로 저장 → 밖에서도 캐릭터 얼굴이 그려진다
+    await waitFor(() =>
+      expect(mocks.upsertMyProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ avatar_url: "🧔" }),
+      ),
+    );
+  });
+
+  it("닉네임을 바꿔 저장한다 — 이모지 값은 손대지 않고 그대로 다시 넣는다", async () => {
     await open();
 
-    fireEvent.click(screen.getByRole("button", { name: "🏃" }));
     fireEvent.change(screen.getByPlaceholderText("닉네임"), {
       target: { value: "달리는스칼레또" },
     });
@@ -88,7 +141,8 @@ describe("프로필 편집 시트 — 온보딩에서 뺀 값을 바꾸는 유�
       expect(mocks.upsertMyProfile).toHaveBeenCalledWith({
         id: "me",
         nickname: "달리는스칼레또",
-        avatar_url: "🏃",
+        // 고르는 칸이 없어졌어도 저장된 값은 보존한다(얼굴을 못 불러올 때의 비상용)
+        avatar_url: "🤓",
         // ⚠️ 화면에서 스테퍼를 뺐어도(2026-08-08 사용자 지시) **읽은 값을 그대로
         //    다시 넣어야** 한다. 안 넣으면 저장할 때마다 주간 목표가 날아간다.
         weekly_goal: 5,
@@ -98,9 +152,39 @@ describe("프로필 편집 시트 — 온보딩에서 뺀 값을 바꾸는 유�
         bio: null,
         instagram_url: null,
         youtube_url: null,
+        // 2026-12-01 — 캐릭터도 같은 저장으로 간다. 값이 없던 프로필은 male(DB 기본값)
+        character_variant: "male",
       }),
     );
     await screen.findByText("저장했어요 ✓");
+    // 외형이 바뀌었을 수 있으니 위쪽 프로필 동그라미의 얼굴을 다시 묻는다
+    expect(mocks.refreshCharacterFace).toHaveBeenCalledWith("me");
+  });
+
+  /**
+   * 2026-12-01 — 온보딩 STEP 04가 "나중에 선택하기"를 허용하면서 **여기가 유일한 변경 자리**다.
+   * ⚠️ 저장된 값으로 시작해야 한다 — male로 시작하면 하루를 고른 사람이 아무것도 안 건드리고
+   *    저장만 눌러도 무쇠로 되돌아간다.
+   */
+  it("캐릭터는 저장된 값으로 시작하고, 바꾸면 같이 저장한다", async () => {
+    mocks.getMyProfile.mockResolvedValue({
+      id: "me",
+      nickname: "스칼레또",
+      avatar_url: "🤓",
+      weekly_goal: 5,
+      character_variant: "female",
+    });
+    await open();
+
+    expect(screen.getByRole("radio", { name: "하루" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "무쇠" }));
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+
+    await waitFor(() =>
+      expect(mocks.upsertMyProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ character_variant: "male" }),
+      ),
+    );
   });
 
   it("소개·SNS를 함께 저장한다 — 저장 버튼은 하나다", async () => {

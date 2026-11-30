@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Avatar } from "@/components/avatar";
+import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/components/auth-provider";
 import { BlockSheet } from "@/components/moderation/block-sheet";
 import {
@@ -145,7 +145,8 @@ function RecruitDetailSheet({
 
         <div className="flex flex-col gap-3 p-5">
           <div className="flex items-center gap-2.5">
-            <Avatar
+            <UserAvatar
+              userId={challenge.hostId}
               src={challenge.hostAvatarUrl}
               className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg"
             />
@@ -370,7 +371,8 @@ export function DiscoverableChallengeList({
                 </p>
               )}
               <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted">
-                <Avatar
+                <UserAvatar
+                  userId={c.hostId}
                   src={c.hostAvatarUrl}
                   className="flex h-5 w-5 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px]"
                 />
@@ -429,7 +431,8 @@ export function DiscoverableChallengeList({
 
             <div className="flex flex-col gap-2 px-4 pt-3.5">
               <div className="flex items-center gap-2">
-                <Avatar
+                <UserAvatar
+                  userId={c.hostId}
                   src={c.hostAvatarUrl}
                   className="flex h-7 w-7 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-sm"
                 />

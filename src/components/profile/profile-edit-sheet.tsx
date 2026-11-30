@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import {
-  AVATARS,
   DEFAULT_AVATAR,
   DEFAULT_WEEKLY_GOAL,
   clampWeeklyGoal,
 } from "@/lib/domain/avatars";
-import { Avatar } from "@/components/avatar";
+import { ProfileAvatar } from "@/components/profile-avatar";
+import { getCharacterStage, refreshCharacterFace } from "@/lib/character-faces";
 import { getMyProfile, upsertMyProfile } from "@/lib/crew";
 import { uploadAvatarPhoto } from "@/lib/avatar";
 import {
@@ -20,9 +20,24 @@ import {
 } from "@/lib/domain/profile-links";
 import { isPhotoAvatar } from "@/lib/domain/avatar-source";
 import { Icon } from "@/components/ui/icon";
+import {
+  CHARACTER_NAMES,
+  CHARACTER_VARIANTS,
+  evolutionAvatarSrc,
+  normalizeCharacterVariant,
+  type CharacterVariant,
+} from "@/lib/character-variant";
 
 /**
- * 프로필 편집 — 닉네임 · 프로필 사진(사진 업로드 또는 이모지) (설계 §4.3).
+ * 프로필 편집 — 닉네임 · 프로필 사진(사진 업로드) · 캐릭터(무쇠/하루) (설계 §4.3).
+ *
+ * ⚠️⚠️ **2026-12-01 사용자 지시 — 프로필 사진의 기본은 진화 캐릭터 얼굴이다.**
+ *    앱 전체의 동그라미 규칙이 **올린 사진 > 진화 캐릭터 얼굴 > 이모지**(`profile-avatar.tsx`)인데,
+ *    이 창만 이모지를 미리보기로 보여주고 "또는 이모지로" 고르기를 내밀어서, 고른 이모지가
+ *    밖에서는 안 보이는 거짓 선택지였다. 그래서 ① 미리보기를 남들이 보는 모습(캐릭터 얼굴)으로
+ *    ② 이모지 고르기를 뺐다 ③ 사진을 빼면 "캐릭터로" 돌아간다. 같은 날 이모지를 그대로 그리던
+ *    네 화면(크루 요청·닉네임 검색·모집 챌린지 방장·차단 목록)도 `UserAvatar`로 바꿨다.
+ *    `avatar_url`의 이모지는 **얼굴을 못 불러올 때의 비상용**으로만 남는다(값은 그대로 저장한다).
  *
  * ⚠️ **사진 업로드가 2026-08-19에 붙었다.** `avatar_url` 한 칸에 이모지와 사진
  * URL이 섞여 산다 — 그리는 쪽은 `<Avatar>`만 쓴다(`domain/avatar-source.ts`).
@@ -87,6 +102,14 @@ export function ProfileEditSheet({
   const [bio, setBio] = useState("");
   const [instagram, setInstagram] = useState("");
   const [youtube, setYoutube] = useState("");
+  /**
+   * 캐릭터 외형 (2026-12-01). 온보딩 STEP 04가 "나중에 선택하기"를 허용하면서 **여기가 유일한
+   * 변경 자리**가 됐다(그 전엔 가입 때 한 번 고르면 끝이었다). 저장은 아래 `저장` 하나로 같이 간다.
+   * ⚠️ 읽기 전 값으로 덮어쓰지 않게, 불러오기를 마친 뒤(`ready`)에만 그린다.
+   */
+  const [variant, setVariant] = useState<CharacterVariant>("male");
+  /** 내 진화 단계 — 미리보기 얼굴용. 모르면 null(이모지로 대신 그린다) */
+  const [stage, setStage] = useState<number | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +132,10 @@ export function ProfileEditSheet({
         setBio(p.bio ?? "");
         setInstagram(p.instagram_url ?? "");
         setYoutube(p.youtube_url ?? "");
+        setVariant(normalizeCharacterVariant(p.character_variant));
+        // 단계 조회가 실패해도 편집은 막지 않는다 — 미리보기만 이모지로 남는다
+        const st = await getCharacterStage(userId);
+        if (!cancelled) setStage(st);
       } catch {
         if (!cancelled) setError("프로필을 불러오지 못했어요");
       } finally {
@@ -190,8 +217,11 @@ export function ProfileEditSheet({
         bio: nextBio,
         instagram_url: ig.value,
         youtube_url: yt.value,
+        character_variant: variant,
       });
       setDone(true);
+      // 외형을 바꿨을 수 있다 — 위쪽 프로필 동그라미가 옛 외형으로 남지 않게 다시 묻는다
+      refreshCharacterFace(userId);
       // 저장 뒤 부모에게 알린다. `/profile`은 이걸 받아 GrowthHub를 리마운트한다.
       //
       // ⚠️ **바꾼 이모지가 이 화면에 반영되는 건 아니다.** GrowthHub는 `profiles`를
@@ -246,11 +276,13 @@ export function ProfileEditSheet({
             프로필 사진
           </p>
 
-          {/* 지금 값을 **실물 그대로** 보여준다 — 사진이면 사진, 이모지면 이모지.
-              홈 크루 목록·챌린지 참가자에 뜰 모습과 같은 컴포넌트다. */}
+          {/* 남들이 보는 모습 **그대로** — 올린 사진이 있으면 사진, 없으면 지금 단계의 캐릭터 얼굴.
+              바깥 동그라미와 같은 컴포넌트(`ProfileAvatar`)라 규칙이 갈리지 않는다. 무쇠/하루를
+              바꾸면 저장 전에도 미리보기가 바로 바뀐다. */}
           <div className="flex items-center gap-3">
-            <Avatar
+            <ProfileAvatar
               src={avatar}
+              faceSrc={stage !== null ? evolutionAvatarSrc(stage, variant) : null}
               label="내 프로필 사진"
               className="flex h-16 w-16 flex-none items-center justify-center overflow-hidden rounded-full border border-line bg-surface-2 text-3xl"
             />
@@ -275,39 +307,42 @@ export function ProfileEditSheet({
                 <button
                   type="button"
                   onClick={() => {
+                    // 사진이 아닌 값이면 바깥에서 캐릭터 얼굴이 그려진다(`ProfileAvatar`)
                     setAvatar(DEFAULT_AVATAR);
                     setDone(false);
                   }}
                   className="h-9 rounded-card-sm border border-line text-[12.5px] font-bold text-muted"
                 >
-                  사진 빼고 이모지로
+                  사진 빼고 캐릭터로
                 </button>
               )}
             </div>
           </div>
 
-          <p className="mt-3 mb-2 text-[11px] font-bold text-muted">
-            또는 이모지로
+          <p id="profile-character-label" className="mt-4 mb-2 text-[11px] font-bold text-muted">
+            캐릭터
           </p>
-          <div className="flex flex-wrap gap-2">
-            {AVATARS.map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => {
-                  setAvatar(a);
-                  setDone(false);
-                }}
-                aria-pressed={avatar === a}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border text-2xl ${
-                  avatar === a
-                    ? "border-accent bg-surface-2"
-                    : "border-line bg-surface-2"
-                }`}
-              >
-                {a}
-              </button>
-            ))}
+          <div role="radiogroup" aria-labelledby="profile-character-label" className="grid grid-cols-2 gap-2">
+            {CHARACTER_VARIANTS.map((v) => {
+              const selected = v === variant;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setVariant(v);
+                    setDone(false);
+                  }}
+                  className={`rounded-card-sm border px-4 py-2.5 text-[14px] font-bold ${
+                    selected ? "border-accent bg-accent-weak text-accent" : "border-line bg-surface-2 text-text"
+                  }`}
+                >
+                  {CHARACTER_NAMES[v]}
+                </button>
+              );
+            })}
           </div>
 
           <p className="mt-4 mb-2 text-[11px] font-bold text-muted">닉네임</p>

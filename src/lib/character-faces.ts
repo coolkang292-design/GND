@@ -94,6 +94,47 @@ export function useCharacterFace(userId: string | null | undefined): string | nu
   return userId ? (cache.get(userId) ?? null) : null;
 }
 
+/**
+ * 한 사람의 **진화 단계**(1~7) — 프로필 편집 미리보기용 (2026-12-01).
+ *
+ * 미리보기는 사용자가 무쇠/하루를 고르는 대로 바로 바뀌어야 해서, 저장된 외형이 박힌
+ * 얼굴 경로(`useCharacterFace`)가 아니라 **단계만** 받아 고른 외형으로 직접 그린다.
+ * 같은 `get_character_faces` RPC라 "남에게 보이는 얼굴"과 단계가 갈리지 않는다.
+ * 모르면 `null` — 부르는 쪽은 기존 아바타(이모지)를 그린다.
+ */
+export async function getCharacterStage(userId: string): Promise<number | null> {
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const { data, error } = await supabase.rpc("get_character_faces", { p_user_ids: [userId] });
+    if (error) return null;
+    const row = ((data ?? []) as { user_id: string; stage: number }[]).find((r) => r.user_id === userId);
+    return row ? row.stage : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 저장으로 외형이 바뀌었을 때 그 사람의 얼굴을 **다시 묻는다** (2026-12-01).
+ * ⚠️ 안 하면 세션 캐시에 옛 외형 얼굴이 남아, 무쇠→하루로 바꾸고 저장해도 위쪽 프로필
+ *    동그라미가 새로고침 전까지 무쇠로 남는다.
+ */
+export function refreshCharacterFace(userId: string) {
+  // 지금 그리는 화면이 없으면 기억만 버린다 — 다음에 그릴 때 새로 묻는다
+  if (!waiters.get(userId)?.size) {
+    cache.delete(userId);
+    return;
+  }
+  // ⚠️ 캐시를 먼저 지우지 않는다. 지우면 새 답이 올 때까지 동그라미가 이모지로 번쩍인다.
+  //    옛 얼굴을 그대로 둔 채 다시 묻고, `flush`가 새 값으로 덮어쓴 뒤 알린다.
+  if (queue.has(userId)) return;
+  queue.add(userId);
+  if (!scheduled) {
+    scheduled = true;
+    queueMicrotask(() => void flush());
+  }
+}
+
 /** 테스트용 — 캐시·대기열 초기화 */
 export function __resetCharacterFacesForTest() {
   cache.clear();
