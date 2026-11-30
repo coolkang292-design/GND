@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   peekPendingInvite: vi.fn(),
   redeemInviteCode: vi.fn(),
   upsertMyProfile: vi.fn(),
+  updateMyCharacter: vi.fn(),
   getMyProfile: vi.fn(),
   getUserIdentities: vi.fn(),
   linkIdentity: vi.fn(),
@@ -78,12 +79,27 @@ vi.mock("@/lib/crew", () => ({
   createGroup: mocks.createGroup,
   peekPendingInvite: mocks.peekPendingInvite,
   redeemInviteCode: mocks.redeemInviteCode,
+  updateMyCharacter: mocks.updateMyCharacter,
   upsertMyProfile: mocks.upsertMyProfile,
 }));
 
 import OnboardingPage from "./page";
 
 const ORIGINAL_FLAG = process.env.NEXT_PUBLIC_OAUTH_PROVIDERS;
+
+/** STEP 01 랜딩을 그리고 「친구와 챌린지 시작하기」로 STEP 02(닉네임)까지 간다 (2026-12-01~) */
+async function renderToNickname() {
+  render(<OnboardingPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "친구와 챌린지 시작하기" }));
+  return screen.findByPlaceholderText("예: 스칼레또");
+}
+
+/** STEP 02에서 닉네임을 넣고 「다음」 → STEP 03(누구와 함께)까지 간다 */
+async function renderToTogether(nick = "새사람") {
+  fireEvent.change(await renderToNickname(), { target: { value: nick } });
+  fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
+  await screen.findByRole("heading", { name: /누구와 함께\s*도전할까요\?/ });
+}
 
 /** 신원 없음 = 모드 1 (카카오·구글 화면) */
 function noIdentities() {
@@ -115,49 +131,123 @@ afterEach(() => {
 });
 
 /**
- * ⚠️⚠️ **2026-10-11 사용자 결정으로 바뀌었다 — "바로 시작"이 추가됐다** (Issue #2 P0-2,
- *    `docs/qa/onboarding-dropoff-first-principles-2026-10-11.md`). SNS로 온 사람 ~50명 중
- *    3명만 가입 버튼을 눌렀다. 카카오·구글은 그대로 첫 자리에 두고, 그 아래에
- *    "닉네임만 정하고 바로 시작"을 둔다. **챌린지 초대는 여전히 가입이 먼저다.**
- *    기록 지키기 연결은 첫 운동 완료 화면에서 권한다(`ProtectRecordsCard`).
+ * ⚠️⚠️ **2026-12-01 사용자 지시로 5단계가 됐다** ("스텝을 다음 내용으로 재구성").
+ *    STEP 01 랜딩 → 02 닉네임 → 03 누구와 함께 → 04 캐릭터(건너뛰기 가능) → 고른 곳.
+ *    결정: ① 닉네임 먼저, 카카오·구글은 **필요할 때**(친구 초대) ② 참여하기 = 챌린지 탭
+ *    ③ 캐릭터는 STEP 03 다음 ④ 가입 흐름에 '개노답' 표현을 쓰지 않는다.
+ *    근거와 화면: `lib/domain/brand-copy.ts`의 5단계 주석.
  *
- * (옛 판) ⚠️⚠️ 3차 결정(2026-08-08) — 첫 화면은 **카카오·구글만**이다.
- * *"처음부터 가입할 때 카카오·구글로 가는 게 더 안전한 방법인 것 같음."*
- *
- * 닉네임 경로를 첫 화면에 되살리면 이 describe가 깨진다. 되살리기 전에 설계
- * §4.2의 3차 결정을 읽어라 — "나중에 연결하면 된다"가 항상 되는 게 아니라서
- * 뺀 것이다(`identity_already_exists`로 기회를 잃는다).
+ * (옛 판) 2026-10-11 "바로 시작" 보조 버튼, 2026-08-08 3차 결정 "카카오·구글 먼저".
+ * 그 결정이 경고한 위험(다른 기기에서 같은 카카오로 먼저 가입하면 `identity_already_exists`)은
+ * 그대로다 — 그래서 첫 운동 완료 화면이 연결을 권하고(`ProtectRecordsCard`), 친구 초대는
+ * 연결해야만 열린다(0094).
  */
-describe("OnboardingPage 모드 1 — 처음 (신원 없음)", () => {
+describe("OnboardingPage 처음 온 손님 — 5단계 (신원 없음)", () => {
   afterEach(() => cleanup());
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.NEXT_PUBLIC_OAUTH_PROVIDERS = "kakao,google";
     mocks.linkIdentity.mockResolvedValue({ data: {}, error: null });
+    mocks.upsertMyProfile.mockResolvedValue(undefined);
+    mocks.updateMyCharacter.mockResolvedValue(undefined);
     noIdentities();
     mocks.peekPendingInvite.mockReturnValue(null);
     mocks.peekPendingChallengeInvite.mockReturnValue(null);
+    localStorage.clear();
   });
 
-  it("카카오·구글이 먼저 보이고, 닉네임 칸은 '바로 시작'을 눌러야 나온다", async () => {
+  it("STEP 01 — 랜딩만 보이고, 카카오·구글은 묻지 않는다", async () => {
     render(<OnboardingPage />);
 
-    await screen.findByRole("button", { name: "카카오로 시작하기" });
+    await screen.findByRole("button", { name: "친구와 챌린지 시작하기" });
     expect(
-      screen.getByRole("button", { name: "구글로 시작하기" }),
+      screen.getByRole("heading", { name: /혼자 하면 포기하지만,\s*친구한테 지기는 싫잖아\./ }),
     ).not.toBeNull();
-    // 부정 확인 — 닉네임은 **돌아온 뒤**에 받는다. 리다이렉트로 화면을 떠나므로
-    // 여기서 입력받으면 그 값이 사라진다.
+    expect(screen.getByText("친구들과 30일 운동 챌린지에 도전하세요.")).not.toBeNull();
+    for (const label of ["함께 도전", "실시간 경쟁", "나의 성장"]) {
+      expect(screen.getByText(label)).not.toBeNull();
+    }
+    // 부정 확인 — 첫 화면에 가입 버튼·닉네임 칸·옛 제목이 없다
+    expect(screen.queryByRole("button", { name: "카카오로 시작하기" })).toBeNull();
     expect(screen.queryByPlaceholderText("예: 스칼레또")).toBeNull();
+    expect(screen.queryByText("더 나은 나를 만든다")).toBeNull();
+    // 로그인 문 — 세션이 끊긴 기존 사용자의 탈출구
+    expect(screen.getByRole("link", { name: "이미 계정이 있나요? 로그인" })).not.toBeNull();
+  });
+
+  it("STEP 02 — 닉네임만 받는다. 캐릭터·이모지·주간목표·'개노답'이 없다", async () => {
+    await renderToNickname();
+
+    expect(screen.getByRole("heading", { name: /함께 도전할\s*당신을 소개해주세요\./ })).not.toBeNull();
+    expect(screen.getByText("STEP 01 / 02")).not.toBeNull();
+    expect(screen.getByText("카카오·구글 계정은 나중에 연결할 수 있어요.")).not.toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText("프로필 사진")).toBeNull();
+    expect(screen.queryByText("주간 운동 목표")).toBeNull();
+    expect(screen.queryByText(/개노답/)).toBeNull();
+    expect(screen.getByRole("link", { name: "이미 계정이 있나요? 로그인" })).not.toBeNull();
+  });
+
+  it("STEP 02 — 「다음」은 가입만 한다(제공자로 떠나지 않는다). 캐릭터는 저장하지 않는다", async () => {
+    await renderToTogether("구경꾼");
+
+    expect(mocks.upsertMyProfile).toHaveBeenCalledWith({
+      id: "fresh-user",
+      nickname: "구경꾼",
+      avatar_url: "🧔",
+      weekly_goal: 3,
+    });
+    expect(mocks.linkIdentity).not.toHaveBeenCalled();
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+    // 아직 떠나지 않는다 — STEP 03이 남았다
+    expect(mocks.replace).not.toHaveBeenCalled();
+    expect(screen.getByText("STEP 02 / 02")).not.toBeNull();
+  });
+
+  it("STEP 02 — 닉네임이 비면 막는다", async () => {
+    await renderToNickname();
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
+    expect(await screen.findByText("닉네임을 입력해주세요")).not.toBeNull();
+    expect(mocks.upsertMyProfile).not.toHaveBeenCalled();
   });
 
   /**
-   * ⚠️⚠️ **Issue #2 P0-3 (2026-10-11).** 인스타·카톡 웹뷰에서 구글 OAuth는
-   * `403 disallowed_useragent`로 막힌다(구글 페이지에서 나서 콜백에 안 돌아온다).
-   * 누르면 갇히는 버튼은 안 보여주고, 왜 없는지와 어떻게 하면 되는지를 말한다.
+   * ⚠️ 0094 — 익명 계정은 초대 링크·챌린지 방을 못 만든다. 그대로 챌린지 화면으로 보내면
+   *    거기서 `permanent_account_required`로 막혀 사용자는 방금 고른 일이 왜 안 되는지 모른다.
    */
-  it("⚠️ 인스타 인앱에서는 구글 버튼 대신 안내가 뜨고 카카오는 남는다", async () => {
+  it("STEP 03 — 「친구 초대하기」는 신원이 없으면 그 자리에서 카카오·구글 연결을 권한다", async () => {
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /친구 초대하기/ }));
+
+    expect(await screen.findByText(/친구를 초대하려면 카카오·구글 연결이 필요해요/)).not.toBeNull();
+    expect(screen.queryByText("YOUR EVOLUTION BEGINS")).toBeNull();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("STEP 03 — 연결 버튼은 linkIdentity를 부르고, 돌아와서 챌린지 만들기로 가게 맡겨 둔다", async () => {
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /친구 초대하기/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "카카오로 연결하기" }));
+
+    await waitFor(() => expect(mocks.linkIdentity).toHaveBeenCalledTimes(1));
+    expect(mocks.linkIdentity.mock.calls[0][0].provider).toBe("kakao");
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+    // ⚠️ 떠나는 중에 지우면 안 된다 — 성공했으면 값이 남아 있어야 한다
+    await waitFor(() => expect(localStorage.getItem("gnd.onboarding-return")).toBe("/challenge?create=1"));
+  });
+
+  it("STEP 03 — 연결이 실패하면 맡겨 둔 값을 치운다(나중의 연결을 가로채지 않게)", async () => {
+    mocks.linkIdentity.mockResolvedValue({ data: null, error: new Error("boom") });
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /친구 초대하기/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "카카오로 연결하기" }));
+
+    await waitFor(() => expect(mocks.linkIdentity).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem("gnd.onboarding-return")).toBeNull());
+  });
+
+  it("⚠️ 인스타 인앱에서는 연결 안내에 구글 대신 안내 문구가 뜨고 카카오는 남는다", async () => {
     const original = navigator.userAgent;
     Object.defineProperty(navigator, "userAgent", {
       configurable: true,
@@ -165,9 +255,10 @@ describe("OnboardingPage 모드 1 — 처음 (신원 없음)", () => {
         "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22H31 Instagram 450.0.0.0.0",
     });
     try {
-      render(<OnboardingPage />);
-      await screen.findByRole("button", { name: "카카오로 시작하기" });
-      expect(screen.queryByRole("button", { name: "구글로 시작하기" })).toBeNull();
+      await renderToTogether();
+      fireEvent.click(screen.getByRole("button", { name: /친구 초대하기/ }));
+      await screen.findByRole("button", { name: "카카오로 연결하기" });
+      expect(screen.queryByRole("button", { name: "구글로 연결하기" })).toBeNull();
       expect(screen.getByText(/구글 로그인은 인스타·카톡 같은 앱 안 화면에서는 막혀 있어요/)).not.toBeNull();
     } finally {
       Object.defineProperty(navigator, "userAgent", {
@@ -177,100 +268,54 @@ describe("OnboardingPage 모드 1 — 처음 (신원 없음)", () => {
     }
   });
 
-  it("일반 브라우저에서는 구글 안내 문구가 없다", async () => {
-    render(<OnboardingPage />);
-    await screen.findByRole("button", { name: "구글로 시작하기" });
-    expect(screen.queryByText(/구글 로그인은 인스타·카톡/)).toBeNull();
-  });
+  it("STEP 03 → 04 — 「혼자 먼저」 → 캐릭터 하루 저장 → 기록 화면", async () => {
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /혼자 먼저 시작하기/ }));
 
-  it("⚠️ '바로 시작'을 누르면 가입 없이 닉네임만으로 시작한다 — 제공자로 떠나지 않는다", async () => {
-    mocks.upsertMyProfile.mockResolvedValue(undefined);
-    render(<OnboardingPage />);
-
-    fireEvent.click(
-      await screen.findByRole("button", { name: /닉네임만 정하고 바로 시작/ }),
-    );
-    fireEvent.change(await screen.findByPlaceholderText("예: 스칼레또"), {
-      target: { value: "구경꾼" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "개노답 탈출 챌린지 시작하기" }));
-
-    await waitFor(() =>
-      expect(mocks.upsertMyProfile).toHaveBeenCalledWith({
-        id: "fresh-user",
-        nickname: "구경꾼",
-        avatar_url: "🧔",
-        weekly_goal: 3,
-        character_variant: "male",
-      }),
-    );
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/record"));
-    expect(mocks.linkIdentity).not.toHaveBeenCalled();
-    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
-  });
-
-  it("캐릭터를 하루(여성)로 고르면 character_variant: female로 저장한다", async () => {
-    render(<OnboardingPage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: /닉네임만 정하고 바로 시작/ }),
-    );
-    // 기본은 무쇠(남성)
+    await screen.findByText("YOUR EVOLUTION BEGINS");
+    expect(screen.getByRole("heading", { name: /운동할수록\s*또 다른 내가 성장한다\./ })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "나의 캐릭터 선택하기" }));
+    // 기본은 무쇠(남성) — DB 기본값과 같다
     expect(screen.getByRole("radio", { name: /무쇠/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /하루/ }));
-    expect(screen.getByRole("radio", { name: /하루/ }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.change(screen.getByLabelText("닉네임"), { target: { value: "여성사용자" } });
-    fireEvent.click(screen.getByRole("button", { name: "개노답 탈출 챌린지 시작하기" }));
+    fireEvent.click(screen.getByRole("button", { name: /이 캐릭터로 시작하기/ }));
 
-    await waitFor(() =>
-      expect(mocks.upsertMyProfile).toHaveBeenCalledWith(
-        expect.objectContaining({ nickname: "여성사용자", character_variant: "female" }),
-      ),
-    );
+    await waitFor(() => expect(mocks.updateMyCharacter).toHaveBeenCalledWith("fresh-user", "female"));
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/record"));
   });
 
-  it("'바로 시작'에서 카카오·구글로 돌아갈 수 있다", async () => {
-    render(<OnboardingPage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: /닉네임만 정하고 바로 시작/ }),
-    );
-    await screen.findByPlaceholderText("예: 스칼레또");
-    fireEvent.click(screen.getByRole("button", { name: /카카오·구글로 시작하기/ }));
-    expect(
-      await screen.findByRole("button", { name: "카카오로 시작하기" }),
-    ).not.toBeNull();
-    expect(screen.queryByPlaceholderText("예: 스칼레또")).toBeNull();
+  it("STEP 04 — 「나중에 선택하기」는 저장하지 않고 고른 곳(챌린지 참여 → 챌린지 탭)으로 간다", async () => {
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /챌린지 참여하기/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "나중에 선택하기" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/challenge"));
+    expect(mocks.updateMyCharacter).not.toHaveBeenCalled();
   });
 
-  /** 온보딩은 익명 세션 위에서 돈다 — signInWithOAuth를 쓰면 기록이 갈린다 */
-  it("주 버튼은 linkIdentity를 부른다 (signInWithOAuth가 아니다)", async () => {
-    render(<OnboardingPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "카카오로 시작하기" }));
+  it("STEP 04 — 캐릭터 저장이 실패하면 떠나지 않고 다시 누르게 한다", async () => {
+    mocks.updateMyCharacter.mockRejectedValue(new Error("network"));
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /혼자 먼저 시작하기/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "나의 캐릭터 선택하기" }));
+    fireEvent.click(screen.getByRole("button", { name: /이 캐릭터로 시작하기/ }));
 
-    await waitFor(() => expect(mocks.linkIdentity).toHaveBeenCalledTimes(1));
-    expect(mocks.linkIdentity.mock.calls[0][0].provider).toBe("kakao");
-    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+    expect(await screen.findByText(/캐릭터를 저장하지 못했어요/)).not.toBeNull();
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   /**
-   * ⚠️ 비상구. 플래그를 끄면(카카오 장애·설정 사고) 주 버튼이 사라지는데, 닉네임
-   * 경로까지 없으면 **신규 가입이 0이 된다.**
+   * ⚠️ 비상구. 플래그를 끄면(카카오 장애·설정 사고) 제공자가 0개가 된다. 그때도 닉네임
+   * 경로가 살아 있어야 **신규 가입이 0이 되지 않는다.**
    */
-  it("제공자가 하나도 없으면 닉네임 입력이 대신 뜬다", async () => {
+  it("제공자가 하나도 없으면 닉네임 입력이 바로 뜬다", async () => {
     process.env.NEXT_PUBLIC_OAUTH_PROVIDERS = "";
     render(<OnboardingPage />);
 
     await screen.findByPlaceholderText("예: 스칼레또");
-    expect(
-      screen.queryByRole("button", { name: "카카오로 시작하기" }),
-    ).toBeNull();
-  });
-
-  it("이모지 선택과 주간목표 스테퍼가 없다 (프로필 편집 시트로 옮겼다)", async () => {
-    render(<OnboardingPage />);
-
-    await screen.findByRole("button", { name: "카카오로 시작하기" });
-    expect(screen.queryByText("프로필 사진")).toBeNull();
-    expect(screen.queryByText("주간 운동 목표")).toBeNull();
+    expect(screen.queryByRole("button", { name: "카카오로 시작하기" })).toBeNull();
+    // 연결할 곳이 없으니 "나중에 연결" 약속도 하지 않는다
+    expect(screen.queryByText("카카오·구글 계정은 나중에 연결할 수 있어요.")).toBeNull();
   });
 });
 
@@ -290,12 +335,11 @@ describe("OnboardingPage 모드 2 — 제공자에서 돌아옴 (신원 있음)"
     render(<OnboardingPage />);
 
     await screen.findByPlaceholderText("예: 스칼레또");
-    // 2026-08-10 사용자 지시로 교체된 문구. 옛 `반가워요!`가 다시 들어오면
-    // 여기서 잡힌다 — 두 문구가 섞여 화면마다 갈리는 것을 막는 선이다.
-    expect(
-      screen.getByRole("heading", { name: /개노답 챌린지 시작!/ }),
-    ).not.toBeNull();
-    expect(screen.getByRole("heading", { name: /닉네임부터 정하세요/ })).not.toBeNull();
+    // 2026-12-01 STEP 02 문구. 옛 `개노답 챌린지 시작!`이 돌아오면 여기서 잡힌다.
+    expect(screen.getByRole("heading", { name: /당신을 소개해주세요\./ })).not.toBeNull();
+    expect(screen.queryByText(/개노답/)).toBeNull();
+    // 이미 연결했으니 "나중에 연결" 문구가 없다
+    expect(screen.queryByText("카카오·구글 계정은 나중에 연결할 수 있어요.")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "카카오로 시작하기" }),
     ).toBeNull();
@@ -307,7 +351,7 @@ describe("OnboardingPage 모드 2 — 제공자에서 돌아옴 (신원 있음)"
     fireEvent.change(await screen.findByPlaceholderText("예: 스칼레또"), {
       target: { value: "새사람" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "개노답 탈출 챌린지 시작하기" }));
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
 
     await waitFor(() =>
       expect(mocks.upsertMyProfile).toHaveBeenCalledWith({
@@ -315,7 +359,6 @@ describe("OnboardingPage 모드 2 — 제공자에서 돌아옴 (신원 있음)"
         nickname: "새사람",
         avatar_url: "🧔",
         weekly_goal: 3,
-        character_variant: "male",
       }),
     );
   });
@@ -376,8 +419,9 @@ describe("OnboardingPage 챌린지 초대 모드", () => {
     // ⚠️ 로그인 문을 숨기지 마라. 기존 사용자가 새 기기에서 챌린지 링크를 타면
     //    카카오를 눌러도 `identity_already_exists`로 막히므로 여기가 유일한 길이다.
     expect(screen.getByRole("link", { name: "이미 계정이 있나요? 로그인" })).not.toBeNull();
-    // 2026-10-06 새 디자인(시안 1번) — 두 줄 제목, 옛 금색 포털 문구는 없다
-    expect(screen.getByRole("heading", { name: /지금 이 도전이\s*더 나은 나를 만든다/ })).not.toBeNull();
+    // 2026-12-01 랜딩 — 초대로 온 사람은 연두 버튼 없이 **처음부터 펼쳐져** 있다
+    expect(screen.getByRole("heading", { name: /혼자 하면 포기하지만,/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "친구와 챌린지 시작하기" })).toBeNull();
     expect(screen.queryByText("게임에 참가하시겠습니까?")).toBeNull();
   });
 
@@ -385,10 +429,9 @@ describe("OnboardingPage 챌린지 초대 모드", () => {
     linkedIdentity();
     render(<OnboardingPage />);
 
-    expect(
-      await screen.findByRole("heading", { name: /챌린지에 초대받았어요/ }),
-    ).not.toBeNull();
-    expect(screen.getByPlaceholderText("예: 스칼레또")).not.toBeNull();
+    expect(await screen.findByPlaceholderText("예: 스칼레또")).not.toBeNull();
+    // 초대로 온 사람은 이 화면에서 끝난다 — 없는 2단계를 약속하지 않는다
+    expect(screen.queryByText("STEP 01 / 02")).toBeNull();
     expect(
       screen.getByRole("button", { name: "챌린지 참가하기" }),
     ).not.toBeNull();
@@ -451,7 +494,7 @@ describe("OnboardingPage 챌린지 초대 모드", () => {
       nickname: "새참가자",
       avatar_url: "🧔",
       weekly_goal: 3,
-      character_variant: "male",
+      // 2026-12-01 — 캐릭터는 가입에서 정하지 않는다(DB 기본 male, 내 정보에서 변경)
     });
     // 신입이 성공했으면 폴백은 부르지 않는다 — 두 번 참가시키면 안 된다.
     expect(mocks.joinChallengeWithCode).not.toHaveBeenCalled();
@@ -559,15 +602,21 @@ describe("OnboardingPage 친구 초대 링크 모드", () => {
       await screen.findByPlaceholderText("예: 스칼레또"),
       { target: { value: "새친구" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: "개노답 탈출 챌린지 시작하기" }));
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
   }
 
-  it("신원이 없으면 친구 초대로 와도 카카오·구글이 먼저다", async () => {
+  /**
+   * 2026-12-01 — 친구 초대도 **닉네임 먼저**다(사용자 결정 "필요할 때 연결"). 친구 수락
+   * (`accept_friend_invite`)은 0094가 익명에게 열어 둔 것이라 연결 없이 끝난다.
+   * ⚠️ 챌린지 초대는 다르다(계정 먼저) — 위 챌린지 초대 describe.
+   */
+  it("신원이 없으면 친구 초대도 랜딩 → 닉네임이다 (카카오·구글을 먼저 묻지 않는다)", async () => {
     render(<OnboardingPage />);
-    expect(
-      await screen.findByRole("button", { name: "카카오로 시작하기" }),
-    ).not.toBeNull();
-    expect(screen.queryByPlaceholderText("예: 스칼레또")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "친구와 챌린지 시작하기" }));
+    expect(await screen.findByPlaceholderText("예: 스칼레또")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "카카오로 시작하기" })).toBeNull();
+    // 초대로 온 사람은 STEP 02에서 끝난다 — 진행 표시가 없다
+    expect(screen.queryByText("STEP 01 / 02")).toBeNull();
   });
 
   /**

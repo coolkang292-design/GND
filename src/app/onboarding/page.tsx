@@ -1,28 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CharacterImage } from "@/components/character-image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { APP_LANDING_PATH } from "@/lib/domain/landing";
 import { useAuth } from "@/components/auth-provider";
-import {
-  CHARACTER_NAMES,
-  CHARACTER_VARIANTS,
-  characterSrc,
-  type CharacterVariant,
-} from "@/lib/character-variant";
+import { type CharacterVariant } from "@/lib/character-variant";
 import { Icon } from "@/components/ui/icon";
+import { LimeCta, ProviderButton } from "@/components/brand/entry";
+import { NICKNAME_STEP_COPY, ONBOARDING_COPY as COPY } from "@/lib/domain/brand-copy";
 import {
-  BrandWordmark,
-  EntryFade,
-  EntryPhoto,
-  EntryShadow,
-  EntryTopShade,
-  LimeCta,
-  ProviderButton,
-} from "@/components/brand/entry";
-import { ONBOARDING_COPY as COPY } from "@/lib/domain/brand-copy";
+  ONBOARDING_INVITE_PATH,
+  rememberOnboardingReturn,
+} from "@/lib/domain/onboarding-return";
+import { OnboardingLanding } from "./landing";
+import { EvolutionStep, NicknameStep, TogetherStep, type TogetherChoice } from "./steps";
 import { recordFunnelEvent } from "@/lib/analytics-events";
 import { GoogleBlockedNote, useUsableProviders } from "@/components/auth/usable-providers";
 import { DEFAULT_AVATAR, DEFAULT_WEEKLY_GOAL } from "@/lib/domain/avatars";
@@ -51,6 +42,7 @@ import {
   getMyProfile,
   peekPendingInvite,
   redeemInviteCode,
+  updateMyCharacter,
   upsertMyProfile,
 } from "@/lib/crew";
 
@@ -68,7 +60,12 @@ import {
  *
  * 되살리려면 그 두 전제가 아직 참인지 먼저 확인해라.
  */
-type Step = "profile" | "done";
+/**
+ * 2026-12-01 — 온보딩 5단계(`brand-copy.ts` 주석). `profile`은 STEP 01 랜딩 또는 STEP 02 닉네임이고
+ * (어느 쪽인지는 아래 `showNicknameStep`), 프로필을 만든 뒤 `together`(STEP 03) →
+ * `evolution`(STEP 04) → STEP 03에서 고른 곳으로 떠난다. 초대로 온 사람은 STEP 02에서 끝난다.
+ */
+type Step = "profile" | "together" | "evolution" | "done";
 
 /**
  * 온보딩 (설계 §4.2).
@@ -120,7 +117,9 @@ export default function OnboardingPage() {
   const [linked, setLinked] = useState<boolean | null>(null);
   const [linking, setLinking] = useState<OAuthProvider | null>(null);
   /**
-   * **"닉네임만 정하고 바로 시작"을 눌렀다** (2026-10-11 사용자 결정, Issue #2 P0-2).
+   * **랜딩(STEP 01)의 「친구와 챌린지 시작하기」를 눌렀다** → STEP 02 닉네임으로 간다.
+   * (2026-10-11엔 보조 버튼 "닉네임만 정하고 바로 시작"이었고, 2026-12-01 사용자 결정
+   *  "닉네임 먼저, 필요할 때 연결"로 **주 경로**가 됐다.)
    *
    * 익명 계정 그대로 프로필을 만든다. DB는 이미 허용한다 — 0094가 익명에게 막는 것은
    * 초대 링크 발급·크루 요청·챌린지 방 생성 셋뿐이고, 기록·프로필은 열려 있다.
@@ -132,6 +131,10 @@ export default function OnboardingPage() {
    * ⚠️ 챌린지 초대에는 열지 않는다 — 여러 주짜리 경쟁이라 계정이 먼저다.
    */
   const [tryFirst, setTryFirst] = useState(false);
+  /** STEP 03에서 고른 것 — STEP 04를 마치면 이걸 보고 떠난다 */
+  const [choice, setChoice] = useState<TogetherChoice | null>(null);
+  /** STEP 03 「친구 초대하기」인데 카카오·구글이 없다 → 연결 안내를 펼친다 (0094) */
+  const [needLink, setNeedLink] = useState(false);
   // ⚠️ 인스타·카톡 웹뷰에서는 구글이 빠진다 — `components/auth/usable-providers.tsx`
   const { providers, googleBlocked } = useUsableProviders();
 
@@ -229,8 +232,9 @@ export default function OnboardingPage() {
     };
   }, [configured, loading, userId, router]);
 
-  async function startWithProvider(provider: OAuthProvider) {
-    if (linking) return;
+  /** 떠났으면(또는 떠나는 중이면) `true`, 오류로 못 떠났으면 `false` */
+  async function startWithProvider(provider: OAuthProvider): Promise<boolean> {
+    if (linking) return false;
     setLinking(provider);
     setError(null);
     /*
@@ -244,11 +248,13 @@ export default function OnboardingPage() {
       // ⚠️ linkIdentity다. signInWithOAuth를 쓰면 AuthProvider가 방금 발급한
       //    익명 계정을 버리고 새 계정으로 갈아탄다(설계 §5.4).
       await linkProvider(provider);
+      return true;
     } catch (e) {
       setError(identityError(e));
       setLinking(null);
       // ⚠️ **분류 코드만 보낸다.** raw error 전문·스택·주소를 저장하지 않는다.
       void recordFunnelEvent("identity_link_failed", userId, linkFailureCode(e));
+      return false;
     }
   }
 
@@ -269,7 +275,8 @@ export default function OnboardingPage() {
         nickname: nick,
         avatar_url: DEFAULT_AVATAR,
         weekly_goal: DEFAULT_WEEKLY_GOAL,
-        character_variant: variant,
+        // ⚠️ 캐릭터는 여기서 정하지 않는다(2026-12-01 — STEP 04로 옮겼다). 키를 빼면
+        //    DB 기본값(male)이 들어가고, STEP 04에서 고르면 `updateMyCharacter`가 바꾼다.
       });
 
       // 챌린지 초대로 온 사람은 크루 단계를 통째로 건너뛴다.
@@ -356,7 +363,8 @@ export default function OnboardingPage() {
         }
       }
 
-      router.replace(APP_LANDING_PATH);
+      // 초대 없이 온 사람 → STEP 03 「누구와 함께 도전할까요?」
+      setStep("together");
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장 실패");
     } finally {
@@ -397,86 +405,129 @@ export default function OnboardingPage() {
    * KOE205로 실제로 죽었다 — 가정이 아니다.
    */
   const mustAskNickname = providers.length === 0;
+  // 챌린지 초대는 계정이 먼저다(2026-10-11) — 랜딩에서 카카오·구글을 바로 본다
   const canTryFirst = !challengeCode;
   const showNicknameStep =
     mustAskNickname || linked === true || (canTryFirst && tryFirst);
   const waiting = !mustAskNickname && !tryFirst && linked === null;
 
-  return (
-    <Shell hero={step === "profile"}>
-      {step === "profile" && (
-        <>
-          {waiting ? (
-            <p className="relative mt-6 text-sm text-muted">확인 중…</p>
-          ) : showNicknameStep ? (
-            <>
-              {/* ⚠️ 옛 문구는 `반가워요!` / `이름만 정하면 시작해요`였다
-                  (2026-08-10 사용자 지시로 교체 — "게임에서 사용할 닉네임
-                  정하세요라는 의미의 마케팅 요소를 가미해서"). 첫 화면이
-                  들어올지를 묻고 끝나서, 돌아온 사람에게는 **시작됐다는 답**이
-                  먼저 와야 한다. 문구는 그대로 두고 옷만 새 디자인으로 바꿨다(2026-10-06).
+  /** STEP 03·04를 마치고 고른 곳으로 떠난다 */
+  function leaveTo(picked: TogetherChoice | null) {
+    if (picked === "invite") router.replace(ONBOARDING_INVITE_PATH);
+    // 챌린지가 하나도 없는 새 사람에게 챌린지 탭은 **둘러보기(모집 중)** 로 열린다
+    else if (picked === "join") router.replace("/challenge");
+    else router.replace(APP_LANDING_PATH);
+  }
 
-                  ⚠️ 두 줄 모두 **한 줄에 들어가는 길이**로 유지하라. 넘치면 제목이
-                  3줄이 되면서 사진 위 인물을 덮는다. */}
-              <Title
-                white={challengeCode ? "챌린지에 초대받았어요" : "개노답 챌린지 시작!"}
-                lime={challengeCode ? "닉네임만 정하면 참가해요" : "닉네임부터 정하세요"}
-              />
-              <p className="relative mt-3 text-[14px] text-text/85">
-                운동 안 하면 개노답 확정. 친구들과 함께 탈출해요.
-              </p>
-              <ShieldLine>
-                GND에서 친구들에게 보여질 이름이에요.
-                <br />
-                언제든 바꿀 수 있어요.
-              </ShieldLine>
+  /**
+   * STEP 03 고르기.
+   * ⚠️ 「친구 초대하기」는 초대 링크·챌린지 방을 만든다 — 0094가 익명 계정에게 막는 두 가지다.
+   *    카카오·구글이 없으면 STEP 04로 넘기지 않고 **그 자리에서 연결을 권한다**(사용자 결정
+   *    2026-12-01 "필요할 때 연결"). 넘겼다가 챌린지 화면에서 `permanent_account_required`로
+   *    막히면 사용자는 방금 고른 일이 왜 안 되는지 모른다.
+   */
+  function pickTogether(picked: TogetherChoice) {
+    setError(null);
+    if (picked === "invite" && linked !== true) {
+      setNeedLink(true);
+      return;
+    }
+    setNeedLink(false);
+    setChoice(picked);
+    setStep("evolution");
+  }
 
-              <CharacterPicker value={variant} onChange={setVariant} />
+  /**
+   * STEP 03에서 친구를 초대하려고 카카오·구글을 붙이러 간다.
+   * 돌아오면 `/auth/callback`이 프로필이 있으니 맡겨 둔 챌린지 만들기로 보낸다.
+   * ⚠️ 이 길은 STEP 04(캐릭터)를 건너뛴다 — 캐릭터는 내 정보 → 프로필 편집에서 고를 수 있다.
+   */
+  async function linkForInvite(provider: OAuthProvider) {
+    rememberOnboardingReturn(ONBOARDING_INVITE_PATH);
+    // ⚠️ 성공하면 `linkIdentity`가 이동을 **건 뒤에** 돌아온다 — 그때 지우면 떠나는 중에
+    //    값이 사라진다. **못 떠났을 때만** 치운다(남기면 나중의 상관없는 연결을 가로챈다).
+    if (!(await startWithProvider(provider))) rememberOnboardingReturn(null);
+  }
 
-              <NicknameField value={nickname} onChange={setNickname} />
+  /** STEP 04 — 고른 캐릭터를 저장하고 떠난다 */
+  async function saveCharacter() {
+    if (!userId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateMyCharacter(userId, variant);
+      leaveTo(choice);
+    } catch {
+      setError("캐릭터를 저장하지 못했어요. 다시 눌러 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-              <div className="relative mt-4">
-                <LimeCta onClick={submitProfile} busy={busy}>
-                  {busy ? "처리 중…" : challengeCode ? "챌린지 참가하기" : "개노답 탈출 챌린지 시작하기"}
-                </LimeCta>
-              </div>
+  if (step === "together") {
+    return (
+      <TogetherStep
+        onPick={pickTogether}
+        needLink={needLink}
+        providers={providers}
+        linking={linking}
+        onLink={(p) => void linkForInvite(p)}
+        googleBlocked={googleBlocked}
+        error={error}
+      />
+    );
+  }
 
-              {/* 바로 시작으로 들어온 사람만 — 신원이 붙어 돌아온 사람에게는 되돌아갈 곳이 없다 */}
-              {tryFirst && linked !== true && !mustAskNickname && (
-                <>
-                  <p className="relative mt-3 text-[12px] leading-relaxed text-muted">
-                    카카오·구글은 나중에 연결해도 돼요. 연결하면 지금 기록이 그대로 이어져요.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTryFirst(false);
-                      setError(null);
-                    }}
-                    className="relative mx-auto mt-2 block py-1 text-[13px] font-bold text-text underline underline-offset-4"
-                  >
-                    ← 카카오·구글로 시작하기
-                  </button>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              {/* 시안 1번(`onboarding-original-approved.png`) — 두 줄 제목(둘째 줄 라임) +
-                  보조 두 줄 + 카카오·구글. 시안의 페이지 점 3개는 **뺐다**(사용자 결정
-                  2026-10-06 — 넘길 장이 없는데 점을 두면 누를 수 없는 가짜 장치가 된다).
+  if (step === "evolution") {
+    return (
+      <EvolutionStep
+        variant={variant}
+        onVariantChange={setVariant}
+        onConfirm={() => void saveCharacter()}
+        onLater={() => leaveTo(choice)}
+        busy={busy}
+        error={error}
+      />
+    );
+  }
 
-                  ⚠️ 옛 화면은 `게임에 참가하시겠습니까?` 한 줄 + 금색 버튼이었다(블랙 골드 포털). */}
-              <Title white={COPY.headline[0]} lime={COPY.headline[1]} />
-              <p className="relative mt-3.5 text-[15px] leading-[1.6] text-text/85">
-                {COPY.subcopy.map((line) => (
-                  <span key={line} className="block">
-                    {line}
-                  </span>
-                ))}
-              </p>
+  if (step === "profile" && showNicknameStep) {
+    // ⚠️ 초대로 온 사람은 이 화면에서 끝난다(가입 → 초대받은 곳) — 진행 막대 `01 / 02`를
+    //    보여주면 없는 2단계를 약속하게 된다.
+    const invited = Boolean(challengeCode || joinCode);
+    return (
+      <NicknameStep
+        value={nickname}
+        onChange={setNickname}
+        onSubmit={() => void submitProfile()}
+        busy={busy}
+        progress={invited ? undefined : 1}
+        ctaLabel={challengeCode ? NICKNAME_STEP_COPY.joinChallenge : NICKNAME_STEP_COPY.next}
+        showLinkLater={linked !== true && !mustAskNickname}
+        error={error}
+      />
+    );
+  }
 
-              <div className="relative mt-7 flex flex-col gap-3">
+  /**
+   * STEP 01 랜딩. 신원 판정 중(`waiting`)에도 같은 화면을 깔아 둔다 — 대부분의 손님이
+   * 이쪽이고, 판정은 시작 그림(1.5초) 뒤에서 끝난다. 챌린지 초대만 카카오·구글을 바로 본다
+   * (판정 중에는 `확인 중…` — 눌러서 엉뚱한 쪽으로 가지 않게).
+   */
+  if (step === "profile") {
+    return (
+      <OnboardingLanding
+        onStart={() => {
+          setTryFirst(true);
+          setError(null);
+        }}
+        error={error}
+        choices={
+          challengeCode ? (
+            waiting ? (
+              <p className="text-sm text-muted">확인 중…</p>
+            ) : (
+              <div className="flex flex-col gap-3">
                 {/* 순서는 `ALL_PROVIDERS`가 정한다. 색은 각 회사 가이드(`ProviderButton`) */}
                 {providers.map((p) => (
                   <ProviderButton
@@ -492,48 +543,16 @@ export default function OnboardingPage() {
                   />
                 ))}
                 {googleBlocked && <GoogleBlockedNote className="mt-1" />}
-                {canTryFirst && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTryFirst(true);
-                      setError(null);
-                    }}
-                    disabled={linking !== null}
-                    className="mt-1 flex h-[52px] w-full items-center justify-center rounded-full border border-line-strong bg-surface/70 text-[15px] font-extrabold disabled:opacity-60"
-                  >
-                    {COPY.tryFirst}
-                  </button>
-                )}
               </div>
-            </>
-          )}
+            )
+          ) : undefined
+        }
+      />
+    );
+  }
 
-          {/* 세션이 끊겨 온보딩으로 떨어진 기존 사용자의 탈출구. 여기서 새로
-              시작하면 새 계정이 생겨 기존 기록과 분리된다.
-
-              ⚠️ **챌린지 초대일 때 숨기지 마라** (2026-08-08에 되살렸다).
-              옛 코드는 `!challengeCode`로 가렸는데, 초대로 온 사람도 카카오·구글을
-              거치게 된 뒤로 그게 막다른 길이 됐다 — 기존 사용자가 새 기기에서
-              챌린지 링크를 타면 카카오를 눌러도 `identity_already_exists`로
-              막히고(그 카카오는 본인 계정에 이미 붙어 있다) 나갈 문이 없다.
-              로그인하면 `/login`이 보관된 코드를 보고 챌린지로 데려간다. */}
-          <div className="relative mt-6 flex items-center gap-3 text-[13px] text-muted">
-            <span aria-hidden className="h-px flex-1 bg-line-strong" />
-            <span aria-hidden>{COPY.haveAccount}</span>
-            <span aria-hidden className="h-px flex-1 bg-line-strong" />
-          </div>
-          <Link
-            href="/login"
-            aria-label={`${COPY.haveAccount} ${COPY.login}`}
-            className="relative mx-auto mt-2.5 flex w-fit items-center gap-1.5 py-1 text-[16px] font-extrabold underline decoration-2 underline-offset-[6px]"
-          >
-            {COPY.login}
-            <Icon name="arrow" size={18} strokeWidth={2.2} />
-          </Link>
-        </>
-      )}
-
+  return (
+    <Shell>
       {step === "done" && doneInfo && (
         <>
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-accent/50 bg-accent-weak text-accent">
@@ -552,11 +571,11 @@ export default function OnboardingPage() {
           <p className="mt-1.5 text-[14px] text-muted">
             {doneInfo.mode === "friend"
               ? `${doneInfo.nickname}님과 서로의 기록을 보고 콕 찌를 수 있어요.`
-              : `이제 "${doneInfo.crewName}"의 개노답 챌린지에 함께해요. 각자 목표를 세우면 시작!`}
+              : `이제 "${doneInfo.crewName}"의 챌린지에 함께해요. 각자 목표를 세우면 시작!`}
           </p>
 
           <div className="mt-7">
-            <LimeCta onClick={() => router.replace(APP_LANDING_PATH)}>개노답 탈출 챌린지 시작하기</LimeCta>
+            <LimeCta onClick={() => router.replace(APP_LANDING_PATH)}>오늘의 첫 운동 시작하기</LimeCta>
           </div>
         </>
       )}
@@ -566,174 +585,11 @@ export default function OnboardingPage() {
   );
 }
 
-/**
- * 두 줄 제목 — 첫 줄 흰색, 둘째 줄 라임 (시안 1번).
- *
- * ⚠️ 한 줄 고정(`whitespace-nowrap`) + 폭 비례 크기. 시작 화면에서 `날에도`의 `도`가 다음 줄로
- *    떨어졌던 것과 같은 이유다 — 가장 긴 줄(`더 나은 나를 만든다`)이 360px 폭에서도 들어간다.
- */
-function Title({ white, lime }: { white: string; lime: string }) {
+/** 가운데 정렬 틀 — 로딩·설정 안내·친구 맺기 완료 화면 */
+function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <h1 className="relative text-[clamp(2.05rem,9.6vw,2.6rem)] leading-[1.12] font-black italic tracking-[-0.05em]">
-      <span className="block whitespace-nowrap">{white}</span>
-      <span className="block whitespace-nowrap text-accent">{lime}</span>
-    </h1>
-  );
-}
-
-/** 방패 아이콘 + 설명 두 줄 */
-function ShieldLine({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="relative mt-4 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
-      <Icon name="shield" size={18} className="mt-0.5 text-accent" />
-      <span>{children}</span>
-    </p>
-  );
-}
-
-/**
- * 닉네임 칸 — 칸 안 왼쪽 위에 라벨이 뜬다.
- *
- * ⚠️ 라벨을 placeholder로만 두지 마라. 입력을 시작하면 placeholder가 사라져서
- * **무엇을 넣는 칸인지 알 수 없게 된다.** 시안이 라벨을 칸 안에 넣은 이유다.
- */
-/**
- * 시작 전 캐릭터 선택. 레벨·XP와 무관한 외형이고(`profiles.character_variant`),
- * 프로필에서 나중에 바꾸는 자리는 아직 없다 — 그래서 여기서 한 번 고른다.
- * 기본은 male(DB 기본값과 같다).
- */
-function CharacterPicker({
-  value,
-  onChange,
-}: {
-  value: CharacterVariant;
-  onChange: (v: CharacterVariant) => void;
-}) {
-  return (
-    <div className="relative mt-5">
-      <p id="onboarding-character-label" className="text-[15px] font-extrabold text-text">
-        탈출 파트너를 고르세요
-      </p>
-      {/* 선택한 캐릭터 이름이 문구에 들어간다 — 고르는 순간 "내 캐릭터"가 되는 느낌.
-          단계 이름(개노답→전설)은 domain/progression의 STAGES와 같다. */}
-      <p className="mt-1 text-[12.5px] leading-snug text-text/80">
-        운동할수록 <span className="font-extrabold text-accent">{CHARACTER_NAMES[value]}</span>
-        도 쑥쑥! 개노답에서 전설까지 7단계 진화!
-      </p>
-      <div
-        role="radiogroup"
-        aria-labelledby="onboarding-character-label"
-        className="mt-2 grid grid-cols-2 gap-3"
-      >
-        {CHARACTER_VARIANTS.map((v) => {
-          const selected = v === value;
-          return (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(v)}
-              className={`flex flex-col items-center rounded-2xl border px-3 pb-3 pt-2 transition-colors ${
-                selected
-                  ? "border-accent bg-surface"
-                  : "border-line-strong bg-surface/70 opacity-80"
-              }`}
-            >
-              <CharacterImage
-                src={characterSrc("/characters/char-1.png", v)}
-                alt={`${CHARACTER_NAMES[v]} 캐릭터`}
-                width={90}
-                height={120}
-                sizes="90px"
-                className="rounded-card-sm object-cover"
-              />
-              <span
-                className={`mt-2 text-[14px] font-extrabold ${
-                  selected ? "text-accent" : "text-text"
-                }`}
-              >
-                {CHARACTER_NAMES[v]}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function NicknameField({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="relative mt-5 rounded-2xl border border-line-strong bg-surface/90 px-4 pt-3 pb-1 focus-within:border-accent">
-      <label htmlFor="onboarding-nickname" className="text-[12px] font-extrabold text-accent">
-        닉네임
-      </label>
-      <input
-        id="onboarding-nickname"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="예: 스칼레또"
-        maxLength={20}
-        className="mt-1 w-full bg-transparent pb-2.5 text-[16px] outline-none placeholder:text-faint"
-      />
-    </div>
-  );
-}
-
-/**
- * 화면 틀. `hero`면 위에 사진을 깔고 글자 블록을 **아래에 붙인다**(`mt-auto`).
- *
- * ⚠️ 제공자 단계와 닉네임 단계가 **같은 사진**이다(옛 화면은 글자 양에 맞춘 그림이 두 장이라
- *    신원 판정 전에는 그림을 못 깔았다). 이제 판정 중에도 사진을 깔아 둔다 — 번쩍일 것이 없다.
- * ⚠️ 글자 쪽 `relative`를 빼지 마라. 사진은 `absolute`라 DOM 순서로 덮어야 글자가 위에 온다
- *    (음수 z-index는 조상의 `bg-bg` 뒤로 내려가 사진이 통째로 사라진다).
- */
-function Shell({
-  children,
-  hero,
-}: {
-  children: React.ReactNode;
-  hero?: boolean;
-}) {
-  if (!hero) {
-    return (
-      <main className="relative flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-10 text-center">
-        <div className="mx-auto w-full max-w-sm">{children}</div>
-      </main>
-    );
-  }
-  return (
-    <main className="relative flex flex-1 flex-col overflow-y-auto text-left">
-      <header
-        className="relative z-10 px-6"
-        style={{ paddingTop: "max(2rem, calc(env(safe-area-inset-top) + 1rem))" }}
-      >
-        <EntryTopShade />
-        <BrandWordmark slogan />
-      </header>
-      <div
-        className="relative mt-auto w-full px-6 pt-10"
-        style={{ paddingBottom: "max(1.5rem, calc(env(safe-area-inset-bottom) + 0.75rem))" }}
-      >
-        {/* 사진 속 손·밧줄(폭의 약 135% 지점)이 블록 윗변 아래 9.5rem — **보조 문구 뒤** — 에 오게 놓는다.
-            ⚠️ 6.5rem이던 때는 아래팔·밧줄이 제목 **위로** 드러났다(2026-10-06 사용자 지적 "어색하니까
-            글자를 키우고 위치를 올리고 어색한 부분을 검정 그림자로"). 그래서 ① 사진을 내려 제목이
-            아래팔을 덮게 하고 ② 제목을 키우고 ③ 제목 위 띠를 `EntryShadow`로 검게 누른다. */}
-        <EntryPhoto src={ONBOARDING_PHOTO} top="9.5rem" lift="-135%" />
-        <EntryFade reach="-top-40" />
-        <EntryShadow />
-        {children}
-      </div>
+    <main className="relative flex flex-1 flex-col justify-center overflow-y-auto px-6 pb-10 text-center">
+      <div className="mx-auto w-full max-w-sm">{children}</div>
     </main>
   );
 }
-
-/** 시작 화면과 같은 사진(글자 없는 판). 시안 1번의 인물 사진이다. */
-const ONBOARDING_PHOTO = "/gnd/photos/onboarding-sweat-860.webp";

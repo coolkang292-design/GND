@@ -128,6 +128,32 @@ describe("/auth/callback — 갈라 보내기", () => {
    * ⚠️ 초대 링크를 탭한 사람을 `/account`로 보내면 "내가 왜 여기 있지"가 되고
    * 초대는 조용히 사라진다. 보관된 코드가 있으면 그쪽이 먼저다.
    */
+  /**
+   * 2026-12-01 — 온보딩 STEP 03에서 「친구 초대하기」를 고른 익명 사용자는 카카오·구글을
+   * 붙이러 떠난다. 돌아오면 `/account`가 아니라 **챌린지 만들기**로 가야 하려던 일을 잇는다.
+   */
+  it("온보딩에서 친구를 초대하려고 연결하러 갔으면 챌린지 만들기로 보낸다", async () => {
+    mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
+    localStorage.setItem("gnd-auth-intent", "link");
+    localStorage.setItem("gnd.onboarding-return", "/challenge?create=1");
+    render(<AuthCallbackPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/challenge?create=1"));
+    expect(localStorage.getItem("gnd.onboarding-return")).toBeNull();
+  });
+
+  /**
+   * ⚠️ 맡긴 값은 **쓰지 않아도 지운다.** 챌린지 초대가 먼저 이기는 경우에 남겨 두면,
+   *    나중에 `/account`에서 구글을 붙일 때 엉뚱하게 챌린지 만들기로 튄다.
+   */
+  it("챌린지 초대가 이기더라도 온보딩이 맡긴 값은 지운다", async () => {
+    mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
+    mocks.peekPendingChallengeInvite.mockReturnValue("GND-ABCDE");
+    localStorage.setItem("gnd.onboarding-return", "/challenge?create=1");
+    render(<AuthCallbackPage />);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/challenge?join=GND-ABCDE"));
+    expect(localStorage.getItem("gnd.onboarding-return")).toBeNull();
+  });
+
   it("프로필이 있어도 챌린지 초대가 기다리면 그 챌린지로 보낸다", async () => {
     mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
     mocks.peekPendingChallengeInvite.mockReturnValue("GND-ABCDE");

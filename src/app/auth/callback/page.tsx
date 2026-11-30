@@ -6,6 +6,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getMyProfile } from "@/lib/crew";
 import { pendingChallengeInvitePath } from "@/lib/challenge";
 import { consumeCreatorReturn } from "@/lib/domain/creator-return";
+import { consumeOnboardingReturn } from "@/lib/domain/onboarding-return";
 import { APP_LANDING_PATH } from "@/lib/domain/landing";
 import { identityError, takeAuthIntent } from "@/lib/identity";
 
@@ -137,6 +138,9 @@ export default function AuthCallbackPage() {
      */
     async function destination(): Promise<string> {
       const supabase = getSupabaseBrowserClient();
+      // 온보딩 STEP 03 「친구 초대하기」가 맡겨 둔 값(2026-12-01). ⚠️ 쓰든 안 쓰든 **맨 먼저 꺼내
+      // 지운다** — 아래 이른 return들 뒤에 두면 남은 값이 나중의 상관없는 연결(/account)을 가로챈다.
+      const onboardingReturn = consumeOnboardingReturn();
       let hasProfile = false;
       try {
         const {
@@ -161,6 +165,9 @@ export default function AuthCallbackPage() {
       // 방장이 아니면 그 페이지가 서버에서 다시 404를 낸다.
       const creatorReturn = consumeCreatorReturn();
       if (creatorReturn) return creatorReturn;
+
+      // 온보딩에서 친구를 초대하려고 카카오·구글을 붙이러 간 사람 → 챌린지 만들기로 바로
+      if (onboardingReturn) return onboardingReturn;
 
       // ⚠️ 로그아웃했다가 `/login`으로 다시 들어온 사람을 `/account`(설정)에
       //    떨어뜨리지 마라 — 사용자 지적 2026-08-10. 그 사람이 하려던 일은

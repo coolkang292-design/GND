@@ -87,6 +87,25 @@ export async function updateMyAvatar(
   if (error) throw error;
 }
 
+/**
+ * 캐릭터 외형 **한 칸만** 바꾼다 (2026-12-01 온보딩 STEP 04 · 프로필 편집).
+ *
+ * ⚠️ `upsertMyProfile`을 쓰지 않는 이유는 `updateMyAvatar`와 같다 — 외형만 바꾸는 자리가
+ *    닉네임·주간목표를 지어내 덮어쓰면 안 된다. 프로필 행이 **이미 있어야** 한다
+ *    (온보딩 STEP 02가 만든 뒤에만 부른다). RLS `profiles_update_own`이 남의 행을 막는다.
+ */
+export async function updateMyCharacter(
+  userId: string,
+  variant: "male" | "female",
+): Promise<void> {
+  const supabase = getSupabaseBrowserClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ character_variant: variant })
+    .eq("id", userId);
+  if (error) throw error;
+}
+
 /** 크루 만들기 — 그룹 생성 + owner 멤버십 (단일 트랜잭션 RPC) */
 export async function createGroup(name: string): Promise<Group> {
   const supabase = getSupabaseBrowserClient();
