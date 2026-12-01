@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PRIVACY_HINTS,
   PRIVACY_POLICY_VERSION,
   SIGNUP_CONSENT_KINDS,
   signupConsentRows,
@@ -19,5 +20,14 @@ describe("가입 동의 기록 (0155)", () => {
 
   it("버전은 YYYY-MM-DD 형식이고 DB 길이 제한(32) 안이다", () => {
     expect(PRIVACY_POLICY_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("순간 안내 문구 (Phase B, 2026-12-02)", () => {
+  it("다섯 곳 모두 있고 한 줄(60자) 안이다 — 길면 아무도 안 읽는다", () => {
+    expect(Object.keys(PRIVACY_HINTS).sort()).toEqual(
+      ["linkAccount", "profilePhoto", "proofPhoto", "publicRecruit", "push"],
+    );
+    for (const text of Object.values(PRIVACY_HINTS)) expect(text.length).toBeLessThanOrEqual(60);
   });
 });

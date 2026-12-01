@@ -35,3 +35,22 @@ export const SIGNUP_NOTICE_COPY = {
   notice: "「다음」을 누르면 GND가 서비스를 위해 닉네임과 운동 기록을 저장해요.",
   policyLink: "개인정보 처리방침 보기",
 } as const;
+
+/**
+ * 기능 옆 한 줄 안내 (2026-12-02, Phase B). 펄스업·토스처럼 **정보가 쓰이는 순간에**
+ * "무엇이 / 누구에게 보이고 / 어떻게 지우는지"를 말한다. 체크박스는 늘리지 않는다.
+ *
+ * ⚠️ 각 문장은 코드·운영 DB로 확인한 것만 쓴다(2026-12-02 확인). 동작이 바뀌면 문구도 고친다:
+ *  profilePhoto  — `avatars` 버킷 public=true, `getPublicUrl`(lib/avatar.ts)
+ *  proofPhoto    — `workout-images` 버킷 public=false, `createSignedUrl(s)`(lib/workout.ts·social.ts)
+ *  push          — `disablePush`가 `push_subscriptions` 행을 지운다(lib/push.ts)
+ *  publicRecruit — `list_discoverable_challenges`가 이름·모집 문구·사진·방장 닉네임·프로필을 준다(0085)
+ *  linkAccount   — 카카오·구글 비밀번호는 받지 않는다(처리방침 §1)
+ */
+export const PRIVACY_HINTS = {
+  profilePhoto: "프로필 사진은 크루 밖 사람에게도 보일 수 있어요. 언제든 바꾸거나 뺄 수 있어요.",
+  proofPhoto: "인증사진은 비공개로 저장되고, 볼 수 있는 크루·챌린지 사람에게만 보여요.",
+  push: "운동·응원·챌린지 소식을 보내려고 이 기기의 알림 주소를 저장해요. 끄면 지워요.",
+  publicRecruit: "누구나 참여를 고르면 챌린지 정보와 내 닉네임이 크루 밖 사람에게도 보여요.",
+  linkAccount: "연결하면 로그인 확인에 필요한 정보만 받아요. 비밀번호는 받지 않아요.",
+} as const;
