@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { enablePush, getPushStatus } from "@/lib/push";
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 
 const DISMISS_KEY = "gnd-push-card-dismissed";
 
@@ -55,6 +57,7 @@ export function PushEnableCard() {
         <p className="mt-0.5 text-xs text-muted">
           응원·찌르기·아침 브리핑을 앱 꺼져 있어도 받아요
         </p>
+        <PrivacyHint className="mt-1">{PRIVACY_HINTS.push}</PrivacyHint>
       </div>
       <div className="flex flex-none items-center gap-2">
         <button

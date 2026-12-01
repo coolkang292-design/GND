@@ -1,5 +1,7 @@
 "use client";
 
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { useEffect, useRef, useState } from "react";
 import {
   BottomSheet,
@@ -584,6 +586,10 @@ export function CreateChallengeFlow({
           );
         })}
       </div>
+      {/* 2026-12-02 — 공개 모집은 크루 밖 둘러보기에 노출된다(0085). 고를 때 말한다 */}
+      {audience === "public" && (
+        <PrivacyHint className="mt-2">{PRIVACY_HINTS.publicRecruit}</PrivacyHint>
+      )}
 
       {/* 실시간 랭킹 공개 (0115, 2026-10-05 사용자 지시) — 기본은 꺼짐(옛 규칙: 진행 중엔
           내 진행률만, 종료일에 한꺼번에 공개). 켜면 진행 중에도 종합점수 TOP 3가 보인다. */}

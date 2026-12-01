@@ -20,6 +20,8 @@ import {
 } from "@/lib/domain/profile-links";
 import { isPhotoAvatar } from "@/lib/domain/avatar-source";
 import { Icon } from "@/components/ui/icon";
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import {
   CHARACTER_NAMES,
   CHARACTER_VARIANTS,
@@ -318,6 +320,8 @@ export function ProfileEditSheet({
               )}
             </div>
           </div>
+          {/* 2026-12-02 — avatars 버킷은 public이다. 올리기 전에 누가 볼 수 있는지 말한다 */}
+          <PrivacyHint className="mt-2">{PRIVACY_HINTS.profilePhoto}</PrivacyHint>
 
           <p id="profile-character-label" className="mt-4 mb-2 text-[11px] font-bold text-muted">
             캐릭터

@@ -1,5 +1,7 @@
 "use client";
 
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
 import { MAX_WORKOUT_PHOTOS } from "@/lib/domain/workout-photos";
@@ -290,6 +292,8 @@ export function VerificationPhoto({
           &lsquo;달력&rsquo; 탭에서 오늘 스탬프로 확인할 수 있어요. 브라우저에서
           압축(≤1280px) 후 비공개로 저장하고, 날짜·시간은 화면에만 표시돼요.
         </p>
+        {/* 2026-12-02 — 보이는 줄을 늘리지 않는다(이슈 #16에서 이 화면 설명을 접었다). 도움말 안에 둔다 */}
+        <PrivacyHint className="justify-center pb-1">{PRIVACY_HINTS.proofPhoto}</PrivacyHint>
       </details>
 
       <input

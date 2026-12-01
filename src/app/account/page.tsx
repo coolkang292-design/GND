@@ -1,5 +1,7 @@
 "use client";
 
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BlockedUsersSection } from "@/components/moderation/blocked-users-section";
@@ -228,6 +230,7 @@ export default function AccountPage() {
                   {linking === p ? "이동 중…" : PROVIDER_META[p].label}
                 </button>
               ))}
+              <PrivacyHint className="mt-1">{PRIVACY_HINTS.linkAccount}</PrivacyHint>
             </div>
           )}
 
