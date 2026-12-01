@@ -309,6 +309,8 @@ describe("VerificationPhoto — 인증 상태와 실패 복구", () => {
     expect(details!.open).toBe(false);
     expect(getByText("도움말")).toBeTruthy();
     expect(details!.textContent).toContain("달력");
+    // 2026-12-02 — 인증사진 공개 범위 안내도 같은 도움말 안이다(보이는 줄을 늘리지 않는다, 이슈 #16)
+    expect(details!.textContent).toContain("인증사진은 비공개로 저장되고");
   });
 
   it("업로드가 실패하면 그 자리에 '다시 시도'가 생기고, 같은 사진으로 다시 올린다", async () => {
