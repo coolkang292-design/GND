@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   redeemInviteCode: vi.fn(),
   upsertMyProfile: vi.fn(),
   updateMyCharacter: vi.fn(),
+  recordSignupConsents: vi.fn(),
   getMyProfile: vi.fn(),
   getUserIdentities: vi.fn(),
   linkIdentity: vi.fn(),
@@ -83,6 +84,9 @@ vi.mock("@/lib/crew", () => ({
   upsertMyProfile: mocks.upsertMyProfile,
 }));
 
+// 0155 동의 기록 — Supabase를 타므로 목으로 막는다(순서·실패 처리가 검사 대상)
+vi.mock("@/lib/consents", () => ({ recordSignupConsents: mocks.recordSignupConsents }));
+
 import OnboardingPage from "./page";
 
 const ORIGINAL_FLAG = process.env.NEXT_PUBLIC_OAUTH_PROVIDERS;
@@ -97,6 +101,7 @@ async function renderToNickname() {
 /** STEP 02에서 닉네임을 넣고 「다음」 → STEP 03(누구와 함께)까지 간다 */
 async function renderToTogether(nick = "새사람") {
   fireEvent.change(await renderToNickname(), { target: { value: nick } });
+  fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
   fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
   await screen.findByRole("heading", { name: /누구와 함께\s*도전할까요\?/ });
 }
@@ -117,6 +122,7 @@ function linkedIdentity() {
 }
 
 beforeEach(() => {
+  mocks.recordSignupConsents.mockResolvedValue(undefined);
   // 0091: 테스트끼리 새지 않게 초대자를 매번 비운다
   mocks.pendingInviteBy.value = null;
   process.env.NEXT_PUBLIC_OAUTH_PROVIDERS = "kakao,google";
@@ -351,6 +357,7 @@ describe("OnboardingPage 모드 2 — 제공자에서 돌아옴 (신원 있음)"
     fireEvent.change(await screen.findByPlaceholderText("예: 스칼레또"), {
       target: { value: "새사람" },
     });
+    fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
     fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
 
     await waitFor(() =>
@@ -451,6 +458,7 @@ describe("OnboardingPage 챌린지 초대 모드", () => {
       await screen.findByPlaceholderText("예: 스칼레또"),
       { target: { value: nick } },
     );
+    fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
     fireEvent.click(
       screen.getByRole("button", { name: "챌린지 참가하기" }),
     );
@@ -602,6 +610,7 @@ describe("OnboardingPage 친구 초대 링크 모드", () => {
       await screen.findByPlaceholderText("예: 스칼레또"),
       { target: { value: "새친구" } },
     );
+    fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
     fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
   }
 
@@ -752,5 +761,82 @@ describe("온보딩 — 이미 가입한 사람은 머물지 않는다 (D8)", ()
 
     await screen.findByPlaceholderText("예: 스칼레또");
     expect(mocks.replace).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * 2026-12-02 — STEP 02에서 **만 14세 이상 확인**과 **처리방침 안내**를 받고, 그 사실을
+ * `user_consents`(0155)에 남긴 뒤에만 프로필을 만든다.
+ * 계획: docs/superpowers/plans/2026-12-02-onboarding-privacy-consent.md (Task A4)
+ */
+describe("STEP 02 — 만 14세 확인과 처리방침 안내 (2026-12-02)", () => {
+  afterEach(() => cleanup());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_OAUTH_PROVIDERS = "kakao,google";
+    noIdentities();
+    mocks.peekPendingInvite.mockReturnValue(null);
+    mocks.peekPendingChallengeInvite.mockReturnValue(null);
+    mocks.upsertMyProfile.mockResolvedValue(undefined);
+    mocks.recordSignupConsents.mockResolvedValue(undefined);
+  });
+
+  it("체크 없이 「다음」을 누르면 저장하지 않고 이유를 말한다 (버튼은 막지 않는다 — 토스 방식)", async () => {
+    fireEvent.change(await renderToNickname(), { target: { value: "새사람" } });
+    const next = screen.getByRole("button", { name: /^다음/ });
+    expect(next.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(next);
+    expect(await screen.findByText("만 14세 이상인지 확인해 주세요.")).not.toBeNull();
+    expect(mocks.recordSignupConsents).not.toHaveBeenCalled();
+    expect(mocks.upsertMyProfile).not.toHaveBeenCalled();
+  });
+
+  it("체크하면 안내가 사라지고, 동의를 먼저 기록한 뒤 프로필을 만든다", async () => {
+    const order: string[] = [];
+    mocks.recordSignupConsents.mockImplementation(async () => void order.push("consent"));
+    mocks.upsertMyProfile.mockImplementation(async () => void order.push("profile"));
+    fireEvent.change(await renderToNickname(), { target: { value: "새사람" } });
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
+    await screen.findByText("만 14세 이상인지 확인해 주세요.");
+    fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
+    expect(screen.queryByText("만 14세 이상인지 확인해 주세요.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
+
+    await screen.findByRole("heading", { name: /누구와 함께\s*도전할까요\?/ });
+    expect(mocks.recordSignupConsents).toHaveBeenCalledWith("fresh-user");
+    expect(order).toEqual(["consent", "profile"]);
+  });
+
+  it("동의 기록이 실패하면 프로필을 만들지 않는다 — 근거 없는 계정을 만들지 않는다", async () => {
+    mocks.recordSignupConsents.mockRejectedValue(new Error("network"));
+    fireEvent.change(await renderToNickname(), { target: { value: "새사람" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /만 14세 이상이에요/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^다음/ }));
+
+    expect(await screen.findByText(/저장하지 못했어요/)).not.toBeNull();
+    expect(mocks.upsertMyProfile).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("처리방침 링크는 새 창으로 열린다 — 입력하던 닉네임이 사라지지 않게", async () => {
+    await renderToNickname();
+    const link = screen.getByRole("link", { name: "개인정보 처리방침 보기" });
+    expect(link.getAttribute("href")).toBe("/privacy");
+    expect(link.getAttribute("target")).toBe("_blank");
+  });
+
+  it("챌린지 초대로 온 사람도 같은 확인을 거친다", async () => {
+    mocks.peekPendingChallengeInvite.mockReturnValue("GND-ABCDE");
+    linkedIdentity();
+    mocks.joinChallengeAsNewcomer.mockResolvedValue({
+      challengeId: "challenge-1",
+      challengeName: "테스트 챌린지",
+      crewLinked: 0,
+    });
+    render(<OnboardingPage />);
+    fireEvent.change(await screen.findByPlaceholderText("예: 스칼레또"), { target: { value: "초대손님" } });
+    fireEvent.click(screen.getByRole("button", { name: "챌린지 참가하기" }));
+    expect(await screen.findByText("만 14세 이상인지 확인해 주세요.")).not.toBeNull();
+    expect(mocks.joinChallengeAsNewcomer).not.toHaveBeenCalled();
   });
 });

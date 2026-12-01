@@ -20,6 +20,7 @@ import {
   TOGETHER_STEP_COPY,
 } from "@/lib/domain/brand-copy";
 import { PROVIDER_META, type OAuthProvider } from "@/lib/identity";
+import { SIGNUP_NOTICE_COPY } from "@/lib/domain/privacy-notice";
 
 /**
  * 온보딩 STEP 02~04 화면 (2026-12-01 사용자 시안). 흐름·결정은 `brand-copy.ts`의 5단계 주석.
@@ -92,6 +93,9 @@ export function NicknameStep({
   ctaLabel,
   showLinkLater,
   error,
+  ageConfirmed,
+  onAgeConfirmedChange,
+  ageError,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -102,6 +106,11 @@ export function NicknameStep({
   /** 아직 카카오·구글이 없는 사람에게만 "나중에 연결할 수 있어요" */
   showLinkLater: boolean;
   error: string | null;
+  /** [필수] 만 14세 이상 확인 (2026-12-02, 0155) */
+  ageConfirmed: boolean;
+  onAgeConfirmedChange: (v: boolean) => void;
+  /** 체크 없이 「다음」을 눌렀다 — 버튼은 막지 않고 여기서 이유를 말한다(토스 방식) */
+  ageError: boolean;
 }) {
   const C = NICKNAME_STEP_COPY;
   return (
@@ -135,6 +144,38 @@ export function NicknameStep({
         <p className="mt-3 flex items-center gap-2 text-[13px] text-muted">
           <Icon name="shield" size={17} className="text-accent" />
           {C.note}
+        </p>
+
+        {/* 2026-12-02 — 가입에서 받는 확인은 이것 하나다. 닉네임·운동 기록은 서비스 이행에 필요한
+            정보라 "동의" 체크를 따로 만들지 않는다(개정 개인정보보호법 제15조1항4호). 만 14세 미만은
+            보호자 동의 절차가 없어서 받을 수 없다(제22조의2). 기록은 `user_consents`(0155). */}
+        <label className="mt-6 flex items-center gap-2.5 text-[14px] font-bold text-text">
+          <input
+            type="checkbox"
+            checked={ageConfirmed}
+            onChange={(e) => onAgeConfirmedChange(e.target.checked)}
+            aria-describedby={ageError ? "onboarding-age-error" : undefined}
+            className="h-5 w-5 flex-none accent-accent"
+          />
+          {SIGNUP_NOTICE_COPY.ageLabel}
+        </label>
+        {ageError && (
+          <p id="onboarding-age-error" role="alert" className="mt-1.5 text-[13px] font-semibold text-danger">
+            {SIGNUP_NOTICE_COPY.ageMissing}
+            <span className="mt-0.5 block font-normal text-muted">{SIGNUP_NOTICE_COPY.under14}</span>
+          </p>
+        )}
+        <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
+          {SIGNUP_NOTICE_COPY.notice}{" "}
+          {/* 새 창 — 같은 창으로 가면 입력하던 닉네임·체크가 사라진다 */}
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noopener"
+            className="font-bold text-text underline underline-offset-2"
+          >
+            {SIGNUP_NOTICE_COPY.policyLink}
+          </a>
         </p>
 
         {error && <p className="mt-3 text-sm font-semibold text-danger">{error}</p>}

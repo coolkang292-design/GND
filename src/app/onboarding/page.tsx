@@ -45,6 +45,7 @@ import {
   updateMyCharacter,
   upsertMyProfile,
 } from "@/lib/crew";
+import { recordSignupConsents } from "@/lib/consents";
 
 /**
  * ⚠️ 2026-08-08에 `crew`·`create`·`join` 단계를 **지웠다** (사용자 지시 —
@@ -135,6 +136,13 @@ export default function OnboardingPage() {
   const [choice, setChoice] = useState<TogetherChoice | null>(null);
   /** STEP 03 「친구 초대하기」인데 카카오·구글이 없다 → 연결 안내를 펼친다 (0094) */
   const [needLink, setNeedLink] = useState(false);
+  /**
+   * STEP 02 만 14세 확인 (2026-12-02, 0155). 체크 전에는 동의 기록도 프로필도 만들지 않는다.
+   * ⚠️ 「다음」 버튼을 비활성화하지 않는다 — 누르면 `ageError`로 이유를 말한다(토스 사례:
+   *    막힌 버튼은 왜 안 눌리는지 찾느라 헤매게 만든다).
+   */
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [ageError, setAgeError] = useState(false);
   // ⚠️ 인스타·카톡 웹뷰에서는 구글이 빠진다 — `components/auth/usable-providers.tsx`
   const { providers, googleBlocked } = useUsableProviders();
 
@@ -265,9 +273,21 @@ export default function OnboardingPage() {
       setError("닉네임을 입력해주세요");
       return;
     }
+    if (!ageConfirmed) {
+      setAgeError(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      // ⚠️ 동의 기록이 **먼저**다(0155). 실패하면 프로필을 만들지 않는다 — "언제 확인했는지"
+      //    근거 없는 계정이 생기면 나중에 보여줄 것이 없다. `finally`가 busy를 푼다.
+      try {
+        await recordSignupConsents(userId);
+      } catch {
+        setError("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+        return;
+      }
       // 이모지·주간목표는 여기서 묻지 않는다(§4.2). 컬럼이 not null이라 기본값을
       // 반드시 넣고, 바꾸는 자리는 `/profile`의 프로필 편집 시트다(§4.3).
       await upsertMyProfile({
@@ -505,6 +525,12 @@ export default function OnboardingPage() {
         ctaLabel={challengeCode ? NICKNAME_STEP_COPY.joinChallenge : NICKNAME_STEP_COPY.next}
         showLinkLater={linked !== true && !mustAskNickname}
         error={error}
+        ageConfirmed={ageConfirmed}
+        onAgeConfirmedChange={(v) => {
+          setAgeConfirmed(v);
+          if (v) setAgeError(false);
+        }}
+        ageError={ageError}
       />
     );
   }
