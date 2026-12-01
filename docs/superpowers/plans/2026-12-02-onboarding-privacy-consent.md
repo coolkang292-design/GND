@@ -55,6 +55,12 @@
 
 ⛔ **이 값들을 지어내지 마라.** (`src/app/privacy/page.tsx`의 2026-09-03 주석과 같은 규칙)
 
+✅ **2026-12-02 사용자가 정해 줬다** (이 값만 쓴다):
+- 운영 주체: **강민규**
+- 개인정보 보호책임자: **강민규 / 대표**
+- 문의 이메일: **gndchallenge.team@gmail.com**
+- 시행일: Phase C 배포일
+
 ---
 
 ## 1. 범위와 순서
@@ -153,6 +159,8 @@ select privilege_type from information_schema.role_table_grants
  where table_name = 'user_consents' and grantee = 'authenticated' order by 1;
 ```
 Expected: 정책 2개(`user_consents_insert_own` INSERT, `user_consents_select_own` SELECT) · `true` · `INSERT`, `SELECT`.
+
+> ✅ 2026-12-02 적용 결과: 정책 2개·RLS on·anon 권한 없음. 단 authenticated에는 Supabase 기본 권한 때문에 `UPDATE`·`DELETE` grant도 붙어 있다 — **정책이 없어서 RLS가 막는다**(0행). `revoke`는 CLAUDE.md상 멈춤 대상이라 하지 않았다. B3 Step 4 리허설을 이 시점에 미리 돌려 확인: 본인 insert 성공 · 본인 조회 1 · 남의 조회 0 · 남의 이름으로 insert `42501` · update 0행 · delete 0행 (DO 블록 끝에서 예외로 전부 되돌림, 이후 0행 확인).
 
 - [ ] **Step 5: 스냅샷 갱신·커밋**
 

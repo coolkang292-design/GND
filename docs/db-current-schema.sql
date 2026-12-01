@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 117개 · 정책 93개 · 인덱스 117개
+-- 함수 117개 · 정책 95개 · 인덱스 119개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -5427,6 +5427,11 @@ end $function$;
 -- ── user_blocks ──
 -- user_blocks_select_own  [SELECT]  roles=authenticated
 --   using  : (blocker_id = ( SELECT auth.uid() AS uid))
+-- ── user_consents ──
+-- user_consents_insert_own  [INSERT]  roles=authenticated
+--   check  : (user_id = ( SELECT auth.uid() AS uid))
+-- user_consents_select_own  [SELECT]  roles=authenticated
+--   using  : (user_id = ( SELECT auth.uid() AS uid))
 -- ── user_goals ──
 -- goals_delete_own_setup  [DELETE]  roles=public
 --   using  : ((user_id = auth.uid()) AND challenge_in_setup(challenge_id))
@@ -5624,6 +5629,8 @@ end $function$;
 -- CREATE UNIQUE INDEX user_badges_pkey ON public.user_badges USING btree (user_id, badge_key, period_key);
 -- CREATE INDEX user_blocks_blocked_idx ON public.user_blocks USING btree (blocked_id);
 -- CREATE UNIQUE INDEX user_blocks_pkey ON public.user_blocks USING btree (blocker_id, blocked_id);
+-- CREATE UNIQUE INDEX user_consents_pkey ON public.user_consents USING btree (id);
+-- CREATE INDEX user_consents_user_kind_idx ON public.user_consents USING btree (user_id, kind, agreed_at DESC);
 -- CREATE UNIQUE INDEX user_goals_pkey ON public.user_goals USING btree (id);
 -- CREATE UNIQUE INDEX user_goals_user_id_challenge_id_goal_type_key ON public.user_goals USING btree (user_id, challenge_id, goal_type);
 -- CREATE UNIQUE INDEX user_level_history_pkey ON public.user_level_history USING btree (id);
