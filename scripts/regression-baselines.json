@@ -178,6 +178,13 @@
       "core": false,
       "what": "일부 참가자만 준비됐을 때 챌린지 시작 판정."
     },
+    "team-challenge-check": {
+      "assertions": 33,
+      "source": "measured",
+      "tier": "accounts",
+      "core": false,
+      "what": "단체전(3:3) 베타 스위치·정원·팀 배정·시작·자동 시작 보류 알림 (0156·0157). 계정 7개를 만든다."
+    },
     "challenge-simple-goal-check": {
       "assertions": 17,
       "source": "measured",
