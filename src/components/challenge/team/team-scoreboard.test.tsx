@@ -26,7 +26,7 @@ const ASSIGN = [
 ];
 const MEMBERS = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, nickname: `닉-${id}`, avatar_url: null }));
 
-/** 지시서 예시: 레드 80·70·60 = 70점, 블루 90·60·45 = 65점 */
+/** 지시서 예시 점수: 레드 80·70·60 = 210점, 블루 90·60·45 = 195점 (팀 점수 = 합, 2026-12-04) */
 const entry = (userId: string, score: number, participation = 50) => ({
   userId,
   participation,
@@ -44,21 +44,26 @@ const RANKED = [
 afterEach(cleanup);
 
 describe("TeamScoreboard", () => {
-  it("결과: 우승 팀·팀 점수·기여·MVP(진 팀에서도 나올 수 있다)", () => {
+  it("결과: 우승 팀·팀 점수(합)·팀원 개인 점수·MVP(진 팀에서도 나올 수 있다)", () => {
     const result = teamRankingFor({ ranked: RANKED, teams: TEAMS, assignments: ASSIGN });
     render(
       <TeamScoreboard mode="final" teams={TEAMS} assignments={ASSIGN} result={result} members={MEMBERS} myUserId="e" />,
     );
     expect(screen.getByText("승리!", { exact: false }).textContent).toContain("레드");
-    expect(screen.getByText("팀 점수(팀원 점수의 평균)로 정해졌어요")).toBeTruthy();
+    expect(screen.getByText("팀원 점수를 모두 더한 팀 점수로 정해졌어요")).toBeTruthy();
 
     const red = screen.getByTestId("team-standing-1");
     const blue = screen.getByTestId("team-standing-2");
-    expect(within(red).getByText("70.00")).toBeTruthy();
-    expect(within(blue).getByText("65.00")).toBeTruthy();
-    expect(within(red).getByText(/합계 210.00점 ÷ 3명/)).toBeTruthy();
-    // 기여: 80÷3 = 26.67 … 세 몫의 합이 정확히 70.00
-    expect(within(red).getByText("+26.67")).toBeTruthy();
+    expect(within(red).getByText("210.00")).toBeTruthy();
+    expect(within(blue).getByText("195.00")).toBeTruthy();
+    expect(within(red).getByText(/팀원 3명 점수를 더했어요/)).toBeTruthy();
+    // 팀원 줄은 자기 개인 점수 그대로 — 80+70+60 = 210
+    expect(within(red).getByText("80.00점")).toBeTruthy();
+    expect(within(red).getByText("70.00점")).toBeTruthy();
+    expect(within(red).getByText("60.00점")).toBeTruthy();
+    // 평균 시절의 3으로 나눈 몫(+26.67)은 더 이상 없다
+    expect(within(red).queryByText(/26\.67/)).toBeNull();
+    expect(within(red).queryByText(/÷/)).toBeNull();
     // 내 팀 표시는 내 팀에만
     expect(within(blue).getByText("내 팀")).toBeTruthy();
     expect(within(red).queryByText("내 팀")).toBeNull();
@@ -78,7 +83,7 @@ describe("TeamScoreboard", () => {
     expect(screen.getByText(/\(공동\)/)).toBeTruthy();
   });
 
-  it("탈퇴로 한 명이 빠져도 3명으로 나누고 그 자리를 '떠난 자리 +0.00'으로 보인다", () => {
+  it("탈퇴로 한 명이 빠지면 그 자리를 '떠난 자리 0.00점'으로 보이고 팀 점수는 남은 사람의 합", () => {
     const result = teamRankingFor({
       ranked: RANKED.filter((r) => r.userId !== "c"),
       teams: TEAMS,
@@ -88,8 +93,9 @@ describe("TeamScoreboard", () => {
       <TeamScoreboard mode="final" teams={TEAMS} assignments={ASSIGN} result={result} members={MEMBERS} myUserId="a" />,
     );
     const red = screen.getByTestId("team-standing-1");
-    expect(within(red).getByText("50.00")).toBeTruthy(); // (80+70)/3
+    expect(within(red).getByText("150.00")).toBeTruthy(); // 80+70
     expect(within(red).getByText("떠난 자리")).toBeTruthy();
+    expect(within(red).getByText("0.00점")).toBeTruthy();
   });
 
   it("진행 중 비공개 방(result=null)은 점수 없이 팀 명단과 잠금만", () => {
@@ -98,7 +104,7 @@ describe("TeamScoreboard", () => {
     );
     expect(screen.getByText(/팀 점수는 종료일 공개/)).toBeTruthy();
     expect(screen.getByText(/닉-f/)).toBeTruthy();
-    expect(screen.queryByText("70.00")).toBeNull();
+    expect(screen.queryByText("210.00")).toBeNull();
     expect(screen.queryByText(/MVP/)).toBeNull();
   });
 

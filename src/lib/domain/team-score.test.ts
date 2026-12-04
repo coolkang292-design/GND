@@ -20,8 +20,8 @@ function roster(team: string, ...ids: string[]): TeamMemberInput[] {
 
 const ROSTER = [...roster("red", "a1", "a2", "a3"), ...roster("blue", "b1", "b2", "b3")];
 
-describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인원", () => {
-  it("지시서 예시: 레드 80+70+60 → 70, 블루 90+60+45 → 65, 레드 승", () => {
+describe("rankTeams — 팀 점수 = 팀원 총점의 합 (2026-12-04 평균 → 합)", () => {
+  it("지시서 예시 점수: 레드 80+70+60 = 210, 블루 90+60+45 = 195, 레드 승", () => {
     const r = rankTeams({
       ranked: [
         entry("a1", 80), entry("a2", 70), entry("a3", 60),
@@ -32,8 +32,8 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
     });
     const red = r.teams.find((t) => t.teamId === "red")!;
     const blue = r.teams.find((t) => t.teamId === "blue")!;
-    expect(red.averageScore).toBe(70);
-    expect(blue.averageScore).toBe(65);
+    expect(red.teamScore).toBe(210);
+    expect(blue.teamScore).toBe(195);
     expect(red.rank).toBe(1);
     expect(blue.rank).toBe(2);
     expect(r.winnerTeamIds).toEqual(["red"]);
@@ -50,7 +50,7 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
     expect(r.winnerTeamIds).toEqual(["blue"]);
   });
 
-  it("빠진 사람(명단엔 있는데 개인 점수가 없음)은 0점이고, 분모는 3 그대로", () => {
+  it("빠진 사람(명단엔 있는데 개인 점수가 없음)은 0점으로 더한다 — 자리 수는 3 그대로", () => {
     const r = rankTeams({
       ranked: [entry("a1", 90), entry("a2", 90), entry("b1", 60), entry("b2", 60), entry("b3", 60)],
       teams: [RED, BLUE],
@@ -58,14 +58,14 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
     });
     const red = r.teams.find((t) => t.teamId === "red")!;
     expect(red.memberCount).toBe(3);
-    expect(red.averageScore).toBe(60); // (90+90+0)/3
+    expect(red.teamScore).toBe(180); // 90+90+0
     const a3 = red.members.find((m) => m.userId === "a3")!;
     expect(a3.missing).toBe(true);
     expect(a3.totalScore).toBe(0);
     expect(r.missingUserIds).toEqual(["a3"]);
   });
 
-  it("계정 삭제로 명단에서도 사라져도 분모는 고정 인원(3)이다", () => {
+  it("계정 삭제로 명단에서도 사라지면 그 자리는 0점, 자리 수는 고정 인원(3)이다", () => {
     const r = rankTeams({
       ranked: [entry("a1", 90), entry("a2", 90), entry("b1", 60), entry("b2", 60), entry("b3", 60)],
       teams: [RED, BLUE],
@@ -73,10 +73,13 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
     });
     const red = r.teams.find((t) => t.teamId === "red")!;
     expect(red.memberCount).toBe(3);
-    expect(red.averageScore).toBe(60);
+    expect(red.teamScore).toBe(180);
+    // 둘 다 180점 → 평균 참여율: 레드 (100+100+빈자리 0)÷3 < 블루 100 → 블루
+    expect(r.winnerTeamIds).toEqual(["blue"]);
+    expect(r.teams[0].decidedBy).toBe("participation");
   });
 
-  it("시작 전(고정 인원 없음)에는 지금 배정된 인원으로 나눈다", () => {
+  it("시작 전(고정 인원 없음)에는 지금 배정된 사람 점수를 더한다", () => {
     const r = rankTeams({
       ranked: [entry("a1", 30), entry("a2", 60), entry("b1", 10)],
       teams: [
@@ -85,11 +88,11 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
       ],
       members: [...roster("red", "a1", "a2"), ...roster("blue", "b1")],
     });
-    expect(r.teams.find((t) => t.teamId === "red")!.averageScore).toBe(45);
-    expect(r.teams.find((t) => t.teamId === "blue")!.averageScore).toBe(10);
+    expect(r.teams.find((t) => t.teamId === "red")!.teamScore).toBe(90);
+    expect(r.teams.find((t) => t.teamId === "blue")!.teamScore).toBe(10);
   });
 
-  it("아무도 없는 팀은 0점이고 나누기 0으로 터지지 않는다", () => {
+  it("아무도 없는 팀은 0점이고 참여율 평균도 0으로 터지지 않는다", () => {
     const r = rankTeams({
       ranked: [entry("a1", 30)],
       teams: [
@@ -100,53 +103,47 @@ describe("rankTeams — 팀 점수 = 팀원 총점 합 ÷ 시작 때 고정 인�
     });
     const blue = r.teams.find((t) => t.teamId === "blue")!;
     expect(blue.memberCount).toBe(0);
-    expect(blue.averageScore).toBe(0);
+    expect(blue.teamScore).toBe(0);
     expect(blue.averageParticipation).toBe(0);
   });
 });
 
-describe("rankTeams — 정밀도: 반올림 전 값으로 비교하고 표시만 반올림", () => {
-  it("표시가 같아도(33.33 vs 33.33) 실제 평균이 다르면 순위가 갈린다", () => {
-    // 레드 100.00/3 = 33.3333…, 블루 99.99/3 = 33.33 → 둘 다 33.33으로 보이지만 레드가 크다
+describe("rankTeams — 정밀도: 센트 정수로 더하고 비교한다", () => {
+  it("합계가 0.01점만 달라도 순위가 갈린다", () => {
     const r = rankTeams({
       ranked: [
-        entry("a1", 100), entry("a2", 0), entry("a3", 0),
-        entry("b1", 99.99), entry("b2", 0), entry("b3", 0),
+        entry("a1", 33.34), entry("a2", 33.33), entry("a3", 33.33),
+        entry("b1", 33.33), entry("b2", 33.33), entry("b3", 33.33),
       ],
       teams: [RED, BLUE],
       members: ROSTER,
     });
-    const red = r.teams.find((t) => t.teamId === "red")!;
-    const blue = r.teams.find((t) => t.teamId === "blue")!;
-    expect(red.averageScore).toBe(33.33);
-    expect(blue.averageScore).toBe(33.33);
-    expect(red.rank).toBe(1);
-    expect(blue.rank).toBe(2);
+    expect(r.teams.find((t) => t.teamId === "red")!.teamScore).toBe(100);
+    expect(r.teams.find((t) => t.teamId === "blue")!.teamScore).toBe(99.99);
     expect(r.winnerTeamIds).toEqual(["red"]);
+    expect(r.teams[0].decidedBy).toBe("score");
   });
 
-  it("인원이 다른 팀끼리도 정확히 비교한다(분수 교차곱)", () => {
-    // 레드 2명 합 100 → 50, 블루 3명 합 150.01 → 50.0033…
+  it("팀원 개인 점수를 더하면 표시된 팀 점수와 정확히 같다(소수 오차 없음)", () => {
     const r = rankTeams({
-      ranked: [entry("a1", 50), entry("a2", 50), entry("b1", 50), entry("b2", 50), entry("b3", 50.01)],
-      teams: [
-        { ...RED, lockedMemberCount: 2 },
-        BLUE,
-      ],
-      members: [...roster("red", "a1", "a2"), ...roster("blue", "b1", "b2", "b3")],
-    });
-    expect(r.winnerTeamIds).toEqual(["blue"]);
-  });
-
-  it("팀원 기여도(평균에 더한 몫)의 합은 표시된 팀 점수와 정확히 같다", () => {
-    const r = rankTeams({
-      ranked: [entry("a1", 10), entry("a2", 10), entry("a3", 10.01)],
+      ranked: [entry("a1", 10.1), entry("a2", 10.2), entry("a3", 10.01)],
       teams: [RED, { ...BLUE, lockedMemberCount: null }],
       members: roster("red", "a1", "a2", "a3"),
     });
     const red = r.teams.find((t) => t.teamId === "red")!;
-    const sumCents = red.members.reduce((s, m) => s + Math.round(m.contribution * 100), 0);
-    expect(sumCents).toBe(Math.round(red.averageScore * 100));
+    const sumCents = red.members.reduce((s, m) => s + m.totalScoreCents, 0);
+    expect(sumCents).toBe(Math.round(red.teamScore * 100));
+    expect(red.teamScore).toBe(30.31);
+  });
+
+  it("인원이 다른 팀이면(시작 뒤에는 서버가 막는다) 합이 큰 팀이 이긴다 — 평균으로 뒤집지 않는다", () => {
+    // 레드 2명 합 100(평균 50) vs 블루 3명 합 120(평균 40) → 합으로는 블루
+    const r = rankTeams({
+      ranked: [entry("a1", 50), entry("a2", 50), entry("b1", 40), entry("b2", 40), entry("b3", 40)],
+      teams: [{ ...RED, lockedMemberCount: 2 }, BLUE],
+      members: [...roster("red", "a1", "a2"), ...roster("blue", "b1", "b2", "b3")],
+    });
+    expect(r.winnerTeamIds).toEqual(["blue"]);
   });
 });
 

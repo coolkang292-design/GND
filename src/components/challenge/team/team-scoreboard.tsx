@@ -10,11 +10,11 @@ import { TEAM_COLOR } from "./team-colors";
 
 type Profile = ChallengeParticipantProfile;
 
-/** 점수 표시 — 소수 둘째 자리. 계산은 이미 `rankTeams`가 반올림 전 값으로 끝냈다 */
+/** 점수 표시 — 소수 둘째 자리. 팀 점수는 센트 합이라 개인 점수를 더한 값과 정확히 같다 */
 const pts = (n: number) => n.toFixed(2);
 
 const DECIDED_LINE: Record<TeamDecidedBy, string> = {
-  score: "팀 점수(팀원 점수의 평균)로 정해졌어요",
+  score: "팀원 점수를 모두 더한 팀 점수로 정해졌어요",
   participation: "팀 점수가 같아 평균 참여율로 정해졌어요",
   shared: "팀 점수와 평균 참여율이 모두 같아 공동 우승이에요",
 };
@@ -27,7 +27,10 @@ const colorOf = (slot: number) => TEAM_COLOR[slot === 1 ? "red" : "blue"];
  *   result = null          순위 비공개 방의 진행 중 → 팀 명단만, 점수는 잠금
  *                          (개인전 규칙과 같다 — 결정 D2)
  *   result.ok = false      계산 실패 → 0점 표를 그리지 않고 실패라고 말한다
- *   result.ok = true       팀 점수 · 팀원 기여 · MVP
+ *   result.ok = true       팀 점수(팀원 점수의 합) · 팀원 점수 · MVP
+ *
+ * 팀원 줄에는 **자기 개인 점수를 그대로** 보인다 — 그 숫자가 팀 점수에 그대로 더해진다.
+ * (2026-12-04 평균 → 합. 평균일 때는 "+26.67(기여)"처럼 3으로 나눈 몫을 따로 보여야 했다)
  */
 export function TeamScoreboard({
   mode,
@@ -125,11 +128,11 @@ export function TeamScoreboard({
           {mode === "final" && won && <Icon name="trophy" size={15} className="text-gold" label="우승" />}
         </div>
         <p className="mt-1.5 leading-none">
-          <strong className="text-[28px] font-black tabular-nums">{pts(t.averageScore)}</strong>
+          <strong className="text-[28px] font-black tabular-nums">{pts(t.teamScore)}</strong>
           <span className="ml-1 text-[12px] font-bold text-muted">점</span>
         </p>
         <p className="mt-1 text-[11px] text-muted">
-          합계 {pts(t.scoreSumCents / 100)}점 ÷ {t.memberCount}명 · 참여율 {t.averageParticipation.toFixed(1)}%
+          팀원 {t.memberCount}명 점수를 더했어요 · 평균 참여율 {t.averageParticipation.toFixed(1)}%
         </p>
         <ul className="mt-2 border-t border-line pt-1.5">
           {t.members.map((m) => {
@@ -157,11 +160,9 @@ export function TeamScoreboard({
                 {mvp && (
                   <span className="flex-none rounded bg-gold/20 px-1 text-[9.5px] font-extrabold text-gold">MVP</span>
                 )}
-                <span className="flex-none text-right font-mono text-[11px] leading-tight">
-                  <b className="block">+{pts(m.contribution)}</b>
-                  <span className="block text-[9.5px] text-muted">
-                    {m.missing ? "기록 없음" : `개인 ${pts(m.totalScore)}`}
-                  </span>
+                <span className="flex-none text-right font-mono text-[12px] leading-tight">
+                  <b className="block">{pts(m.totalScore)}점</b>
+                  {m.missing && <span className="block text-[9.5px] text-muted">기록 없음</span>}
                 </span>
               </li>
             );
@@ -170,7 +171,7 @@ export function TeamScoreboard({
           {Array.from({ length: Math.max(0, t.memberCount - t.members.length) }, (_, i) => (
             <li key={`gone-${i}`} className="flex items-center justify-between py-1 text-[11.5px] text-faint">
               <span>떠난 자리</span>
-              <span className="font-mono">+0.00</span>
+              <span className="font-mono">0.00점</span>
             </li>
           ))}
         </ul>
@@ -223,7 +224,7 @@ export function TeamScoreboard({
         )}
       </p>
       <p className="mt-1.5 text-[10.5px] text-muted">
-        +숫자는 그 사람이 팀 점수에 보탠 몫이에요. 팀원 몫을 더하면 팀 점수가 돼요.
+        팀 점수 = 팀원 점수를 모두 더한 값이에요. 내 점수가 그대로 팀 점수에 더해져요.
       </p>
     </section>
   );
