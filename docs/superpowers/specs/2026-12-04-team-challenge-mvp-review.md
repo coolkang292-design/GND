@@ -170,3 +170,48 @@
 - 트리거 ① 팀전 정원(`challenge_participants`) ② 팀전 목표 변경 시 동의 초기화(`user_goals`)
 - `team_challenge_settings` 모양 확정(위 표)
 - 팀전 생성 시 `discoverable=false` 고정
+
+---
+
+## 8. 3단계 결과 — 0156·0157 운영 DB 적용 (2026-12-04, 사용자 승인)
+
+적용: 에이전트가 Supabase MCP `execute_sql`로 0156 → 0157 순서, 각 파일을 한 트랜잭션으로 실행
+(이 저장소는 `supabase_migrations` 이력을 쓰지 않으므로 `apply_migration` 대신 직접 실행).
+
+### 8-1. 객체 재조회
+- `challenges` 67개 전부 `individual` · `challenge_participants.team_id` 붙은 행 0 · 베타 스위치 `false`, 허용 0명
+- authenticated: `competition_mode`/`team_size` 쓰기 권한 없음, `challenge_teams` INSERT 없음·SELECT만, 베타 표 접근 없음. anon: 새 표 접근 없음
+- 제약 2개(`challenges_team_mode_check`, `challenge_participants_team_fkey`) · 트리거 3개 존재
+- 새 RPC 5개는 anon 없음·authenticated만, 내부 함수(`team_start_blocker`·트리거 함수 3개)는 authenticated도 없음
+- `create_challenge_room`·`start_challenge`·`autostart_due_challenges` 각 1개(겹이름 없음), 뒤 둘에 `0157` 분기 들어감, 기존 권한 그대로
+- `pnpm db:snapshot` 갱신(함수 126 · 정책 96 · 인덱스 126)
+
+### 8-2. 실제 동작 리허설 (픽스처 A·B·C, 블록 끝에서 강제 예외로 **전부 롤백** — 흔적 0 확인)
+
+| # | 시험 | 결과 |
+|---|---|---|
+| T01–02 | 베타 아닌 B가 단체전 생성 | `team_beta_only` 거부 ✅ |
+| T03–05 | 베타 A가 2:2 생성 | team·size 2·V2·공개모집 꺼짐, 팀 2개, 방장 레드 ✅ |
+| T06 | 방장이 공개 모집 켜기 | `team_not_discoverable` ✅ |
+| T07 | 팀 표 직접 쓰기 | 권한 거부 ✅ |
+| T08 | 3명일 때 시작 조건 | `team_roster_incomplete:3/4` ✅ |
+| T09 | 3명·목표 없음 시작 | `kpi_incomplete:0/3`(기존 검사 먼저) ✅ |
+| T10–11 | 블루 2명 뒤 3번째 배정 | `team_full:2` ✅ |
+| T12 | 없는 팀 ID 배정 | `team_not_found` ✅ |
+| T13 | 무작위 배정 | 레드 2 · 블루 1 (차이 ≤1) ✅ |
+| T14–15 | 팀 이름 변경 / 빈 이름 | `불꽃`(앞뒤 공백 제거) / `invalid_team_name` ✅ |
+| T16–17 | 방장 아닌 B가 배정·무작위 | `not_host` ✅ |
+| T18 | 내부 함수 직접 호출 | 권한 거부 ✅ |
+| T19 | 단체전 → 개인전 전환 | `team_mode_locked` ✅ |
+| T20 | 엉뚱한 팀 ID를 직접 넣기 | 복합 FK 위반 ✅ |
+| T21 | 전원 동의 3개 → B가 목표 낮춤 | 동의 **0개로 초기화** ✅ |
+| T23 | 개인전 방에 팀 붙이기 | `not_team_challenge` ✅ |
+
+`[미검증]` (사람 4~6명이 필요해서 픽스처 3명으로는 못 함 → 4단계 회귀 스크립트에서 익명 계정으로):
+① 조건을 다 채운 단체전의 **시작 성공**과 `locked_member_count` 고정 ② 참가 경로로 7번째가 들어올 때 `team_full`
+③ 예정일 자동 시작이 막혔을 때 방장 알림 1회
+
+### 8-3. 적용 뒤 개인전 회귀
+- `--tier readonly` 7종 전부 통과(default-privilege 21/21 — 새 함수가 anon에 안 열림)
+- 시작 경로를 쓰는 accounts 3종: challenge-consent-test 22/22 · challenge-room-check 48/48 · challenge-subset-start-check 8/8
+- 실행 뒤 남은 회귀 픽스처 계정 없음(`dev-fixture.mjs status` — 프로필 11개, 스크립트 접두어 계정 0)

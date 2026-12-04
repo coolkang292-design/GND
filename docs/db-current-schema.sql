@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 117개 · 정책 95개 · 인덱스 119개
+-- 함수 126개 · 정책 96개 · 인덱스 126개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -403,6 +403,60 @@ begin
   on conflict (challenge_id, approver_id) do nothing;
 end $function$;
 
+-- ── assign_challenge_team ──
+CREATE OR REPLACE FUNCTION public.assign_challenge_team(p_challenge_id uuid, p_user_id uuid, p_team_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me     uuid := auth.uid();
+  c        challenges;
+  v_status text;
+  v_count  int;
+begin
+  if v_me is null then raise exception 'not_authenticated'; end if;
+
+  select * into c from challenges where id = p_challenge_id for update;
+  if not found or not public.is_challenge_participant(p_challenge_id, v_me) then
+    raise exception 'challenge_not_found';
+  end if;
+  if c.created_by <> v_me then raise exception 'not_host'; end if;
+  if c.competition_mode <> 'team' then raise exception 'not_team_challenge'; end if;
+  if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
+
+  select cp.status into v_status
+    from challenge_participants cp
+   where cp.challenge_id = p_challenge_id and cp.user_id = p_user_id
+   for update;
+  if not found or v_status <> 'joined' then raise exception 'not_joined'; end if;
+
+  if p_team_id is not null then
+    if not exists (
+      select 1 from challenge_teams t
+       where t.id = p_team_id and t.challenge_id = p_challenge_id
+    ) then
+      raise exception 'team_not_found';
+    end if;
+
+    select count(*) into v_count
+      from challenge_participants cp
+     where cp.challenge_id = p_challenge_id
+       and cp.team_id = p_team_id
+       and cp.status = 'joined'
+       and cp.user_id <> p_user_id;
+    if v_count >= c.team_size then raise exception 'team_full:%', c.team_size; end if;
+  end if;
+
+  update challenge_participants
+     set team_id = p_team_id
+   where challenge_id = p_challenge_id and user_id = p_user_id;
+
+  return jsonb_build_object('userId', p_user_id, 'teamId', p_team_id);
+end;
+$function$;
+
 -- ── autofinalize_due_challenges ──
 CREATE OR REPLACE FUNCTION public.autofinalize_due_challenges()
  RETURNS jsonb
@@ -448,14 +502,42 @@ declare
   v_started int := 0;
   v_dropped int := 0;
   v_dropped_ids uuid[];
+  v_team_blocked int := 0;  -- 0157
+  v_block text;             -- 0157
   c record;
 begin
   for c in
-    select ch.id, ch.name from challenges ch
+    select ch.id, ch.name,
+           ch.competition_mode, ch.team_size, ch.start_date,          -- 0157
+           ch.created_by, ch.team_start_blocked_for                    -- 0157
+    from challenges ch
     where ch.status = 'setup' and ch.start_date <= v_today
     order by ch.start_date
     for update
   loop
+    -- ── 0157: 단체전은 조건이 다 맞을 때만 시작 ──────────────────
+    if c.competition_mode = 'team' then
+      v_block := public.team_start_blocker(c.id);
+      if v_block is not null then
+        v_team_blocked := v_team_blocked + 1;
+        if c.team_start_blocked_for is distinct from c.start_date then
+          update challenges set team_start_blocked_for = c.start_date where id = c.id;
+          begin
+            perform notify(
+              c.created_by, null, 'challenge_starting_soon', c.id,
+              '⚠️ ' || c.name || ' · 아직 시작하지 못했어요',
+              '단체전은 두 팀이 ' || c.team_size || '명씩 모이고 모두 목표·동의를 마쳐야 시작돼요. '
+                || '대기실에서 확인하거나 일정을 다시 정해 주세요'
+            );
+          exception when others then null;
+          end;
+        end if;
+        continue;
+      end if;
+      -- 조건 충족 = 목표 없는 사람이 없다 → 아래 dropped 처리는 0명이다
+      update challenge_teams set locked_member_count = c.team_size where challenge_id = c.id;
+    end if;
+
     -- 목표 0개인 joined는 명단에서 뺀다 (설계 §4.2). 행은 남긴다 — 지우면
     -- 수락 때 맺어진 crew_links의 근거가 사라진다.
     with dropped as (
@@ -502,7 +584,10 @@ begin
     end;
   end loop;
 
-  return jsonb_build_object('started', v_started, 'dropped', v_dropped);
+  return jsonb_build_object(
+    'started', v_started, 'dropped', v_dropped,
+    'team_blocked', v_team_blocked  -- 0157
+  );
 end $function$;
 
 -- ── award_points ──
@@ -661,6 +746,21 @@ begin
 
   return jsonb_build_object('status', 'blocked');
 end $function$;
+
+-- ── can_create_team_challenge ──
+CREATE OR REPLACE FUNCTION public.can_create_team_challenge()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((select s.enabled from public.team_challenge_settings s where s.singleton), false)
+     and exists (
+       select 1 from public.team_challenge_beta_users b
+        where b.user_id = (select auth.uid())
+     )
+     and not public.is_anonymous_session()
+$function$;
 
 -- ── cancel_challenge ──
 CREATE OR REPLACE FUNCTION public.cancel_challenge(p_challenge_id uuid)
@@ -1776,6 +1876,48 @@ begin
 end;
 $function$;
 
+-- ── create_team_challenge_room ──
+CREATE OR REPLACE FUNCTION public.create_team_challenge_room(p_name text, p_start_date date, p_end_date date, p_photo_required boolean DEFAULT true, p_team_size integer DEFAULT 3)
+ RETURNS challenges
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me  uuid := auth.uid();
+  c     challenges;
+  v_red uuid;
+begin
+  if v_me is null then raise exception 'not_authenticated'; end if;
+  if not public.can_create_team_challenge() then raise exception 'team_beta_only'; end if;
+  if p_team_size is null or p_team_size not between 2 and 5 then
+    raise exception 'invalid_team_size';
+  end if;
+
+  c := public.create_challenge_room(p_name, p_start_date, p_end_date, coalesce(p_photo_required, true));
+
+  update challenges
+     set competition_mode = 'team',
+         team_size = p_team_size,
+         scoring_version = 2
+   where id = c.id
+  returning * into c;
+
+  insert into challenge_teams (challenge_id, slot, name, color)
+  values (c.id, 1, '레드', 'red')
+  returning id into v_red;
+
+  insert into challenge_teams (challenge_id, slot, name, color)
+  values (c.id, 2, '블루', 'blue');
+
+  update challenge_participants
+     set team_id = v_red
+   where challenge_id = c.id and user_id = v_me;
+
+  return c;
+end;
+$function$;
+
 -- ── current_streak_days ──
 CREATE OR REPLACE FUNCTION public.current_streak_days(p_user_id uuid)
  RETURNS integer
@@ -2629,6 +2771,74 @@ begin
      and old.status <> 'setup' then
     raise exception 'live_ranking_locked'
       using hint = '실시간 랭킹 공개는 챌린지가 시작되기 전에만 바꿀 수 있어요';
+  end if;
+  return new;
+end;
+$function$;
+
+-- ── guard_challenge_participant_team ──
+CREATE OR REPLACE FUNCTION public.guard_challenge_participant_team()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  c record;
+  v_joined int;
+begin
+  if not exists (
+    select 1 from public.challenges ch
+     where ch.id = new.challenge_id and ch.competition_mode = 'team'
+  ) then
+    if new.team_id is not null then raise exception 'not_team_challenge'; end if;
+    return new;
+  end if;
+
+  select ch.status, ch.competition_mode, ch.team_size
+    into c
+    from public.challenges ch
+   where ch.id = new.challenge_id
+   for update;
+
+  if new.status = 'joined'
+     and (tg_op = 'INSERT' or old.status is distinct from 'joined') then
+    select count(*) into v_joined
+      from public.challenge_participants cp
+     where cp.challenge_id = new.challenge_id
+       and cp.status = 'joined'
+       and cp.user_id <> new.user_id;
+    if v_joined >= c.team_size * 2 then
+      raise exception 'team_full:%', c.team_size * 2;
+    end if;
+  end if;
+
+  if tg_op = 'UPDATE' and new.team_id is distinct from old.team_id and c.status <> 'setup' then
+    raise exception 'team_locked';
+  end if;
+  if tg_op = 'INSERT' and new.team_id is not null and c.status <> 'setup' then
+    raise exception 'team_locked';
+  end if;
+
+  return new;
+end;
+$function$;
+
+-- ── guard_challenge_team_mode ──
+CREATE OR REPLACE FUNCTION public.guard_challenge_team_mode()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if old.competition_mode = 'team'
+     and (new.competition_mode is distinct from old.competition_mode
+          or new.team_size is distinct from old.team_size) then
+    raise exception 'team_mode_locked';
+  end if;
+  if new.competition_mode = 'team' and new.discoverable then
+    raise exception 'team_not_discoverable'
+      using hint = '단체전은 공개 모집을 열 수 없어요';
   end if;
   return new;
 end;
@@ -3978,6 +4188,54 @@ begin
                             'parent_id', c.parent_id);
 end $function$;
 
+-- ── randomize_challenge_teams ──
+CREATE OR REPLACE FUNCTION public.randomize_challenge_teams(p_challenge_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me     uuid := auth.uid();
+  c        challenges;
+  v_t1     uuid;
+  v_t2     uuid;
+  v_joined int;
+begin
+  if v_me is null then raise exception 'not_authenticated'; end if;
+
+  select * into c from challenges where id = p_challenge_id for update;
+  if not found or not public.is_challenge_participant(p_challenge_id, v_me) then
+    raise exception 'challenge_not_found';
+  end if;
+  if c.created_by <> v_me then raise exception 'not_host'; end if;
+  if c.competition_mode <> 'team' then raise exception 'not_team_challenge'; end if;
+  if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
+
+  select t.id into v_t1 from challenge_teams t where t.challenge_id = p_challenge_id and t.slot = 1;
+  select t.id into v_t2 from challenge_teams t where t.challenge_id = p_challenge_id and t.slot = 2;
+  if v_t1 is null or v_t2 is null then raise exception 'team_not_found'; end if;
+
+  select count(*) into v_joined
+    from challenge_participants cp
+   where cp.challenge_id = p_challenge_id and cp.status = 'joined';
+  if v_joined > c.team_size * 2 then raise exception 'team_full:%', c.team_size * 2; end if;
+
+  with shuffled as (
+    select cp.user_id, row_number() over (order by random()) as rn
+      from challenge_participants cp
+     where cp.challenge_id = p_challenge_id and cp.status = 'joined'
+  )
+  update challenge_participants cp
+     set team_id = case when s.rn % 2 = 1 then v_t1 else v_t2 end
+    from shuffled s
+   where cp.challenge_id = p_challenge_id
+     and cp.user_id = s.user_id;
+
+  return jsonb_build_object('assigned', v_joined);
+end;
+$function$;
+
 -- ── reactions_guard_source ──
 CREATE OR REPLACE FUNCTION public.reactions_guard_source()
  RETURNS trigger
@@ -4126,6 +4384,36 @@ begin
   if v_count = 0 then raise exception 'not_crew'; end if;
   return jsonb_build_object('status', 'removed');
 end $function$;
+
+-- ── rename_challenge_team ──
+CREATE OR REPLACE FUNCTION public.rename_challenge_team(p_team_id uuid, p_name text)
+ RETURNS challenge_teams
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me   uuid := auth.uid();
+  v_cid  uuid;
+  c      challenges;
+  t      challenge_teams;
+  v_name text := btrim(coalesce(p_name, ''));
+begin
+  if v_me is null then raise exception 'not_authenticated'; end if;
+  if char_length(v_name) not between 1 and 20 then raise exception 'invalid_team_name'; end if;
+
+  select ct.challenge_id into v_cid from challenge_teams ct where ct.id = p_team_id;
+  if v_cid is null then raise exception 'team_not_found'; end if;
+
+  select * into c from challenges where id = v_cid for update;
+  if not public.is_challenge_participant(v_cid, v_me) then raise exception 'team_not_found'; end if;
+  if c.created_by <> v_me then raise exception 'not_host'; end if;
+  if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
+
+  update challenge_teams set name = v_name where id = p_team_id returning * into t;
+  return t;
+end;
+$function$;
 
 -- ── reorder_workout_images ──
 CREATE OR REPLACE FUNCTION public.reorder_workout_images(p_session_id uuid, p_image_ids uuid[])
@@ -4417,6 +4705,28 @@ begin
       raise exception 'program_plan_not_found';
     end if;
   end loop;
+end;
+$function$;
+
+-- ── reset_team_challenge_approvals ──
+CREATE OR REPLACE FUNCTION public.reset_team_challenge_approvals()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_cid uuid := coalesce(new.challenge_id, old.challenge_id);
+begin
+  if exists (
+    select 1 from public.challenges ch
+     where ch.id = v_cid
+       and ch.competition_mode = 'team'
+       and ch.status = 'setup'
+  ) then
+    delete from public.challenge_goal_approvals a where a.challenge_id = v_cid;
+  end if;
+  return null;
 end;
 $function$;
 
@@ -4917,6 +5227,7 @@ AS $function$
 declare
   r      record;
   v_nick text; c challenges; total int; missing int; approvals int;
+  v_block text;  -- 0157
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
   select * into c from challenges where id = p_challenge_id for update;
@@ -4949,6 +5260,16 @@ begin
                   and cp.user_id = a.approver_id
                   and cp.status = 'joined');
   if approvals < total then raise exception 'consent_incomplete:%/%', approvals, total; end if;
+
+  -- ── 0157: 단체전 — 두 팀이 정확히 team_size명씩, 미배정 0 ──────────
+  --    검사와 인원 고정과 상태 변경이 한 트랜잭션이고, 방 행을 위에서 `for update`로
+  --    잡았으므로 그 사이에 누가 들어오거나 팀을 옮길 수 없다.
+  if c.competition_mode = 'team' then
+    v_block := public.team_start_blocker(p_challenge_id);
+    if v_block is not null then raise exception '%', v_block; end if;
+    update challenge_teams set locked_member_count = c.team_size
+     where challenge_id = p_challenge_id;
+  end if;
 
   update challenges set status = 'active' where id = p_challenge_id returning * into c;
 
@@ -5108,6 +5429,73 @@ begin
 
   return v_id;
 end $function$;
+
+-- ── team_start_blocker ──
+CREATE OR REPLACE FUNCTION public.team_start_blocker(p_challenge_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  c          challenges;
+  v_total    int;
+  v_unassign int;
+  v_bad_team int;
+  v_missing  int;
+  v_approved int;
+begin
+  select * into c from challenges where id = p_challenge_id;
+  if not found or c.competition_mode <> 'team' then return null; end if;
+
+  select count(*) into v_total
+    from challenge_participants cp
+   where cp.challenge_id = p_challenge_id and cp.status = 'joined';
+  if v_total <> c.team_size * 2 then
+    return format('team_roster_incomplete:%s/%s', v_total, c.team_size * 2);
+  end if;
+
+  select count(*) into v_unassign
+    from challenge_participants cp
+   where cp.challenge_id = p_challenge_id and cp.status = 'joined' and cp.team_id is null;
+  if v_unassign > 0 then return format('team_unassigned:%s', v_unassign); end if;
+
+  select count(*) into v_bad_team
+    from challenge_teams t
+   where t.challenge_id = p_challenge_id
+     and (select count(*) from challenge_participants cp
+           where cp.challenge_id = p_challenge_id
+             and cp.team_id = t.id
+             and cp.status = 'joined') <> c.team_size;
+  if v_bad_team > 0
+     or (select count(*) from challenge_teams t where t.challenge_id = p_challenge_id) <> 2 then
+    return 'team_unbalanced';
+  end if;
+
+  select count(*) into v_missing
+    from challenge_participants cp
+   where cp.challenge_id = p_challenge_id
+     and cp.status = 'joined'
+     and not exists (select 1 from user_goals ug
+                      where ug.challenge_id = p_challenge_id and ug.user_id = cp.user_id);
+  if v_missing > 0 then
+    return format('kpi_incomplete:%s/%s', v_total - v_missing, v_total);
+  end if;
+
+  select count(*) into v_approved
+    from challenge_goal_approvals a
+   where a.challenge_id = p_challenge_id
+     and exists (select 1 from challenge_participants cp
+                  where cp.challenge_id = p_challenge_id
+                    and cp.user_id = a.approver_id
+                    and cp.status = 'joined');
+  if v_approved < v_total then
+    return format('consent_incomplete:%s/%s', v_approved, v_total);
+  end if;
+
+  return null;
+end;
+$function$;
 
 -- ── unapprove_challenge_goals ──
 CREATE OR REPLACE FUNCTION public.unapprove_challenge_goals(p_challenge_id uuid)
@@ -5296,6 +5684,9 @@ end $function$;
 -- ── challenge_peek_picks ──
 -- challenge_peek_picks_own_select  [SELECT]  roles=authenticated
 --   using  : (viewer_id = auth.uid())
+-- ── challenge_teams ──
+-- challenge_teams_select_member  [SELECT]  roles=authenticated
+--   using  : is_challenge_participant(challenge_id, ( SELECT auth.uid() AS uid))
 -- ── challenges ──
 -- challenges_delete_creator_setup  [DELETE]  roles=public
 --   using  : ((created_by = auth.uid()) AND (status = 'setup'::text))
@@ -5564,9 +5955,14 @@ end $function$;
 -- CREATE UNIQUE INDEX challenge_goal_approvals_pkey ON public.challenge_goal_approvals USING btree (challenge_id, approver_id);
 -- CREATE UNIQUE INDEX challenge_participants_one_host ON public.challenge_participants USING btree (challenge_id) WHERE (role = 'host'::text);
 -- CREATE UNIQUE INDEX challenge_participants_pkey ON public.challenge_participants USING btree (challenge_id, user_id);
+-- CREATE INDEX challenge_participants_team_idx ON public.challenge_participants USING btree (challenge_id, team_id) WHERE (team_id IS NOT NULL);
 -- CREATE INDEX challenge_participants_user_idx ON public.challenge_participants USING btree (user_id, status);
 -- CREATE UNIQUE INDEX challenge_peek_picks_pkey ON public.challenge_peek_picks USING btree (viewer_id, challenge_id, pick_date);
 -- CREATE UNIQUE INDEX challenge_rank_snapshots_pkey ON public.challenge_rank_snapshots USING btree (challenge_id, user_id);
+-- CREATE UNIQUE INDEX challenge_teams_challenge_id_color_key ON public.challenge_teams USING btree (challenge_id, color);
+-- CREATE UNIQUE INDEX challenge_teams_challenge_id_id_key ON public.challenge_teams USING btree (challenge_id, id);
+-- CREATE UNIQUE INDEX challenge_teams_challenge_id_slot_key ON public.challenge_teams USING btree (challenge_id, slot);
+-- CREATE UNIQUE INDEX challenge_teams_pkey ON public.challenge_teams USING btree (id);
 -- CREATE INDEX challenges_discoverable_idx ON public.challenges USING btree (start_date, created_at DESC) WHERE (discoverable AND (status = 'setup'::text));
 -- CREATE UNIQUE INDEX challenges_invite_code_key ON public.challenges USING btree (invite_code) WHERE (invite_code IS NOT NULL);
 -- CREATE UNIQUE INDEX challenges_one_open_recruit_per_host ON public.challenges USING btree (created_by) WHERE (discoverable AND (status = 'setup'::text));
@@ -5625,6 +6021,8 @@ end $function$;
 -- CREATE UNIQUE INDEX stage_growth_baselines_pkey ON public.stage_growth_baselines USING btree (user_id, stage, exercise_key, metric_kind);
 -- CREATE UNIQUE INDEX streak_shield_source_unique ON public.streak_shield_transactions USING btree (user_id, reason, source_type, source_id);
 -- CREATE UNIQUE INDEX streak_shield_transactions_pkey ON public.streak_shield_transactions USING btree (id);
+-- CREATE UNIQUE INDEX team_challenge_beta_users_pkey ON public.team_challenge_beta_users USING btree (user_id);
+-- CREATE UNIQUE INDEX team_challenge_settings_pkey ON public.team_challenge_settings USING btree (singleton);
 -- CREATE UNIQUE INDEX training_profiles_pkey ON public.training_profiles USING btree (user_id);
 -- CREATE UNIQUE INDEX user_badges_pkey ON public.user_badges USING btree (user_id, badge_key, period_key);
 -- CREATE INDEX user_blocks_blocked_idx ON public.user_blocks USING btree (blocked_id);
