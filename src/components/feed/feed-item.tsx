@@ -23,7 +23,7 @@ import {
   totalCommentCount,
   type SessionThread,
 } from "@/lib/domain/session-comments";
-import type { FeedItem } from "@/lib/social";
+import type { FeedItem, FeedPreview } from "@/lib/social";
 import { timeAgo } from "@/lib/time-ago";
 
 /** `지훈님, 서연님 외 3명이 응원했어요` — 이름은 피드가 들고 있는 `people`에서만 꺼낸다 */
@@ -295,7 +295,7 @@ function Caption({
  * ⚠️ 시안의 큰 제목 `PUSH DAY ✓`는 만들지 않는다 — 피드 데이터에 운동 이름이 없다
  *    (사용자 결정 2026-10-05 "캡션만 표시"). 캡션이 없으면 아무것도 그리지 않는다.
  */
-function CaptionText({ item, onPhoto }: { item: FeedItem; onPhoto?: boolean }) {
+function CaptionText({ item, onPhoto }: { item: Pick<FeedItem, "title">; onPhoto?: boolean }) {
   const caption = normalizeCaption(item.title);
   if (!caption) return null;
   return onPhoto ? (
@@ -305,6 +305,29 @@ function CaptionText({ item, onPhoto }: { item: FeedItem; onPhoto?: boolean }) {
     </p>
   ) : (
     <p className="px-3.5 pt-2 text-[16px] font-extrabold leading-snug break-words">{caption}</p>
+  );
+}
+
+export function FeedPreviewCard({ item, pending }: { item: FeedPreview; pending: boolean }) {
+  return (
+    <article data-feed-preview aria-busy={pending} className="rounded-card border border-line-strong bg-surface shadow-card">
+      <div className="flex items-center gap-2.5 px-3.5 pt-3.5">
+        <UserAvatar
+          userId={item.userId}
+          src={item.avatarUrl}
+          className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-full border-2 border-line-strong bg-surface-2 text-lg"
+        />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-extrabold">{item.nickname}</p>
+          <p className="text-[12px] text-muted">{timeAgo(item.completedAt)} 운동 완료</p>
+        </div>
+      </div>
+      <CaptionText item={item} />
+      <div className="px-3.5 py-3 text-[12px] text-muted">
+        {item.durationMinutes > 0 && <p className="font-bold">운동 {item.durationMinutes}분</p>}
+        {pending && <p>운동 상세 불러오는 중…</p>}
+      </div>
+    </article>
   );
 }
 

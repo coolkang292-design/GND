@@ -18,11 +18,11 @@ import {
   useDiscoverableChallenges,
 } from "@/components/feed/discoverable-challenges";
 import { FeedTabs, type FeedTab } from "@/components/feed/feed-tabs";
-import { FeedItemCard } from "@/components/feed/feed-item";
+import { FeedItemCard, FeedPreviewCard } from "@/components/feed/feed-item";
 import { NotificationBell } from "@/components/notification-bell";
 import { feedDateLabel, groupByDay } from "@/lib/domain/social";
 import { dayKey, resolveTimeZone } from "@/lib/domain/time";
-import { mergeSameDayFeed } from "@/lib/domain/feed-merge";
+import { mergeSameDayFeed, mergeSameDayPreviews } from "@/lib/domain/feed-merge";
 import {
   FEED_PAGE_SIZE,
   getActiveCrewSessions,
@@ -30,16 +30,25 @@ import {
   getCrewFeed,
   getMySessionStatus,
   type FeedItem,
+  type FeedPreview,
 } from "@/lib/social";
 import Image from "next/image";
 import { Icon } from "@/components/ui/icon";
 
 export default function FeedPage() {
-  const { userId, loading, configured } = useAuth();
+  const auth = useAuth();
+  return <FeedContent key={auth.userId} auth={auth} />;
+}
+
+function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
+  const { userId, loading, configured } = auth;
   const router = useRouter();
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [previews, setPreviews] = useState<FeedPreview[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   // 시트는 화면당 1개만 띄운다 — 카드마다 두면 DOM이 항목 수만큼 늘어난다
   const [selected, setSelected] = useState<FeedItem | null>(null);
@@ -153,25 +162,32 @@ export default function FeedPage() {
 
     async function load() {
       setReady(false);
+      setLoadError(false);
       setItems([]);
+      setPreviews([]);
       setHasMore(false);
       try {
         // 0039: 그룹 소속이 아니라 크루 연결 기준. 크루가 없어도 내 운동은 보이므로
         // 그룹 유무로 피드 전체를 접던 가드를 없앴다.
-        const page = await getCrewFeed(userId!);
+        const page = await getCrewFeed(userId!, {
+          onPreview: (next) => {
+            if (!cancelled) setPreviews(mergeSameDayPreviews(next, resolveTimeZone()));
+          },
+        });
         if (cancelled) return;
         // 같은 날 운동은 첫 운동 카드 하나로 묶는다 (2026-11-11). 더 불러올지는 **묶기 전** 개수로 본다
         setItems(mergeSameDayFeed(page, resolveTimeZone()));
         setHasMore(page.length === FEED_PAGE_SIZE);
-      } finally {
-        if (!cancelled) setReady(true);
+        setReady(true);
+      } catch {
+        if (!cancelled) setLoadError(true);
       }
     }
     void load();
     return () => {
       cancelled = true;
     };
-  }, [configured, loading, userId]);
+  }, [configured, loading, userId, retry]);
 
   useEffect(() => {
     if (!configured || loading || !userId || !deepKey) return;
@@ -187,7 +203,7 @@ export default function FeedPage() {
         if (!sid) return done(null, "missing");
 
         // 끝난 운동이면 게시물. 같은 질의에 id 조건만 더한 것이라 가시성 규칙이 갈라지지 않는다
-        const found = await getCrewFeed(userId!, undefined, false, sid);
+        const found = await getCrewFeed(userId!, { onlySessionId: sid });
         if (found[0]) return done(sid, found[0]);
 
         if (cheerParam) {
@@ -271,12 +287,12 @@ export default function FeedPage() {
   });
   const dayGroups = useMemo(
     () =>
-      groupByDay(
+      groupByDay<FeedItem | FeedPreview>(
         // 상단에 고정한 것은 목록에서 뺀다 — 안 그러면 같은 카드가 둘이다
-        pinnedId ? items.filter((i) => !i.sessionIds.includes(pinnedId)) : items,
+        (ready ? items : previews).filter((i) => !pinnedId || !i.sessionIds.includes(pinnedId)),
         dateRef.tz,
       ),
-    [items, dateRef, pinnedId],
+    [items, previews, ready, dateRef, pinnedId],
   );
 
   /** 카드가 스스로 바꾼 것(캡션·댓글)을 목록에 되돌린다 */
@@ -308,7 +324,7 @@ export default function FeedPage() {
     try {
       // 묶인 카드의 `completedAt`은 가장 늦은 운동이다 — 커서는 **가장 이른** 시각이어야 겹치지 않는다
       const before = items[items.length - 1].cursorAt.toISOString();
-      const page = await getCrewFeed(userId, before);
+      const page = await getCrewFeed(userId, { before });
       setItems((prev) =>
         mergeSameDayFeed([...prev, ...page], resolveTimeZone()),
       );
@@ -399,9 +415,18 @@ export default function FeedPage() {
         </section>
       )}
 
-      {!ready ? (
+      {loadError && (
+        <div role="status" className="rounded-card border border-line bg-surface p-4 text-center text-sm">
+          <p>운동 기록을 다 불러오지 못했어요.</p>
+          <button type="button" className="mt-2 font-bold text-accent" onClick={() => setRetry((value) => value + 1)}>
+            다시 시도
+          </button>
+        </div>
+      )}
+      {!ready && !loadError && dayGroups.length === 0 && (
         <p className="py-10 text-center text-sm text-muted">불러오는 중…</p>
-      ) : items.length === 0 ? (
+      )}
+      {ready && items.length === 0 && (
         <section className="rounded-card border border-line bg-surface p-5 text-center shadow-card">
           <p className="text-sm font-bold">아직 운동 기록이 없어요</p>
           <p className="mt-1 text-xs text-muted">
@@ -411,7 +436,8 @@ export default function FeedPage() {
             내 정보 › 크루에서 닉네임으로 크루를 추가하면 서로의 운동도 보여요.
           </p>
         </section>
-      ) : (
+      )}
+      {dayGroups.length > 0 && (
         <>
           {dayGroups.map((g) => (
             <section key={g.dateKey} className="flex flex-col gap-3">
@@ -422,7 +448,7 @@ export default function FeedPage() {
                   운동 {g.items.length}
                 </span>
               </p>
-              {g.items.map((item) => (
+              {g.items.map((item) => "breakdown" in item ? (
                 <FeedItemCard
                   key={item.sessionId}
                   item={item}
@@ -431,7 +457,7 @@ export default function FeedPage() {
                   onAuthorTap={setAuthor}
                   onItemChange={updateItem}
                 />
-              ))}
+              ) : <FeedPreviewCard key={item.sessionId} item={item} pending={!loadError} />)}
             </section>
           ))}
           {/* Phase D: 무한 스크롤. 이 자리가 화면에 들어오면 다음 20건을 부른다.

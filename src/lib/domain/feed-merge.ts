@@ -1,5 +1,5 @@
 import { mergeProgressEvents } from "./progress-event";
-import type { FeedItem } from "@/lib/social";
+import type { FeedItem, FeedPreview } from "@/lib/social";
 import { dayKey } from "./time";
 import { mergeThreads } from "./session-comments";
 
@@ -23,32 +23,45 @@ export function mergeSameDayFeed(
   items: FeedItem[],
   timeZone: string,
 ): FeedItem[] {
-  const groups = new Map<string, FeedItem[]>();
-  const order: string[] = [];
+  return groupByAuthorAndDay(items, timeZone).map(mergeGroup);
+}
+
+export function mergeSameDayPreviews(items: FeedPreview[], timeZone: string): FeedPreview[] {
+  return groupByAuthorAndDay(items, timeZone).map(mergePreview);
+}
+
+function groupByAuthorAndDay<T extends FeedPreview>(items: T[], timeZone: string): T[][] {
+  const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = `${item.userId}|${dayKey(item.completedAt, timeZone)}`;
     const list = groups.get(key);
     if (list) list.push(item);
-    else {
-      groups.set(key, [item]);
-      order.push(key);
-    }
+    else groups.set(key, [item]);
   }
-  return order.map((key) => mergeGroup(groups.get(key)!));
+  // 대표는 가장 이른 운동이다. 그룹의 배열 순서는 가장 늦은 운동이 정한다.
+  return [...groups.values()].map((group) =>
+    group.sort((a, b) => a.cursorAt.getTime() - b.cursorAt.getTime()),
+  );
 }
 
-function mergeGroup(group: FeedItem[]): FeedItem {
-  if (group.length === 1) return group[0];
-  // 대표 = 가장 이른 운동. 묶인 카드가 섞여 들어와도 `cursorAt`이 가장 이른 시각이다
-  const sorted = [...group].sort(
-    (a, b) => a.cursorAt.getTime() - b.cursorAt.getTime(),
-  );
+function mergePreview(sorted: FeedPreview[]): FeedPreview {
   const anchor = sorted[0];
+  if (sorted.length === 1) return anchor;
   const latest = sorted.reduce((a, b) =>
     b.completedAt.getTime() > a.completedAt.getTime() ? b : a,
   );
+  return {
+    ...anchor,
+    sessionIds: [...new Set(sorted.flatMap((i) => i.sessionIds))],
+    completedAt: latest.completedAt,
+    title: sorted.find((i) => i.title)?.title ?? null,
+    durationMinutes: sorted.reduce((minutes, item) => minutes + item.durationMinutes, 0),
+  };
+}
 
-  const sessionIds = [...new Set(sorted.flatMap((i) => i.sessionIds))];
+function mergeGroup(sorted: FeedItem[]): FeedItem {
+  if (sorted.length === 1) return sorted[0];
+  const anchor = sorted[0];
   const unique = <T,>(list: T[]) => [...new Set(list)];
 
   const reactions = { fire: 0, clap: 0, like: 0 } as FeedItem["reactions"];
@@ -71,12 +84,7 @@ function mergeGroup(group: FeedItem[]): FeedItem {
 
   return {
     ...anchor,
-    sessionId: anchor.sessionId,
-    sessionIds,
-    cursorAt: anchor.cursorAt,
-    completedAt: latest.completedAt,
-    title: sorted.find((i) => i.title)?.title ?? null,
-    durationMinutes: sum(sorted, (i) => i.durationMinutes),
+    ...mergePreview(sorted),
     exerciseNames: unique(sorted.flatMap((i) => i.exerciseNames)),
     volume: {
       weightVolumeKg: sum(sorted, (i) => i.volume.weightVolumeKg),

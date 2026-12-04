@@ -51,9 +51,9 @@ export async function startFixture() {
   let plan = structuredClone(originalPlan);
   const expires_at = Math.floor(Date.now() / 1000) + 86_400;
   const encode = (data) => Buffer.from(JSON.stringify(data)).toString("base64url");
-  const access_token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user.id, exp: expires_at })}.synthetic`;
 
   const server = createServer(async (request, response) => {
+    const actor = request.headers["x-gnd-fixture-viewer"] === "mate" ? { ...user, id: mate.id } : user;
     const url = new URL(request.url, backend);
     const path = url.pathname;
     const method = request.method;
@@ -74,9 +74,10 @@ export async function startFixture() {
       // Fixed delay for comparison runs. Every response is generated in this process.
       await new Promise((resolve) => setTimeout(resolve, 35));
       if (path === "/auth/v1/signup" && method === "POST") {
-        return json({ user, access_token, expires_at, expires_in: 86_400, refresh_token: "fixture", token_type: "bearer" });
+        const access_token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: actor.id, exp: expires_at })}.synthetic`;
+        return json({ user: actor, access_token, expires_at, expires_in: 86_400, refresh_token: "fixture", token_type: "bearer" });
       }
-      if (path === "/auth/v1/user" && method === "GET") return json(user);
+      if (path === "/auth/v1/user" && method === "GET") return json(actor);
       if (path.startsWith("/storage/v1/object/sign/") && method === "GET") {
         return response.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=300" }).end(photo);
       }
@@ -99,11 +100,15 @@ export async function startFixture() {
       const table = path.split("/").at(-1);
       const select = url.searchParams.get("select") ?? "";
       const completed = url.searchParams.getAll("completed_at").find((value) => value.startsWith("lt."));
-      const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+      const idFilter = url.searchParams.get("id") ?? "";
+      const id = idFilter.startsWith("eq.") ? idFilter.slice(3) : null;
+      const selectedSessions = url.searchParams.get("session_id") ?? "";
       let rows = [];
       switch (table) {
         case "profiles":
-          rows = id ? [id === mate.id ? mate : profile] : [profile, mate];
+          rows = [profile, mate].filter((row) =>
+            id ? row.id === id : !idFilter || idFilter.includes(row.id),
+          );
           break;
         case "crew_links":
           rows = [{ user_a: user.id, user_b: mate.id }];
@@ -115,22 +120,37 @@ export async function startFixture() {
           rows = [plan];
           break;
         case "workout_sessions":
-          if (select.includes("progress_event") && select.includes("workout_sets")) {
+          if (select.includes("progress_event")) {
             rows = workouts.filter((row) => (!id || row.id === id) && (!completed || row.completed_at < completed.slice(3)));
+            if (!select.includes("workout_sets")) {
+              rows = rows.map((row) => Object.fromEntries(
+                Object.entries(row).filter(([key]) => key !== "workout_exercises" && key !== "workout_images"),
+              ));
+            }
           } else if (select === "user_id,completed_at") {
             rows = workouts.map(({ user_id, completed_at }) => ({ user_id, completed_at }));
           }
           break;
+        case "workout_exercises":
+          rows = workouts
+            .filter((row) => selectedSessions.includes(row.id))
+            .flatMap((row) => row.workout_exercises.map((exercise) => ({ session_id: row.id, ...exercise })));
+          break;
+        case "workout_images":
+          rows = workouts
+            .filter((row) => selectedSessions.includes(row.id))
+            .flatMap((row) => row.workout_images.map((photo) => ({ session_id: row.id, ...photo })));
+          break;
         case "cheers": {
-          const ids = url.searchParams.get("session_id") ?? "";
-          rows = workouts.filter((row) => ids.includes(row.id)).map((row) => ({
+          rows = workouts.filter((row) => selectedSessions.includes(row.id)).map((row) => ({
             id: `comment-${row.id}`, session_id: row.id, sender_id: mate.id,
             cheer_type: "comment", message: "연습용 댓글", created_at: row.completed_at, parent_id: null,
           }));
           break;
         }
       }
-      rows = rows.slice(0, Number(url.searchParams.get("limit") ?? rows.length));
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      rows = rows.slice(offset, offset + Number(url.searchParams.get("limit") ?? rows.length));
       response.setHeader("Content-Range", `0-${Math.max(0, rows.length - 1)}/${rows.length}`);
       const single = request.headers.accept?.includes("application/vnd.pgrst.object");
       json(single ? rows[0] ?? null : rows);

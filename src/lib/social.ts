@@ -2,7 +2,6 @@ import { parseProgressEvent, type ProgressEvent } from "@/lib/domain/progress-ev
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   activeSessionIds,
-  workoutImageList,
   type SocialEvent,
 } from "@/lib/domain/social";
 import {
@@ -237,6 +236,12 @@ export type FeedItem = {
 
 export const FEED_PAGE_SIZE = 20;
 
+export type FeedPreview = Pick<
+  FeedItem,
+  "sessionId" | "sessionIds" | "cursorAt" | "userId" | "nickname" | "avatarUrl" |
+  "title" | "completedAt" | "durationMinutes"
+>;
+
 type FeedSessionRow = {
   id: string;
   user_id: string;
@@ -248,8 +253,6 @@ type FeedSessionRow = {
   progress_event?: unknown; // 0143 — jsonb, `parseProgressEvent`로 모양을 확인한다
   tabata_minutes?: number | null; // 0019
 
-  workout_exercises: FeedExerciseRow[] | null;
-  workout_images: WorkoutPhotoRow[] | WorkoutPhotoRow | null;
 };
 
 /**
@@ -319,7 +322,17 @@ export function toFeedBreakdown(
  * 두 가지다 — 여기서는 id만 필요한데 그 RPC는 profiles·user_progress까지 조인하고,
  * crew-link.ts가 social.ts의 toSocialError를 쓰고 있어 서로 import하면 순환이 된다.
  */
-async function fetchCrewIds(myUserId: string): Promise<string[]> {
+const pendingCrewIds = new Map<string, Promise<string[]>>();
+
+function fetchCrewIds(myUserId: string): Promise<string[]> {
+  const pending = pendingCrewIds.get(myUserId);
+  if (pending) return pending;
+  const request = readCrewIds(myUserId).finally(() => pendingCrewIds.delete(myUserId));
+  pendingCrewIds.set(myUserId, request);
+  return request;
+}
+
+async function readCrewIds(myUserId: string): Promise<string[]> {
   const supabase = getSupabaseBrowserClient();
   const { data, error } = await supabase
     .from("crew_links")
@@ -330,69 +343,91 @@ async function fetchCrewIds(myUserId: string): Promise<string[]> {
   );
 }
 
-export async function getCrewFeed(
-  myUserId: string,
-  before?: string,
-  photoOnly = false,
-  /**
-   * 이 세션 하나만 (2026-08-30). 알림에서 `/feed?session=<id>`로 들어올 때
-   * 그 게시물이 첫 페이지 20건 밖에 있을 수 있어서, **같은 질의에 id 조건만
-   * 더해** 집어 온다. 별도 조회 경로를 만들면 가시성 조건(완료·공개·미삭제·크루)이
-   * 두 곳으로 갈라지고, 갈라지면 언젠가 한쪽만 고쳐진다.
-   */
-  onlySessionId?: string,
-): Promise<FeedItem[]> {
-  const supabase = getSupabaseBrowserClient();
+type FeedOptions = {
+  before?: string;
+  photoOnly?: boolean;
+  onlySessionId?: string;
+  onPreview?: (previews: FeedPreview[]) => void;
+};
+
+type FeedHeaders = {
+  rows: FeedSessionRow[];
+  profiles: Map<string, FeedProfile>;
+};
+
+const pendingFeed = new Map<string, { headers: Promise<FeedHeaders>; items: Promise<FeedItem[]> }>();
+type FeedProfile = { nickname: string; avatar_url: string | null };
+
+export async function getCrewFeed(myUserId: string, options: FeedOptions = {}): Promise<FeedItem[]> {
+  const { onPreview } = options;
   // RLS가 이미 크루 기준이지만 클라 쿼리도 좁혀야 FEED_PAGE_SIZE가 정확하다.
-  const visibleIds = [myUserId, ...(await fetchCrewIds(myUserId))];
+  const visibleIds = [myUserId, ...(await fetchCrewIds(myUserId))].sort();
+  const requestKey = JSON.stringify([myUserId, visibleIds, options.before, options.photoOnly ?? false, options.onlySessionId]);
+  let pending = pendingFeed.get(requestKey);
+  if (!pending) {
+    const rows = fetchFeedSessions(visibleIds, options);
+    const headers = rows.then(async (rows): Promise<FeedHeaders> => ({
+      rows,
+      profiles: rows.length ? await fetchProfiles([...new Set(rows.map((row) => row.user_id))]) : new Map(),
+    }));
+    const detail = rows.then((rows) => hydrateFeedItems(myUserId, rows, headers));
+    const items = Promise.all([headers, detail]).then(([, items]) => items)
+      .finally(() => pendingFeed.delete(requestKey));
+    pending = { headers, items };
+    pendingFeed.set(requestKey, pending);
+  }
 
-  // photoOnly: workout_images!inner = 인증사진이 **한 장이라도** 있는 세션만.
-  //
-  // ⚠️ 0103으로 세션당 최대 5장이 됐지만 **부모 행은 겹치지 않는다** —
-  //    PostgREST는 조인 곱을 펴지 않고 자식을 배열로 중첩한다. 그래서
-  //    FEED_PAGE_SIZE(부모 20건)가 예전 그대로 정확하다.
-  // ⚠️ `order`를 임베드에 건다. 안 걸면 반환 순서가 보장되지 않아 캐러셀
-  //    첫 장이 매번 달라진다(`firstWorkoutImagePath` 주석 참조).
-  const imageCols =
-    "id, image_path, source, sort_order, client_captured_at";
-  const imagesEmbed = photoOnly
-    ? `workout_images!inner(${imageCols})`
-    : `workout_images(${imageCols})`;
+  if (!onPreview) return pending.items;
+  const [items] = await Promise.all([
+    pending.items,
+    pending.headers.then(({ rows, profiles }) => {
+      onPreview(rows.map((row) => toFeedPreview(row, profiles.get(row.user_id))));
+    }),
+  ]);
+  return items;
+}
 
+async function fetchFeedSessions(visibleIds: string[], options: FeedOptions): Promise<FeedSessionRow[]> {
+  const { before, onlySessionId, photoOnly } = options;
+  const supabase = getSupabaseBrowserClient();
+  const columns =
+    "id, user_id, title, completed_at, duration_minutes, record_note, progress_note, progress_event, tabata_minutes";
+  // 알림 링크도 같은 공개·완료·크루 조건을 쓴다. 사진 경로와 세트는
+  // 목록에서 승인된 세션 번호를 받은 다음 각 표에서 한꺼번에 읽는다.
   let query = supabase
     .from("workout_sessions")
-    .select(
-      `id, user_id, title, completed_at, duration_minutes, record_note, progress_note, progress_event, tabata_minutes, workout_exercises(exercise_name, exercise_type, measure, sort_order, workout_sets(set_number, weight_kg, reps, duration_seconds, distance_meters, is_completed)), ${imagesEmbed}`,
-    )
+    .select(photoOnly ? `${columns},workout_images!inner(id)` : columns)
     .in("user_id", visibleIds)
     .eq("status", "completed")
     .eq("visibility", "group")
     .is("deleted_at", null)
     .not("completed_at", "is", null)
     .order("completed_at", { ascending: false })
-    // 임베드 정렬 — 캐러셀 첫 장이 매번 달라지지 않게 서버에서 굳힌다.
-    // (클라에서 `sortWorkoutPhotos`로 한 번 더 정렬한다 — 방어)
-    .order("sort_order", {
-      referencedTable: "workout_images",
-      ascending: true,
-    })
     .limit(FEED_PAGE_SIZE);
   if (before) query = query.lt("completed_at", before);
   if (onlySessionId) query = query.eq("id", onlySessionId);
 
-  const { data, error } = await query;
+  const { data, error } = await query.overrideTypes<FeedSessionRow[], { merge: false }>();
   if (error) throw error;
-  const rows = (data ?? []) as FeedSessionRow[];
+  return data ?? [];
+}
+
+async function hydrateFeedItems(
+  myUserId: string,
+  rows: FeedSessionRow[],
+  headers: Promise<FeedHeaders>,
+): Promise<FeedItem[]> {
   if (rows.length === 0) return [];
 
   const sessionIds = rows.map((r) => r.id);
   const userIds = [...new Set(rows.map((r) => r.user_id))];
 
-  const [profiles, reactions, streaks, photosBySession, threads] = await Promise.all([
-    fetchProfiles(userIds),
+  const [{ profiles }, exercises, reactions, streaks, photosBySession, threads] = await Promise.all([
+    headers,
+    fetchFeedExercises(sessionIds),
     fetchReactions(sessionIds),
     fetchStreaks(userIds),
-    signSessionPhotos(rows),
+    fetchFeedPhotos(sessionIds),
     fetchSessionThreads(sessionIds),
   ]);
 
@@ -428,7 +463,8 @@ export async function getCrewFeed(
   );
 
   return rows.map((r) => {
-    const sets = (r.workout_exercises ?? []).flatMap((ex) =>
+    const workoutExercises = exercises.get(r.id) ?? [];
+    const sets = workoutExercises.flatMap((ex) =>
       (ex.workout_sets ?? []).map((s) => ({
         exerciseType: ex.exercise_type,
         isCompleted: s.is_completed,
@@ -438,19 +474,10 @@ export async function getCrewFeed(
         durationSeconds: s.duration_seconds ?? 0,
       })),
     );
-    const profile = profiles.get(r.user_id);
     const reaction = reactions.get(r.id);
     return {
-      sessionId: r.id,
-      sessionIds: [r.id],
-      cursorAt: new Date(r.completed_at),
-      userId: r.user_id,
-      nickname: profile?.nickname ?? "크루원",
-      avatarUrl: profile?.avatar_url ?? null,
-      title: r.title,
-      completedAt: new Date(r.completed_at),
-      durationMinutes: r.duration_minutes ?? 0,
-      exerciseNames: [...(r.workout_exercises ?? [])]
+      ...toFeedPreview(r, profiles.get(r.user_id)),
+      exerciseNames: [...workoutExercises]
         .sort((a, b) => a.sort_order - b.sort_order)
         .map((e) => e.exercise_name),
       volume: summarizeVolume(sets),
@@ -460,7 +487,7 @@ export async function getCrewFeed(
       progressNote: r.progress_note ?? null,
       progressEvent: parseProgressEvent(r.progress_event),
       tabataMinutes: r.tabata_minutes ?? null,
-      breakdown: toFeedBreakdown(r.workout_exercises),
+      breakdown: toFeedBreakdown(workoutExercises),
       reactions: reaction?.counts ?? { fire: 0, clap: 0, like: 0 },
       myReactions: reaction?.mine.get(myUserId) ?? new Set<ReactionType>(),
       thread: threads.get(r.id) ?? EMPTY_SESSION_THREAD,
@@ -468,6 +495,47 @@ export async function getCrewFeed(
       people,
     };
   });
+}
+
+function toFeedPreview(
+  row: FeedSessionRow,
+  profile: FeedProfile | undefined,
+): FeedPreview {
+  const completedAt = new Date(row.completed_at);
+  return {
+    sessionId: row.id,
+    sessionIds: [row.id],
+    cursorAt: completedAt,
+    userId: row.user_id,
+    nickname: profile?.nickname ?? "크루원",
+    avatarUrl: profile?.avatar_url ?? null,
+    title: row.title,
+    completedAt,
+    durationMinutes: row.duration_minutes ?? 0,
+  };
+}
+
+async function fetchFeedExercises(sessionIds: string[]): Promise<Map<string, FeedExerciseRow[]>> {
+  const supabase = getSupabaseBrowserClient();
+  const exercises = new Map<string, FeedExerciseRow[]>();
+  // 최상위 행 제한이 있는 조회다. 종목이 많은 옛 기록도 빠지지 않게 고유 순서로 나눠 읽는다.
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("workout_exercises")
+      .select("session_id,exercise_name,exercise_type,measure,sort_order,workout_sets(set_number,weight_kg,reps,duration_seconds,distance_meters,is_completed)")
+      .in("session_id", sessionIds)
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    const rows = (data ?? []) as (FeedExerciseRow & { session_id: string })[];
+    for (const row of rows) {
+      const items = exercises.get(row.session_id) ?? [];
+      items.push(row);
+      exercises.set(row.session_id, items);
+    }
+    if (rows.length < pageSize) return exercises;
+  }
 }
 
 // ── 게시물 스레드: 댓글 + 응원 (0082) ────────────────────────
@@ -632,7 +700,7 @@ export async function deleteMyComment(commentId: string): Promise<void> {
 
 async function fetchProfiles(
   userIds: string[],
-): Promise<Map<string, { nickname: string; avatar_url: string | null }>> {
+): Promise<Map<string, FeedProfile>> {
   const supabase = getSupabaseBrowserClient();
   const { data, error } = await supabase
     .from("profiles")
@@ -716,37 +784,39 @@ async function fetchStreaks(userIds: string[]): Promise<Map<string, number>> {
  * ⚠️ 서명이 실패한 장은 **그 장만 빠진다.** 한 장 때문에 게시물 전체가 사진
  *    없는 카드로 바뀌면, 5장 중 1장이 만료됐을 때 나머지 4장이 사라진다.
  */
-async function signSessionPhotos(
-  rows: FeedSessionRow[],
-): Promise<Map<string, SessionPhoto[]>> {
+async function fetchFeedPhotos(sessionIds: string[]): Promise<Map<string, SessionPhoto[]>> {
   const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase
+    .from("workout_images")
+    .select("session_id,id,image_path,source,sort_order,client_captured_at")
+    .in("session_id", sessionIds);
+  if (error) throw error;
 
   // 세션별로 슬롯 순 정렬 + 상한 자르기. 상한은 DB가 이미 막지만, 옛 데이터나
   // 미래의 상한 변경에 화면이 휘둘리지 않게 여기서도 자른다.
   const bySession = new Map<string, WorkoutPhotoRow[]>();
-  for (const r of rows) {
-    const photos = sortWorkoutPhotos(
-      workoutImageList<WorkoutPhotoRow>(r.workout_images),
-    ).slice(0, MAX_WORKOUT_PHOTOS);
-    if (photos.length > 0) bySession.set(r.id, photos);
+  for (const photo of (data ?? []) as (WorkoutPhotoRow & { session_id: string })[]) {
+    const photos = bySession.get(photo.session_id) ?? [];
+    photos.push(photo);
+    bySession.set(photo.session_id, photos);
   }
 
   const flat = [...bySession.entries()].flatMap(([sessionId, photos]) =>
-    photos.map((photo) => ({ sessionId, photo })),
+    sortWorkoutPhotos(photos).slice(0, MAX_WORKOUT_PHOTOS).map((photo) => ({ sessionId, photo })),
   );
   if (flat.length === 0) return new Map();
 
-  const { data, error } = await supabase.storage
+  const { data: signedPhotos, error: signError } = await supabase.storage
     .from("workout-images")
     .createSignedUrls(
       flat.map((f) => f.photo.image_path),
       3600,
     );
-  if (error || !data) return new Map();
+  if (signError || !signedPhotos) return new Map();
 
   const map = new Map<string, SessionPhoto[]>();
   flat.forEach((f, i) => {
-    const signed = data[i];
+    const signed = signedPhotos[i];
     if (!signed?.signedUrl || signed.error) return;
     const list = map.get(f.sessionId) ?? [];
     list.push({

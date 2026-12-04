@@ -18,7 +18,10 @@ let browser;
 
 const samples = [];
 const initialPlan = (page) => page.getByRole("button", { name: "퀘스트 시작하기", exact: true });
-const firstCard = (page) => page.locator("main article").filter({ hasText: "연습 기록 1" }).first();
+// Keep this benchmark comparable to the version without previews. An item
+// only counts as usable once it has its normal action buttons and stats.
+const firstCard = (page) => page.locator("main article:not([data-feed-preview])")
+  .filter({ hasText: "연습 기록 1" }).first();
 const afterFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const isRepsWrite = (response) => {
   const request = response.request();
