@@ -18,6 +18,7 @@ import {
   setChallengeRecruitImage,
 } from "@/lib/challenge";
 import { errorMessage } from "@/lib/challenge-errors";
+import { canCreateTeamChallenge, createTeamChallengeRoom } from "@/lib/team-challenge";
 import {
   isLocalOnlyUrl,
   shareChallengeInvite,
@@ -54,6 +55,22 @@ const AUDIENCES: readonly {
 ];
 
 type RecruitState = "open" | "blocked" | "failed" | "none";
+
+/** 개인전 / 단체전 (0156). 단체전은 베타 스위치가 켜진 사람에게만 보인다 */
+export type CompetitionMode = "individual" | "team";
+
+/** MVP는 3:3만 연다. 서버는 2~5를 받지만 화면에서 고르게 하지 않는다(설계 §4-4) */
+export const TEAM_SIZE = 3;
+
+const MODES: readonly { key: CompetitionMode; icon: IconName; title: string; sub: string }[] = [
+  { key: "individual", icon: "person", title: "개인전", sub: "각자 목표로 겨뤄 개인 순위를 매겨요" },
+  {
+    key: "team",
+    icon: "users",
+    title: `단체전 ${TEAM_SIZE}:${TEAM_SIZE}`,
+    sub: `레드 팀과 블루 팀으로 나눠 팀 점수로 겨뤄요 · ${TEAM_SIZE * 2}명이 모여야 시작`,
+  },
+];
 
 const TITLE_ID = "create-challenge-title";
 
@@ -100,7 +117,21 @@ export function CreateChallengeFlow({
   const [startOffset, setStartOffset] = useState<number>(DEFAULT_START_OFFSET);
   const [showStart, setShowStart] = useState(false);
   const [customDates, setCustomDates] = useState<{ start: string; end: string } | null>(null);
-  const [audience, setAudience] = useState<Audience>("public");
+  const [audienceChoice, setAudience] = useState<Audience>("public");
+  /*
+    단체전 (Issue #35). ⚠️ 선택지는 서버가 "만들 수 있다"고 답한 사람에게만 보인다
+    (`can_create_team_challenge`). 숨기는 것은 안내일 뿐 — 만드는 RPC가 다시 막는다.
+  */
+  const [teamAllowed, setTeamAllowed] = useState(false);
+  const [mode, setMode] = useState<CompetitionMode>("individual");
+  const isTeam = teamAllowed && mode === "team";
+  /*
+    ⚠️ 단체전은 **공개 모집이 없다**(서버 트리거 `team_not_discoverable`). 모르는 사람이
+       7번째로 들어오려다 막히는 흐름을 안 만들려고다. 그래서 단체전이면 `누구나 참여`를
+       숨기고, 골라 둔 값이 public이면 `아는 사람끼리`로 읽는다(상태는 그대로 둬서 개인전으로
+       돌아가면 원래 선택이 살아난다).
+  */
+  const audience: Audience = isTeam && audienceChoice === "public" ? "friends" : audienceChoice;
   /** 실시간 랭킹 공개 (0115) — 기본 꺼짐 */
   const [liveRanking, setLiveRanking] = useState(false);
   /*
@@ -125,6 +156,7 @@ export function CreateChallengeFlow({
     challenge: Challenge;
     audience: Audience;
     recruit: RecruitState;
+    team: boolean;
     /** 사진을 골랐는데 못 적었다 — 완료 화면에서 말한다 */
     imageFailed: boolean;
   } | null>(null);
@@ -135,6 +167,16 @@ export function CreateChallengeFlow({
   useEffect(() => {
     void recordFunnelEvent("challenge_create_started", userId);
   }, [userId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void canCreateTeamChallenge().then((ok) => {
+      if (!cancelled) setTeamAllowed(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const minStart = earliestStartDate(todayKey);
   const period = customDates
@@ -183,11 +225,18 @@ export function CreateChallengeFlow({
 
     setBusy(true);
     try {
-      const ch = await createChallengeRoom({
-        name: trimmed,
-        startDate: period.startDate,
-        endDate: period.endDate,
-      });
+      const ch = isTeam
+        ? await createTeamChallengeRoom({
+            name: trimmed,
+            startDate: period.startDate,
+            endDate: period.endDate,
+            teamSize: TEAM_SIZE,
+          })
+        : await createChallengeRoom({
+            name: trimmed,
+            startDate: period.startDate,
+            endDate: period.endDate,
+          });
       /*
         방이 생긴 뒤에야 적을 수 있다. 실패해도 **방은 되돌리지 않는다** —
         공개 모집 켜기와 같은 규칙이다(§3).
@@ -206,7 +255,7 @@ export function CreateChallengeFlow({
         }
       }
       let recruit: RecruitState = "none";
-      if (audience === "public") {
+      if (audience === "public" && !isTeam) {
         try {
           await setChallengeDiscoverable(ch.id, true);
           recruit = "open";
@@ -232,6 +281,7 @@ export function CreateChallengeFlow({
         challenge: { ...ch, discoverable: recruit === "open", live_ranking: liveSaved },
         audience,
         recruit,
+        team: isTeam,
         imageFailed,
       });
       onCreated(ch);
@@ -261,7 +311,8 @@ export function CreateChallengeFlow({
   /* ── 완료 화면 ─────────────────────────────────────────────── */
   if (created) {
     const ch = created.challenge;
-    const friendsFirst = created.audience === "friends";
+    // 단체전은 6명을 모아야 시작한다 — 대표 버튼이 언제나 초대 링크다
+    const friendsFirst = created.audience === "friends" || created.team;
     const days = inclusiveDays(todayKey, ch.start_date) - 1;
     const shareButtonLabel = shareBusy ? "링크 준비 중…" : "친구 초대하기";
 
@@ -300,9 +351,16 @@ export function CreateChallengeFlow({
           <p className="mt-0.5 font-mono text-[13px] text-muted">
             {formatMonthDay(ch.start_date)} ~ {formatMonthDay(ch.end_date)}
           </p>
+          {created.team && (
+            <p className="mt-2 rounded-full border border-accent/50 px-3 py-1 text-[12px] font-extrabold text-accent">
+              단체전 {TEAM_SIZE}:{TEAM_SIZE} · 레드 vs 블루
+            </p>
+          )}
           <p className="mt-2 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-bold text-muted">
             {days > 0 ? `모집 기간 ${days}일 · ` : ""}
-            {formatMonthDay(ch.start_date)}에 자동으로 시작해요
+            {created.team
+              ? `${formatMonthDay(ch.start_date)}에 조건이 맞으면 시작해요`
+              : `${formatMonthDay(ch.start_date)}에 자동으로 시작해요`}
           </p>
         </div>
 
@@ -328,9 +386,18 @@ export function CreateChallengeFlow({
           </p>
         )}
 
-        <p className="mt-4 text-center text-[12px] text-muted">
-          시작일까지 목표를 정한 사람과 함께 시작해요. 목표를 정하면 시작일을 알림으로 알려드려요.
-        </p>
+        {created.team ? (
+          /* ⚠️ 개인전 문구("목표를 정한 사람과 함께 시작")를 쓰면 거짓말이다 — 단체전은
+                autostart가 사람을 빼지 않고, 조건이 안 맞으면 시작하지 않는다(0157). */
+          <p className="mt-4 text-center text-[12px] text-muted">
+            {TEAM_SIZE * 2}명이 모이고 두 팀을 {TEAM_SIZE}명씩 나눈 뒤, 모두 목표를 정하고 확인하면
+            시작해요. 시작일에 조건이 안 맞으면 시작하지 않고 방장에게 알려 드려요.
+          </p>
+        ) : (
+          <p className="mt-4 text-center text-[12px] text-muted">
+            시작일까지 목표를 정한 사람과 함께 시작해요. 목표를 정하면 시작일을 알림으로 알려드려요.
+          </p>
+        )}
 
         {share && (
           <div className="mt-3 rounded-card-sm bg-surface-2 px-3 py-2">
@@ -550,13 +617,45 @@ export function CreateChallengeFlow({
         )}
       </div>
 
+      {teamAllowed && (
+        <>
+          <p className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-muted">
+            어떻게 겨룰까요?
+            <span className="rounded-full bg-accent/15 px-1.5 py-px text-[10.5px] font-extrabold text-accent">
+              베타
+            </span>
+          </p>
+          <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="어떻게 겨룰까요">
+            {MODES.map((m) => {
+              const on = mode === m.key;
+              return (
+                <button
+                  key={m.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setMode(m.key)}
+                  className={`flex flex-col items-start gap-1 rounded-card border px-3 py-3 text-left ${
+                    on ? "border-accent/70 bg-surface-2" : "border-line bg-surface-2"
+                  }`}
+                >
+                  <Icon name={m.icon} size={22} className={on ? "text-accent" : "text-muted"} />
+                  <span className="text-[14.5px] font-extrabold">{m.title}</span>
+                  <span className="text-[11.5px] leading-snug text-muted">{m.sub}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
       <p className="mt-4 text-[13px] font-bold text-muted">누구를 위한 챌린지인가요?</p>
       <div
         className="mt-1.5 flex flex-col gap-2"
         role="radiogroup"
         aria-label="누구를 위한 챌린지인가요"
       >
-        {AUDIENCES.map((a) => {
+        {AUDIENCES.filter((a) => !(isTeam && a.key === "public")).map((a) => {
           const on = audience === a.key;
           return (
             <button
@@ -587,6 +686,11 @@ export function CreateChallengeFlow({
         })}
       </div>
       {/* 2026-12-02 — 공개 모집은 크루 밖 둘러보기에 노출된다(0085). 고를 때 말한다 */}
+      {isTeam && (
+        <p className="mt-2 text-[11.5px] text-muted">
+          단체전은 공개 모집 없이 초대 링크로만 모여요 — 정원이 {TEAM_SIZE * 2}명이라서예요.
+        </p>
+      )}
       {audience === "public" && (
         <PrivacyHint className="mt-2">{PRIVACY_HINTS.publicRecruit}</PrivacyHint>
       )}

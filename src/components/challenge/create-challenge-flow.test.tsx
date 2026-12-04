@@ -36,6 +36,11 @@ vi.mock("@/lib/challenge", async (importOriginal) => {
     setChallengeRecruitImage: mocks.setChallengeRecruitImage,
   };
 });
+// 단체전 베타(Issue #35) — 이 파일은 개인전만 본다. 진짜 클라이언트로 서버를 부르지 않게 막는다
+vi.mock("@/lib/team-challenge", () => ({
+  canCreateTeamChallenge: vi.fn(async () => false),
+  createTeamChallengeRoom: vi.fn(),
+}));
 vi.mock("@/lib/avatar", () => ({ uploadRecruitPhoto: mocks.uploadRecruitPhoto }));
 vi.mock("@/lib/analytics-events", () => ({ recordFunnelEvent: mocks.recordFunnelEvent }));
 vi.mock("@/lib/challenge-share", async (importOriginal) => {

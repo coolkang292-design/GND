@@ -24,6 +24,13 @@ export type Challenge = {
    *    (`isScoringV2`가 2일 때만 v2). 서버가 정하고 클라이언트는 바꿀 수 없다.
    */
   scoring_version?: number;
+  /**
+   * 개인전/단체전 (0156). ⚠️ 옵셔널이다 — 옛 목·0156 전 응답에는 없다. 없으면 개인전이다.
+   * 단체전은 `create_team_challenge_room`으로만 만들어지고, 만든 뒤 바꿀 수 없다(트리거).
+   */
+  competition_mode?: "individual" | "team";
+  /** 단체전 팀당 인원(2~5, MVP는 3). 개인전은 null */
+  team_size?: number | null;
   created_by: string;
   created_at: string;
   /**

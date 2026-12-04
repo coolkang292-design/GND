@@ -34,6 +34,8 @@ import { ScoreExplanation } from "./result/score-explanation";
 import { RecordAnalysis } from "./result/record-analysis";
 import { ResultHeader } from "./result/result-header";
 import { ResultOverview, type MetricCell } from "./result/result-overview";
+import { TeamScoreboard } from "./team/team-scoreboard";
+import { teamRankingFor, type ChallengeTeam, type TeamAssignment } from "@/lib/team-challenge";
 
 /*
   2026-10-07 최종 시안: 종료 상세 = 히어로 + `결과 요약 · 최종 랭킹 · 기록 분석 · 피드` 4탭.
@@ -56,6 +58,7 @@ export function ResultView({
   onBack,
   onProfileClick,
   onDiscover,
+  team = null,
 }: {
   challenge: {
     id: string;
@@ -83,6 +86,8 @@ export function ResultView({
   onProfileClick: (p: ChallengeParticipantProfile) => void;
   /** `다음 챌린지 참여하기` → 둘러보기 (사용자 결정 2026-10-07) */
   onDiscover: () => void;
+  /** 단체전이면 팀·배정 (Issue #35). 개인전은 null — 화면이 그대로다 */
+  team?: { teams: readonly ChallengeTeam[]; assignments: readonly TeamAssignment[] } | null;
 }) {
   const [tab, setTab] = useState<Tab>("summary");
   const [rewards, setRewards] = useState<PeriodRewards | null>(null);
@@ -102,6 +107,14 @@ export function ResultView({
     [challenge.scoring_version, participants, sessionRows, start, end, timeZone],
   );
   const total = ranked.length;
+  // 단체전 결과 — 개인 순위(`ranked`)를 새로 계산하지 않고 팀으로 묶기만 한다(team-score.ts)
+  const teamResult = useMemo(
+    () =>
+      team
+        ? teamRankingFor({ ranked, teams: team.teams, assignments: team.assignments })
+        : null,
+    [team, ranked],
+  );
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
   const minutesOk = minutesKnown(sessionRows);
   const totals = useMemo(
@@ -231,6 +244,18 @@ export function ResultView({
         members={members}
       />
       <DetailTabs tabs={tabs} value={tab} onChange={setTab} />
+
+      {tab === "summary" && team && (
+        <TeamScoreboard
+          mode="final"
+          teams={team.teams}
+          assignments={team.assignments}
+          result={teamResult}
+          members={members}
+          myUserId={myUserId}
+          onProfile={onProfileClick}
+        />
+      )}
 
       {tab === "summary" && (
         <ResultOverview

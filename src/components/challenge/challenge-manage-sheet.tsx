@@ -1,5 +1,6 @@
 "use client";
 
+import { isTeamChallenge } from "@/lib/team-challenge";
 import { BottomSheet, SheetHeader } from "@/components/challenge/bottom-sheet";
 import { InviteSheet } from "@/components/challenge/invite-sheet";
 import { useState } from "react";
@@ -79,6 +80,7 @@ export function ChallengeManageSheet({
         recruitNote={challenge.recruit_note}
         recruitImageUrl={challenge.recruit_image_url}
         onInvited={onChanged}
+        recruitAllowed={!isTeamChallenge(challenge)}
       />
 
       <section className="mt-3 rounded-card border border-line bg-surface p-4">

@@ -716,6 +716,13 @@ export function challengeJoinError(e: unknown): {
   if (msg.includes("invalid_status:cancelled")) {
     return { message: "취소된 챌린지예요.", recoverable: false };
   }
+  if (msg.includes("team_full")) {
+    // 단체전 정원(0156 트리거). 다시 시도해도 자리가 생기지 않는 한 같다.
+    return {
+      message: "이 단체전은 자리가 다 찼어요. 초대한 분께 확인해 주세요.",
+      recoverable: false,
+    };
+  }
   if (msg.includes("already_joined")) {
     // 되돌릴 수 있는 게 아니라 **이미 된 것**이다. 코드를 남길 이유가 없다.
     return { message: "이미 참가한 챌린지예요.", recoverable: false };

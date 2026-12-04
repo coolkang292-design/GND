@@ -144,6 +144,7 @@ function ChallengeCard({
             <span className="inline-flex h-6 w-fit items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 text-[11px] font-extrabold">
               <Icon name="calendar" size={12} className="text-accent" />
               {daysLeft > 0 ? `${daysLeft}일 남음` : "오늘 마지막 날"}
+              {c.competition_mode === "team" && <span className="ml-1 text-accent">· 단체전</span>}
             </span>
             <span className="line-clamp-2 max-w-[80%] text-[26px] font-black italic leading-[1.1] tracking-tight">
               {c.name}
@@ -207,7 +208,14 @@ function ChallengeCard({
         onClick={() => onOpen(c.id)}
         className="min-w-0 flex-1 text-left"
       >
-        <p className="truncate text-[14.5px] font-extrabold">{c.name}</p>
+        <p className="truncate text-[14.5px] font-extrabold">
+          {c.competition_mode === "team" && (
+            <span className="mr-1.5 rounded bg-accent/15 px-1 py-px align-middle text-[10.5px] font-extrabold text-accent">
+              단체전
+            </span>
+          )}
+          {c.name}
+        </p>
         <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted">{statusLine}</p>
         {section === "active" && c.myStatus !== "dropped" && (
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-3">

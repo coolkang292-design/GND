@@ -39,6 +39,7 @@ export function InviteSheet({
   recruitNote,
   recruitImageUrl,
   onInvited,
+  recruitAllowed = true,
 }: {
   challengeId: string;
   myRole: "host" | "member";
@@ -50,6 +51,11 @@ export function InviteSheet({
   /** 저장된 모집 사진 (0087) */
   recruitImageUrl: string | null;
   onInvited: () => void;
+  /**
+   * 피드 공개 모집을 보여 줄까. 단체전은 false — 서버가 막는다(`team_not_discoverable`,
+   * 정원 6명이라 모르는 사람이 7번째로 들어오려다 막히는 흐름을 안 만든다).
+   */
+  recruitAllowed?: boolean;
 }) {
   const { userId } = useAuth();
   const [nickname, setNickname] = useState("");
@@ -335,6 +341,11 @@ export function InviteSheet({
         ⚠️ 껐다 켤 수 있어야 해서 참가에 `invite_code`를 쓰지 않는다. 코드로
            참가시키면 **모집을 끈 뒤에도 그 코드로 계속 들어온다.**
       */}
+      {!recruitAllowed ? (
+        <p className="mt-3 border-t border-line pt-3 text-[11.5px] text-muted">
+          단체전은 피드 공개 모집 없이 초대로만 모여요 — 정원이 정해져 있어서예요.
+        </p>
+      ) : (
       <div className="mt-3 border-t border-line pt-3">
         <label className="flex items-start gap-2.5">
           <input
@@ -436,6 +447,7 @@ export function InviteSheet({
           </div>
         )}
       </div>
+      )}
 
       {/* 크루 밖 사람을 부르려면 닉네임을 정확히 알아야 하는데, 그걸 알려면
           어차피 밖에서 연락해야 한다. 링크가 그 자리를 대신한다. */}

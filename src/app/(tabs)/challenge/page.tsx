@@ -49,6 +49,16 @@ import {
   type PeriodStats,
 } from "@/lib/challenge";
 import { errorMessage } from "@/lib/challenge-errors";
+import {
+  assignChallengeTeam,
+  getChallengeTeamAssignments,
+  getChallengeTeams,
+  isTeamChallenge,
+  randomizeChallengeTeams,
+  renameChallengeTeam,
+  type ChallengeTeam,
+  type TeamAssignment,
+} from "@/lib/team-challenge";
 import { shareChallengeInvite, type ShareResult } from "@/lib/challenge-share";
 import { getMyGroups, getMyProfile } from "@/lib/crew";
 import { inviteShareMessage } from "@/lib/domain/challenge-invite";
@@ -170,6 +180,13 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const [timeZone, setTimeZone] = useState("Asia/Seoul");
   const [completedAts, setCompletedAts] = useState<Date[]>(NO_COMPLETED_ATS);
   const [loadedPrevGoals, setPrevGoals] = useState<UserGoal[] | null>(null);
+  /** 단체전 팀·배정 (Issue #35). 개인전은 null */
+  const [loadedTeam, setTeam] = useState<{
+    /** 어느 방의 팀인가 — 늦게 도착한 `refreshTeam` 응답이 다른 방에 붙지 않게 */
+    challengeId: string;
+    teams: ChallengeTeam[];
+    assignments: TeamAssignment[];
+  } | null>(null);
   const [loadedChallengeId, setLoadedChallengeId] = useState<string | null>(null);
   const [tab, setTab] = useState<"discover" | "mine" | null>(null);
   const [goalSheet, setGoalSheet] = useState<{ justJoined: boolean } | null>(null);
@@ -382,6 +399,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const sessionRows = detailsAreCurrent ? loadedRows : null;
   const plans = detailsAreCurrent ? loadedPlans : NO_PLANS;
   const prevGoals = detailsAreCurrent ? loadedPrevGoals : null;
+  const team = detailsAreCurrent && loadedTeam?.challengeId === openId ? loadedTeam : null;
 
   // ── 상세 ── **openId에 반드시 반응해야 한다** (2026-07-31 사용자 신고:
   // "챌린지를 추가해도 기존 챌린지 멤버가 포함돼 구성된다").
@@ -398,6 +416,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
           setRows(null);
           setPlans(NO_PLANS);
           setPrevGoals(null);
+          setTeam(null);
           setLoadedChallengeId(null);
         }
         return;
@@ -411,19 +430,26 @@ function ChallengeScreen({ userId }: { userId: string }) {
       setRows(null);
       setPlans(NO_PLANS);
       setPrevGoals(null);
+      setTeam(null);
       setLoadedChallengeId(null);
 
       try {
         // 참여자 명단은 그룹이 아니라 **이 챌린지의 참가자**다.
-        const [profiles, chGoals, appr] = await Promise.all([
+        // 단체전이면 팀·배정도 같이 읽는다. ⚠️ 실패하면 아래 catch로 간다 — 빈 팀으로
+        //    화면을 그려 "0점"을 보여 주지 않는다(설계 §4-3).
+        const teamMode = isTeamChallenge(ch);
+        const [profiles, chGoals, appr, teams, assignments] = await Promise.all([
           getChallengeParticipantProfiles(ch.id),
           getChallengeGoals(ch.id),
           getChallengeApprovals(ch.id),
+          teamMode ? getChallengeTeams(ch.id) : Promise.resolve(null),
+          teamMode ? getChallengeTeamAssignments(ch.id) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setMembers(profiles);
         setGoals(chGoals);
         setApprovals(appr);
+        setTeam(teams && assignments ? { challengeId: ch.id, teams, assignments } : null);
 
         if (ch.status === "active" || ch.status === "ended") {
           // 행을 한 번 받아 점수(stats)와 결과·경쟁 화면(rows)이 **같은 원천**을 쓴다 (2026-10-07)
@@ -581,6 +607,69 @@ function ChallengeScreen({ userId }: { userId: string }) {
     }
   }
 
+  /**
+   * 단체전 — 팀·배정만 다시 읽는다.
+   *
+   * ⚠️ `reload()`를 쓰지 않는 이유: 상세 effect가 새로 읽기 전에 명단·목표를 **비워서**
+   *    화면이 통째로 다시 그려지고 맨 위로 튄다(2026-12-04 화면 확인에서 배정 한 번마다
+   *    튀었다). 팀 배정·이름·무작위는 팀 표 두 개만 바꾸고 목표·확인은 건드리지 않으므로
+   *    (0157 — approvals를 지우지 않는다) 그 두 개만 갈아 끼운다.
+   *    읽기에 실패하면 전체 다시 읽기로 물러난다 — 옛 배정을 그대로 두지 않는다.
+   */
+  async function refreshTeam(challengeId: string) {
+    try {
+      const [teams, assignments] = await Promise.all([
+        getChallengeTeams(challengeId),
+        getChallengeTeamAssignments(challengeId),
+      ]);
+      setTeam({ challengeId, teams, assignments });
+    } catch {
+      reload();
+    }
+  }
+
+  /** 단체전 — 방장이 한 명을 팀에 넣거나 뺀다 (서버가 방장·setup·정원을 검사한다) */
+  async function handleAssignTeam(targetUserId: string, teamId: string | null) {
+    if (!challenge || busy) return;
+    setBusy(true);
+    try {
+      await assignChallengeTeam(challenge.id, targetUserId, teamId);
+      await refreshTeam(challenge.id);
+    } catch (e) {
+      showToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRandomizeTeams() {
+    if (!challenge || busy) return;
+    if (!window.confirm("지금 참가한 사람을 무작위로 두 팀에 나눌까요? 지금 배정은 바뀌어요.")) return;
+    setBusy(true);
+    try {
+      await randomizeChallengeTeams(challenge.id);
+      showToast("팀을 무작위로 나눴어요");
+      await refreshTeam(challenge.id);
+    } catch (e) {
+      showToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRenameTeam(teamId: string, name: string) {
+    if (!challenge || busy) return;
+    setBusy(true);
+    try {
+      await renameChallengeTeam(teamId, name);
+      await refreshTeam(challenge.id);
+    } catch (e) {
+      showToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleApprove(currentlyApproved: boolean) {
     if (!challenge) return;
     setBusy(true);
@@ -720,6 +809,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
               backToList();
             }}
             onGoalRaised={reload}
+            team={team}
+            onAssignTeam={(uid, tid) => void handleAssignTeam(uid, tid)}
+            onRandomizeTeams={() => void handleRandomizeTeams()}
+            onRenameTeam={(tid, name) => void handleRenameTeam(tid, name)}
           />
         ) : (
           <div className="flex flex-col items-center gap-3 pt-16 text-center">

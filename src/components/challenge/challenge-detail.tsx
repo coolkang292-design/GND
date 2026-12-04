@@ -14,6 +14,15 @@ import type { RankingKey } from "@/components/challenge/competition/metric-selec
 import { ChallengeHero } from "@/components/challenge/detail/challenge-hero";
 import { DetailTabs } from "@/components/challenge/detail/detail-tabs";
 import { RaiseGoalSheet } from "@/components/challenge/raise-goal-sheet";
+import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
+import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
+import { teamSetupChecks } from "@/lib/domain/team-setup";
+import {
+  isTeamChallenge,
+  teamRankingFor,
+  type ChallengeTeam,
+  type TeamAssignment,
+} from "@/lib/team-challenge";
 import { Chip } from "@/components/ui/chip";
 import { Icon, type IconName } from "@/components/ui/icon";
 import {
@@ -160,6 +169,10 @@ export function ChallengeDetail({
   onProfile,
   onDiscover,
   onGoalRaised,
+  team = null,
+  onAssignTeam,
+  onRandomizeTeams,
+  onRenameTeam,
   openOverallRanking = false,
 }: {
   /** 운동 완료 카드에서 같은 종합점수 순위로 바로 연결한다. 비공개 방은 무시한다. */
@@ -198,6 +211,14 @@ export function ChallengeDetail({
   /** 종료 화면 `다음 챌린지 참여하기` → 둘러보기 (2026-10-07 결정) */
   onDiscover: () => void;
   onGoalRaised: () => void;
+  /**
+   * 단체전 팀·배정 (Issue #35). 개인전이거나 아직 못 읽었으면 null.
+   * ⚠️ 단체전인데 null이면 팀 화면을 그리지 않는다 — 빈 팀으로 "0점"을 그리지 않으려고다.
+   */
+  team?: { teams: readonly ChallengeTeam[]; assignments: readonly TeamAssignment[] } | null;
+  onAssignTeam?: (userId: string, teamId: string | null) => void;
+  onRandomizeTeams?: () => void;
+  onRenameTeam?: (teamId: string, name: string) => void;
 }) {
   /** 공정성 안내 상세 접힘 — 기본은 접힌다 (2026-08-13, CrewCard와 같은 규약) */
   const [showFairness, setShowFairness] = useState(false);
@@ -213,6 +234,8 @@ export function ChallengeDetail({
 
   const isHost = challenge.created_by === userId;
   const invited = challenge.myStatus === "invited";
+  const teamMode = isTeamChallenge(challenge);
+  const teamSize = challenge.team_size ?? 3;
 
   const myGoals = useMemo(() => goals.filter((g) => g.user_id === userId), [goals, userId]);
   const goalsByUser = useMemo(() => {
@@ -237,7 +260,7 @@ export function ChallengeDetail({
   const days = inclusiveDays(challenge.start_date, challenge.end_date);
 
   // setup 구간의 안내문·버튼 라벨. 조립은 도메인에서 한다(`challengeStartHint` 주석).
-  const startHint = challengeStartHint({
+  const baseStartHint = challengeStartHint({
     startDateKey: challenge.start_date,
     todayKey,
     allSet,
@@ -245,6 +268,33 @@ export function ChallengeDetail({
     approvedCount,
     memberCount: members.length,
   });
+  /*
+    단체전은 시작 규칙이 다르다(0157 `team_start_blocker`): 자동 시작도 6명·3:3·목표·확인을
+    모두 요구하고, 못 채우면 **사람을 빼지 않고** 시작하지 않는다. 개인전 문구("목표를 안
+    세우면 빠져요")를 그대로 쓰면 거짓말이 된다.
+  */
+  const teamSetup =
+    teamMode && team
+      ? teamSetupChecks({
+          teamSize,
+          teams: team.teams,
+          assignments: team.assignments,
+          goalUserIds: new Set(goals.map((g) => g.user_id)),
+          approvedUserIds: approvals,
+        })
+      : null;
+  const startHint = !teamMode
+    ? baseStartHint
+    : {
+        notice:
+          challenge.start_date > todayKey
+            ? `${formatMonthDay(challenge.start_date)}에 아래 조건이 다 채워지면 시작해요`
+            : "시작일이 됐어요 · 아래 조건이 다 채워지면 바로 시작돼요",
+        buttonLabel: teamSetup?.ready
+          ? "지금 바로 시작하기"
+          : "지금 바로 시작하기 (시작 조건을 다 채워야 해요)",
+        canStartNow: teamSetup?.ready ?? false,
+      };
 
   const action = primaryActionOf(
     { ...challenge, hasMyGoals: myGoals.length > 0, endedByDate },
@@ -302,6 +352,11 @@ export function ChallengeDetail({
         })
       : null;
   const myRank = liveRanked?.find((r) => r.userId === userId)?.rank ?? null;
+  /** 진행 중 팀 점수 — 개인 실시간 랭킹과 **같은 공개 규칙**(결정 D2). 비공개 방이면 null → 명단만 */
+  const liveTeamResult =
+    teamMode && team && challenge.status === "active" && liveRanked
+      ? teamRankingFor({ ranked: liveRanked, teams: team.teams, assignments: team.assignments })
+      : null;
   /** 오늘 이 챌린지 기간 운동일에 들어갔는가 — 서버 집계(`stats`)와 같은 원천 */
   const todayDone = stats?.get(userId)?.workoutDayKeys.includes(todayKey) ?? false;
 
@@ -368,6 +423,7 @@ export function ChallengeDetail({
         onBack={onBack}
         onProfileClick={onProfile}
         onDiscover={onDiscover}
+        team={teamMode ? team : null}
       />
     );
   }
@@ -498,6 +554,11 @@ export function ChallengeDetail({
           <div className="absolute inset-0 flex flex-col justify-between p-4">
             <div className="flex flex-wrap gap-1.5">
               {challenge.status === "setup" && <Chip dot="warn">준비 중</Chip>}
+              {teamMode && (
+                <Chip>
+                  단체전 {teamSize}:{teamSize}
+                </Chip>
+              )}
               {challenge.status === "ended" && <Chip dot="muted">종료</Chip>}
             </div>
             <div>
@@ -551,7 +612,11 @@ export function ChallengeDetail({
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold">시작 준비</h2>
             <span className="text-xs text-muted">
-              {readyCount} / {members.length} 준비 완료
+              {/* 단체전은 "목표 정함"만 세면 아래 체크리스트(확인 5/6)와 숫자가 어긋난다 —
+                  시작 조건 다섯 개 중 몇 개를 채웠는지로 말한다 (2026-12-04 B 화면에서 발견) */}
+              {teamSetup
+                ? `${teamSetup.checks.filter((c) => c.ok).length} / ${teamSetup.checks.length} 조건 완료`
+                : `${readyCount} / ${members.length} 준비 완료`}
             </span>
           </div>
           {/* ⚠️⚠️ 옛 문구 `전원 KPI 설정 + 전원 동의 시 챌린지가 시작돼요`는 사실이
@@ -587,6 +652,8 @@ export function ChallengeDetail({
             </div>
           )}
 
+          {/* 단체전은 아래 팀 구성 카드가 명단을 그린다 — 두 번 그리지 않는다 */}
+          {!teamMode && (
           <ul className="mt-3 flex flex-col">
             {members.map((m) => {
               const ready = hasGoals(m.id);
@@ -628,7 +695,28 @@ export function ChallengeDetail({
               );
             })}
           </ul>
+          )}
         </section>
+      )}
+
+      {/* ── 단체전 대기실 (Issue #35) ── */}
+      {challenge.status === "setup" && !invited && teamMode && team && (
+        <TeamWaitingRoom
+          teamSize={teamSize}
+          teams={team.teams}
+          assignments={team.assignments}
+          members={members}
+          goalUserIds={new Set(goals.map((g) => g.user_id))}
+          approvedUserIds={approvals}
+          userId={userId}
+          isHost={isHost}
+          busy={busy}
+          onAssign={(uid, tid) => onAssignTeam?.(uid, tid)}
+          onRandomize={() => onRandomizeTeams?.()}
+          onRename={(tid, name) => onRenameTeam?.(tid, name)}
+          onApprove={onApprove}
+          onProfile={onProfile}
+        />
       )}
 
       {/* ── 대표 버튼 (진행 중은 아래 카드 안의 `오늘 운동하기`가 그 자리다) ── */}
@@ -674,7 +762,8 @@ export function ChallengeDetail({
           <p className="mt-2 text-[11.5px] text-muted">
             모두 목표를 정하고 서로의 목표를 확인하면 날짜 전에 시작할 수 있어요.
           </p>
-          {allSet && (
+          {/* 단체전은 확인 버튼이 팀 구성 카드에 있다(시작 조건이라서) */}
+          {allSet && !teamMode && (
             <button
               type="button"
               onClick={() => onApprove(iApproved)}
@@ -729,6 +818,17 @@ export function ChallengeDetail({
       {/* ── 진행 중: 내 진행률만 공개 (§6 비공개) ─────────── */}
       {challenge.status === "active" && detailsAreCurrent && (
         <>
+          {activeTab === "ranking" && teamMode && team && (
+            <TeamScoreboard
+              mode="live"
+              teams={team.teams}
+              assignments={team.assignments}
+              result={liveTeamResult}
+              members={members}
+              myUserId={userId}
+              onProfile={onProfile}
+            />
+          )}
           {activeTab === "ranking" && (
             <CompetitionTab
               rows={sessionRows ?? []}
