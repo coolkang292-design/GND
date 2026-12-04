@@ -132,3 +132,41 @@
 - **운영 DB뿐이다**(스테이징 없음). 지시서의 "staging 검증"은 이 저장소에 불가능 → 개발 서버 + 운영 DB + 픽스처로 대체
 - 6명짜리 화면 확인은 계정 6개가 필요. 픽스처 A·B 외 4개를 만들고 지우는 절차를 미리 정해야 한다
 - `start_challenge`는 지금 **방장이 아니어도 참가자 누구나** 시작할 수 있다. 팀전에서도 유지할지 확인
+
+---
+
+## 7. 1단계 결과 — 감사 마무리 (2026-12-04, 읽기만)
+
+코드·DB는 바꾸지 않았다. 운영 DB는 **집계·구조 조회만** 했다(개인 데이터 열람 없음).
+
+### 7-1. 미검증 항목 확인
+
+| # | 질문 | 확인 결과 | 단체전 작업에 미치는 것 |
+|---|---|---|---|
+| A8-a | 목표 승인에 상대 팀도 필요한가 | **필요하다.** `start_challenge`는 `approvals >= joined 전원`을 요구하고, 승인은 "방 전체 목표"에 대한 1인 1동의다 → 상대 팀 3명도 내 목표에 동의해야 시작된다 | 목표 낮게 걸기는 상대 팀이 동의를 안 하는 것으로 견제된다. **추가 장치 불필요** |
+| A8-b | 동의한 뒤 목표를 바꾸면 동의가 풀리나 | **안 풀린다(구멍).** `saveMyGoals`는 setup에서 내 목표를 지우고 다시 넣는데, 남들의 `challenge_goal_approvals`는 그대로 남는다. 0025 주석은 "수정하면 리셋"을 의도했지만 구현은 본인 철회(`unapprove`)뿐이다. `user_goals` 트리거도 `raise_only_when_active`·`updated_at` 둘뿐(운영 실측) | **전원 동의 후 목표를 낮추고 바로 시작**할 수 있다. 팀전은 이 구멍이 승부에 직결 → 팀전에 한해 "setup 중 목표가 바뀌면 그 방 동의 전부 초기화" 트리거를 넣는다. 개인전에도 같은 구멍이 있다 → 별도 과제로 보고 |
+| A10 | 자동 시작이 동의를 보나 | **안 본다.** `autostart_due_challenges`는 목표 없는 사람만 `dropped`로 빼고 동의와 무관하게 시작한다 | 팀전 분기에서는 목표·**동의**·팀별 인원 셋 다 검사 |
+| — | 정원(최대 인원) 제한이 있나 | **어디에도 없다.** 참가 경로 4개(`accept_challenge_invite`·`join_challenge_with_code`·`join_discoverable_challenge`·`join_challenge_as_newcomer`→with_code) 모두 상태만 검사 | RPC 4개를 각각 고치지 않고, `challenge_participants`에 **"팀전이면 joined가 team_size×2를 못 넘게"** 트리거 1개로 모든 경로를 막는다(지금 이 테이블에 사용자 트리거 0개 — 운영 실측) |
+| — | setup 중 나가면 팀 배정은 | `leave_setup_challenge`가 참가 행을 **삭제**한다 → `team_id`도 같이 사라진다. 방장은 못 나간다(`host_cannot_leave`) | 추가 작업 없음 |
+| — | 끝난 챌린지의 운동을 지우면 | **결과가 바뀐다.** `workout_sessions`는 본인이 언제든 지울 수 있고(`sessions_delete_own`), 집계는 `deleted_at is null`만 센다. 종료 후 잠그는 장치 없음 | D1(결과 저장 안 함)에 따라 MVP 범위 밖. 개인전과 같은 기존 사실로 기록 |
+| — | 베타 스위치를 둘 설정 테이블이 있나 | 범용 설정 테이블은 없다. 같은 모양의 선례 `stage_evolution_settings(singleton bool pk, enabled default false)`가 있다 | D4는 이 모양을 따라 `team_challenge_settings`(1행, 기본 꺼짐) + 베타 허용 사용자 목록으로 만든다 |
+| — | 공개 모집(`discoverable`) | 팀전에 공개 모집을 허용하면 모르는 사람이 7번째로 들어오려다 막히는 흐름이 생긴다 | MVP는 **팀전 공개 모집 금지**(생성 RPC에서 false 고정) — 구현 때 모집 켜는 경로 확인 |
+| — | 누가 시작 버튼을 누를 수 있나 | 개인전은 참가자 **누구나**(`is_challenge_participant`) | 팀전도 그대로 둔다(개인전과 같게). 바꾸려면 따로 결정 |
+
+### 7-2. 개인전 기준선 (회귀 비교용)
+
+| 무엇 | 결과 |
+|---|---|
+| 점수 엔진 단위 테스트 (`goal-score-v2`·`goal-score`·`challenge-ranking`·`rank-change`) | **4파일 101건 통과** |
+| `pnpm verify:regression --tier readonly` | **7종 전부 통과** (challenge-aggregation-parity 5/5 · admin-dashboard 20/20 · default-privilege 21/21 · level-history 26/26 · 카운터 없는 3종 종료코드 0) |
+| 운영 챌린지 수 (상태·점수버전별) | active v2 **2** · ended v1 **19** / v2 **3** · cancelled v1 **34** / v2 **9** = **67** (지시서 수치와 일치). **setup 0개** → `start_challenge`·`autostart` 수정이 지금 대기 중인 방에 닿지 않는다 |
+| 팀 관련 구조 사전 존재 여부 | `competition_mode`·`team_size`·`team_id` 칼럼 0, team 테이블 0 → 깨끗한 상태 |
+| 함수 개수 | `create_challenge_room`·`start_challenge`·`autostart_due_challenges` 각 1개(겹이름 없음) |
+
+> 단체전 작업 뒤에도 위 숫자(101건·7종·67개)가 그대로여야 개인전이 안 망가진 것이다.
+> 개인 실데이터 순위는 저장소에 남기지 않는다(지시서 §보안). 순위 공식은 단위 테스트가 고정한다.
+
+### 7-3. §4 범위에 더해지는 것
+- 트리거 ① 팀전 정원(`challenge_participants`) ② 팀전 목표 변경 시 동의 초기화(`user_goals`)
+- `team_challenge_settings` 모양 확정(위 표)
+- 팀전 생성 시 `discoverable=false` 고정
