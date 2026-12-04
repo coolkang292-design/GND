@@ -1,0 +1,132 @@
+# 3:3 단체전 MVP — 작업지시서(Issue #35) 검토와 수정 계획
+
+- 작성: 2026-12-04 · 기준 커밋 `aed1c8a`(origin/main = 운영) · 브랜치 `feat/team-challenge-mvp`
+- 원문: https://github.com/coolkang292-design/GND/issues/35
+- 이 문서는 **조사·계획만** 담는다. 코드·DB는 아직 하나도 안 바꿨다.
+
+---
+
+## 0. 한 줄 요약 (사용자용)
+
+작업지시서의 방향(개인전 점수를 그대로 쓰고 팀은 평균)은 맞다. 다만 지시서가 **"점수가 서버에 저장돼 있다"는 전제**로
+쓰였는데, 실제 GND는 **점수를 어디에도 저장하지 않고 화면을 열 때마다 새로 계산**한다. 이 차이 때문에
+지시서의 "결과 확정 테이블", "API 우회 차단", "중도 이탈 처리" 세 덩어리는 그대로 하면 일이 3배가 되거나
+개인전까지 건드리게 된다. 아래 §3의 결정 4개를 받으면 바로 시작할 수 있다.
+
+---
+
+## 1. 지시서가 못 찾았던 것 — 실제 위치 (확인함)
+
+| 지시서 항목 | 실제 위치 | 비고 |
+|---|---|---|
+| V2 점수 엔진 | `src/lib/domain/goal-score-v2.ts` (`rankParticipantsV2`) | 지시서 "TS 엔진 위치 미확인" → 있음 |
+| 기본 점수(V1 공식) | `src/lib/domain/goal-score.ts` (`scoreParticipant`) | V2가 그대로 호출 |
+| 순위 단일 입구 | `src/lib/domain/challenge-ranking.ts` (`rankForChallenge`) | 모든 화면이 여기를 지난다 |
+| 진행 중 순위 조립 | `src/lib/challenge.ts:1513` `getActiveChallengeStanding` | 브라우저·서버 둘 다에서 돈다 |
+| 서버에서 순위 계산 | `src/app/api/challenge/rank-check/route.ts` | 관리자 키로 같은 함수 호출 → 등수 알림 |
+| 운동 데이터 원천 | DB `get_challenge_period_sessions` | 사진·삭제·기간 필터를 여기서 건다 |
+| 개인 순위 스냅샷 | DB `claim_rank_snapshot` → `challenge_rank_snapshots` | **알림 중복 방지용**이지 점수 저장 아님 |
+| 시작 | DB `start_challenge`, `autostart_due_challenges` | 자동 시작은 목표 0개인 사람을 `dropped`로 빼고 시작 |
+| 종료 | DB `finalize_challenge`, `autofinalize_due_challenges` | **상태만 `ended`로 바꾼다. 결과 저장 없음** |
+| 크론 | `vercel.json` → `/api/briefing` 매일 00:00 UTC | 여기서 remind → autostart → autofinalize 호출 |
+| 생성 | DB `create_challenge_room(p_name, p_start_date, p_end_date, p_photo_required default true)` | |
+| 참가자 상태 | `challenge_participants.status in ('invited','joined','dropped')` | `left`는 setup 단계 탈퇴 RPC 응답값일 뿐 |
+
+### V2 점수 공식 (실측)
+
+```
+기본 점수 = (목표별 min(실적/내목표,1)×100 의 평균)×0.8 + 참여율×0.2 + 완료목표수×3 (최대 9)
+활동 점수 = 운동한 날 1일 1점 + 운동 1회 1점 + 60분 1점          ← 상한 없음
+총점     = 기본 + 활동 (센트=0.01점 정수로 비교)
+동점 가산점 = 0~0.009점 (같은 기본점수끼리만)
+```
+
+---
+
+## 2. 지시서의 가정 검증 (제1원칙)
+
+**이 기능의 본질:** 친구 6명이 3:3으로 14일 동안 "어느 팀이 더 운동했나"를 **공정하게 비교하고 결과를 함께 보는 것**.
+이걸 위해 반드시 필요한 것과, 지시서가 덧붙였지만 근거가 약한 것을 나눴다.
+
+| # | 지시서 가정 | 실제 | 판정 |
+|---|---|---|---|
+| A1 | V2 엔진 재사용 | 순수 TS 함수라 그대로 재사용 가능. 팀 점수는 그 결과(개인 총점 센트)를 받아 평균만 내면 된다 | **유지** |
+| A2 | "팀 집계는 단일 **서버** 경로" | 개인전도 서버 경로가 없다(화면이 계산). SQL로 V2를 다시 짜면 **엔진이 두 개**가 되어 지시서 1번 목적(새 엔진 금지)과 충돌 | **수정** → "단일 **TS 함수**" `rankTeams()` 하나를 브라우저·rank-check 서버가 같이 쓴다 (`rankForChallenge`와 같은 방식) |
+| A3 | `challenge_team_results`에 확정 결과 저장·불변 | 개인전도 결과를 저장하지 않는다. 저장하려면 **서버에서 V2를 돌릴 주체**(크론에서 TS 실행)부터 새로 만들어야 함. 6명 베타에 필수 아님 | **보류 권장** (결정 D1) |
+| A4 | `live_ranking=false`면 API 우회도 차단 | 개인전도 막혀 있지 않다. 참가자는 `get_challenge_period_sessions`로 **모든 참가자의 운동 기록**을 받고 순위를 직접 계산할 수 있다. 막으려면 이 RPC를 바꿔야 하고 → **개인전·피드·응원까지 영향** | **개인전과 같은 수준으로 MVP** (결정 D2). 우회 차단은 별도 과제 |
+| A5 | 중도 이탈자 점수 유지·분모 고정 | 진행 중 탈퇴 기능이 **아예 없다**(`leave_setup_challenge`만 존재). 진행 중 빠지는 경우는 계정 삭제(행이 cascade 삭제)뿐 | **분모 고정만 구현**. 탈퇴 기능은 안 만든다 (결정 D3) |
+| A6 | feature flag로 베타에게만 | 저장소에 feature flag 장치가 **없다** | **서버에서 거는 단순 스위치** 필요 (결정 D4). 화면에서만 숨기면 RPC 직접 호출로 뚫린다 |
+| A7 | `create_challenge_room`에 mode/size 파라미터 추가 | Postgres는 파라미터를 추가하면 **같은 이름 함수가 2개**가 된다(옛 것 유지). 기본값이 있으면 PostgREST가 "어느 걸 부를지 모름" 에러를 낼 수 있음. 옛 것을 지우는 건 `drop`(승인 필요) | **수정** → 별도 RPC `create_team_challenge_room` 신설. 개인전 경로 0줄 변경 |
+| A8 | 점수 비교 가능성 선행 검증 | 개인전이 이미 같은 점수로 서로 줄 세운다 → 비교 가능성은 개인전과 동일 수준. 다만 팀 평균에서는 ① 활동 점수가 상한이 없어 **많이 운동한 1명이 팀을 끌어올린다**(의도에 부합) ② 기본 점수는 **내 목표 대비 %**라 팀원끼리 목표를 낮게 거는 유인이 생긴다 → 기존 상호 목표 승인(`challenge_goal_approvals`)이 상대 팀 승인까지 요구하는지 확인 필요 `[미검증]` | **유지 + 1단계에서 확인** |
+| A9 | 시작 전 팀별 정확히 3명·전원 목표·승인 | `start_challenge`는 이미 전원 목표(`kpi_incomplete`)·전원 승인(`consent_incomplete`)을 검사. 팀전은 여기에 "팀별 3명·미배정 0"만 추가 | **유지** |
+| A10 | 자동 시작: 미충족 팀전은 시작하지 않고 1회 안내 | 지금 자동 시작은 목표 없는 사람을 빼고 **그냥 시작**한다 → 팀전에서 그러면 3:2가 된다. 팀전은 분기 필요 | **유지** (형제 함수 `start_challenge`·`autostart_due_challenges` 같이 고침) |
+| A11 | 시작 후 팀 이동 금지(서버 강제) | 새 테이블이라 RLS로 setup 단계·방장만 허용하면 됨 | **유지** |
+| A12 | 점수 위변조 차단 | 점수가 저장되지 않으므로 "점수 칸을 고치는" 공격은 존재하지 않는다. 남는 위험은 가짜 운동 기록(개인전과 동일, 사진 필수 옵션으로 완화) | **신규 작업 없음**. 팀 배정 위변조만 막는다 |
+
+> 참고(개인전에도 있는 기존 사실): 종료 뒤에도 결과는 매번 다시 계산되므로, 참가자가 지난 운동을 지우면
+> 확정 순위가 바뀔 수 있다 `[미검증 — 삭제 정책 미확인]`. 단체전만의 문제가 아니라 별도 과제로 뺀다.
+
+---
+
+## 3. 사용자 결정이 필요한 4가지
+
+| | 질문 | 추천 | 추천 이유 |
+|---|---|---|---|
+| **D1** | 결과를 따로 저장해 "절대 안 바뀌게" 할까? | **MVP는 저장 안 함** (개인전처럼 매번 계산) | 저장하려면 서버에서 점수 엔진을 돌리는 장치를 새로 만들어야 한다. 6명 베타에서 결과가 바뀔 위험은 작다 |
+| **D2** | 순위 비공개 방에서 "데이터를 뜯어 보는 우회"까지 막을까? | **개인전과 같은 수준**(화면에서 숨김) | 막으려면 개인전·피드·응원이 쓰는 데이터 통로를 바꿔야 한다. 지금 개인전도 안 막혀 있다 |
+| **D3** | 진행 중 "팀 나가기" 기능을 만들까? | **안 만듦**, 분모 3명만 고정 | 지금 개인전에도 진행 중 탈퇴가 없다. 계정 삭제로 빠지면 그 사람은 0점, 팀 평균은 3으로 나눈다 |
+| **D4** | 베타 스위치를 어떻게? | **DB 설정 1줄**(단체전 생성 RPC가 확인) | 화면만 숨기면 직접 호출로 만들 수 있다. 끄면 새 팀전 생성만 막히고 진행 중인 팀전은 그대로 |
+
+---
+
+## 4. 수정된 최소 범위 (D1~D4를 추천대로 고른 경우)
+
+### 4-1. DB (모두 추가만 — 비파괴)
+- `challenges.competition_mode text not null default 'individual' check in ('individual','team')`
+- `challenges.team_size smallint null` + check(개인전 NULL / 팀전 2~5). 칼럼 쓰기 권한은 열지 않는다(0127과 같은 규약)
+- `challenge_teams(id, challenge_id fk cascade, slot smallint check in (1,2), name, color, locked_member_count smallint null, created_at)`, `unique(challenge_id, slot)`, `unique(challenge_id, id)`
+- `challenge_participants.team_id uuid null` + 복합 FK `(challenge_id, team_id) → challenge_teams(challenge_id, id)` → 다른 방 팀 ID 주입 원천 차단
+- RLS: 팀 읽기 = `shares_challenge_with`, 쓰기는 직접 금지(RPC만)
+- 베타 스위치(D4): 설정 테이블 1행 또는 허용 사용자 목록 — 1단계에서 기존 설정 테이블 유무 확인 후 결정
+- ❌ 만들지 않음: `challenge_team_rank_snapshots`(D2·알림 범위 밖), `challenge_team_results`(D1)
+
+### 4-2. RPC
+- **신규** `create_team_challenge_room(p_name, p_start, p_end, p_photo_required, p_team_size default 3)` — 베타 스위치 확인, 팀 2개 같은 트랜잭션 생성
+- **신규** `assign_challenge_team(p_challenge_id, p_user_id, p_team_id|null)` — 방장만·setup만·joined만·정원 검사·`for update`로 직렬화
+- **신규** `randomize_challenge_teams(p_challenge_id)` — 방장만, 균등 배정
+- **수정** `start_challenge` — 팀전이면 "팀별 정확히 team_size명·미배정 0" 추가 검사 후 `locked_member_count` 기록(원자적)
+- **수정** `autostart_due_challenges` — 팀전은 `dropped` 처리 없이 조건 미충족이면 **시작 안 하고 방장에게 1회 알림**(멱등: 이미 알렸는지 표시)
+- **확인만** `approve_challenge_goals`·`unapprove_challenge_goals`·`leave_setup_challenge`·초대/참가 RPC 들 — 팀전에서 정원 초과(7번째 참가)를 막아야 하는지 확인. 팀 배정된 사람이 setup 중 나가면 배정도 풀려야 함
+- 개인전 RPC 시그니처 변경 **0건**
+
+### 4-3. 점수 (TS, 순수 함수 + 테스트 먼저)
+- 신규 `src/lib/domain/team-score.ts` `rankTeams({ ranked: RankedEntry[], teams, members })`
+  - 팀 점수(센트 정수) = Σ 팀원 `totalScore` 센트 ÷ `locked_member_count` — **반올림 전 정수 비교**, 표시만 반올림
+  - 명단에 있는데 순위 결과에 없는 사람 = 0점(계정 삭제 등). 데이터 조회 **실패**는 0점으로 숨기지 않고 에러
+  - 동점 → 팀 평균 참여율 → 공동 우승 / MVP = 최고 개인 총점(동률 공동)
+  - 지시서 예시 70 vs 65를 첫 테스트로
+- `getActiveChallengeStanding`·결과 화면이 팀전이면 `rankTeams`를 추가로 부른다. 개인 점수 경로는 그대로
+
+### 4-4. 화면
+- 만들기: 개인전/단체전 선택(스위치 켜진 사람만 보임), 3:3 표기
+- 대기실: 레드/블루 슬롯, 방장 이동·랜덤 배정, 시작 조건 체크 문구
+- 진행: 팀 점수판(순위 비공개 방이면 숨김 — 개인전 규칙과 동일), 팀원별 점수, 내 팀 강조
+- 결과: 우승팀/공동 우승, 팀 점수, 개인 기여도, MVP
+
+---
+
+## 5. 실행 순서
+
+1. **감사 마무리(읽기만)** — A8 승인 범위, 초대/참가 정원, 세션 삭제 정책, 설정 테이블 유무 확인. 개인전 V2 회귀 기준선 기록(`pnpm verify:regression --tier readonly`)
+2. **점수 함수 TDD** — `team-score.ts` + 테스트(DB 무관이라 가장 안전, 먼저)
+3. **마이그레이션 0156~** — 추가만. 에이전트가 MCP로 적용·객체 재조회 검증·`pnpm db:snapshot`. `start_challenge`·`autostart` 수정은 `create or replace`(본문 검증 후)
+4. **회귀 스크립트** — `team-challenge-check.mjs`(3:2·미배정·목표 누락·비방장 배정·타 방 팀 ID·시작 후 이동 차단·동시 배정), `regression-baselines.json` 등록
+5. **화면** — 만들기 → 대기실 → 진행 → 결과
+6. **개발 서버 화면 확인** — 사회적 기능이라 **픽스처 A·B 두 계정 필수**. 다만 3:3은 6명이 필요 → 테스트용 계정 4개 추가 생성이 필요(운영 DB에 생김, `_safe-delete` 가드로 정리). 이 단계 전에 사용자 확인
+7. lint · typecheck · test · build → 배포 승인 요청
+
+## 6. 위험
+
+- **운영 DB뿐이다**(스테이징 없음). 지시서의 "staging 검증"은 이 저장소에 불가능 → 개발 서버 + 운영 DB + 픽스처로 대체
+- 6명짜리 화면 확인은 계정 6개가 필요. 픽스처 A·B 외 4개를 만들고 지우는 절차를 미리 정해야 한다
+- `start_challenge`는 지금 **방장이 아니어도 참가자 누구나** 시작할 수 있다. 팀전에서도 유지할지 확인
