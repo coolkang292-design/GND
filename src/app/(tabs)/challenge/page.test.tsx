@@ -420,7 +420,7 @@ describe("ChallengePage 목록", () => {
     fireEvent.click(await screen.findByRole("button", { name: "예전 챌린지 열기" }));
 
     expect(window.location.search).toBe("?open=challenge-old");
-    expect(await screen.findByText("예전 참가자")).toBeTruthy();
+    expect((await screen.findAllByText("예전 참가자")).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "챌린지 목록으로" }));
     await screen.findByRole("region", { name: "준비 중" });
@@ -448,7 +448,7 @@ describe("ChallengePage 목표 설정 열기", () => {
     window.history.replaceState({}, "", "/challenge?open=challenge-old&goal=1");
     render(<ChallengePage />);
 
-    await screen.findByText("예전 참가자");
+    await screen.findAllByText("예전 참가자"); // 대결 카드(2026-12-05)와 명단에 이름이 두 번 나온다
     await waitFor(() => expect(window.location.search).toBe("?open=challenge-old"));
     expect(screen.queryByTestId("goal-just-joined")).toBeNull();
   });
@@ -468,7 +468,7 @@ describe("ChallengePage 챌린지 전환", () => {
     window.history.replaceState({}, "", "/challenge?open=challenge-old");
     render(<ChallengePage />);
 
-    await screen.findByText("예전 참가자");
+    await screen.findAllByText("예전 참가자"); // 대결 카드(2026-12-05)와 명단에 이름이 두 번 나온다
     fireEvent.click(screen.getByRole("button", { name: "수정" }));
     await waitFor(() =>
       expect(screen.getByTestId("previous-goals").textContent).toContain(
@@ -480,7 +480,7 @@ describe("ChallengePage 챌린지 전환", () => {
     fireEvent.click(await screen.findByRole("button", { name: "새 챌린지 열기" }));
 
     expect(screen.getByRole("heading", { name: "새 챌린지" })).not.toBeNull();
-    expect(screen.queryByText("예전 참가자")).toBeNull();
+    expect(screen.queryAllByText("예전 참가자")).toHaveLength(0);
     // 목표 시트는 목록으로 나갈 때 닫혔다 — 이전 챌린지의 지난 목표가 남지 않는다
     expect(screen.queryByTestId("previous-goals")).toBeNull();
   });
@@ -497,12 +497,12 @@ describe("ChallengePage 챌린지 전환", () => {
     window.history.replaceState({}, "", "/challenge?open=challenge-old");
     render(<ChallengePage />);
 
-    await screen.findByText("예전 참가자");
+    await screen.findAllByText("예전 참가자"); // 대결 카드(2026-12-05)와 명단에 이름이 두 번 나온다
     fireEvent.click(screen.getByRole("button", { name: "챌린지 목록으로" }));
     fireEvent.click(await screen.findByRole("button", { name: "새 챌린지 열기" }));
     await screen.findByText("챌린지 정보를 불러오지 못했어요");
 
-    expect(screen.queryByText("예전 참가자")).toBeNull();
+    expect(screen.queryAllByText("예전 참가자")).toHaveLength(0);
   });
 
   it("진행 중 챌린지는 점수 조회를 기다리는 동안 상세 정보와 0점을 열지 않는다", async () => {
@@ -517,14 +517,14 @@ describe("ChallengePage 챌린지 전환", () => {
     render(<ChallengePage />);
 
     await openOverview();
-    await screen.findByText("예전 참가자");
+    await screen.findAllByText("예전 참가자"); // 대결 카드(2026-12-05)와 명단에 이름이 두 번 나온다
     fireEvent.click(screen.getByRole("button", { name: "챌린지 목록으로" }));
     fireEvent.click(await screen.findByRole("button", { name: "새 챌린지 열기" }));
     await waitFor(() =>
       expect(mocks.getPeriodStatsByUser).toHaveBeenCalledWith(newChallenge.id),
     );
 
-    expect(screen.queryByText("예전 참가자")).toBeNull();
+    expect(screen.queryAllByText("예전 참가자")).toHaveLength(0);
     expect(screen.queryByText("새 참가자")).toBeNull();
     expect(screen.queryByText("0.0")).toBeNull();
 
@@ -541,12 +541,12 @@ describe("ChallengePage 챌린지 전환", () => {
     render(<ChallengePage />);
 
     await openOverview();
-    await screen.findByText("예전 참가자");
+    await screen.findAllByText("예전 참가자"); // 대결 카드(2026-12-05)와 명단에 이름이 두 번 나온다
     fireEvent.click(screen.getByRole("button", { name: "챌린지 목록으로" }));
     fireEvent.click(await screen.findByRole("button", { name: "새 챌린지 열기" }));
     await screen.findByText("챌린지 정보를 불러오지 못했어요");
 
-    expect(screen.queryByText("예전 참가자")).toBeNull();
+    expect(screen.queryAllByText("예전 참가자")).toHaveLength(0);
     expect(screen.queryByText("새 참가자")).toBeNull();
     expect(screen.queryByText("0.0")).toBeNull();
   });

@@ -15,6 +15,7 @@ import { ChallengeHero } from "@/components/challenge/detail/challenge-hero";
 import { DetailTabs } from "@/components/challenge/detail/detail-tabs";
 import { RaiseGoalSheet } from "@/components/challenge/raise-goal-sheet";
 import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
+import { BattleReadyCard } from "@/components/challenge/battle/battle-ready-card";
 import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
 import { teamSetupChecks } from "@/lib/domain/team-setup";
 import {
@@ -605,6 +606,27 @@ export function ChallengeDetail({
           </p>
         </section>
       )}
+
+      {/* ── 대결 대기실 (2026-12-05) — 내 목표를 저장한 뒤에만. 표현일 뿐 시작 조건은 아래 카드가 말한다 ── */}
+      {challenge.status === "setup" &&
+        !invited &&
+        detailsAreCurrent &&
+        myGoals.length > 0 &&
+        (!teamMode || team) && (
+          <BattleReadyCard
+            startDate={challenge.start_date}
+            endDate={challenge.end_date}
+            scoringVersion={challenge.scoring_version ?? 1}
+            members={members}
+            userId={userId}
+            goalUserIds={new Set(goals.map((g) => g.user_id))}
+            myGoals={myGoals}
+            team={teamMode ? team : null}
+            canInvite={canShare}
+            onInvite={onShare}
+            onProfile={onProfile}
+          />
+        )}
 
       {/* ── 준비 중 ──────────────────────────────────────── */}
       {challenge.status === "setup" && !invited && (

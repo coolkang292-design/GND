@@ -674,8 +674,12 @@ describe("최종 확인 — 내 목표로는 이렇게 올라요 + 최신 규칙
     expect(stages).toContain("109점");
     expect(screen.getByTestId("consent-score-tiles").textContent).toContain("80점");
     expect(screen.getByTestId("consent-score-tiles").textContent).toContain("20점");
-    // 최대 점수는 순위 안내 한 곳에서만 말한다 — 같은 숫자 타일을 또 두지 않는다 (PR #37 검수)
-    expect(text().match(/109점/g)).toHaveLength(1);
+    // 2026-12-05: 규칙 타일·순위 안내는 '점수 규칙 자세히 보기' 안에 접혀 있다 — 맨 위 큰 숫자가 먼저다
+    const rules = screen.getByTestId("consent-rules-details");
+    expect(rules.tagName).toBe("DETAILS");
+    expect((rules as HTMLDetailsElement).open).toBe(false);
+    expect(rules.contains(screen.getByTestId("consent-stages"))).toBe(true);
+    expect(rules.contains(screen.getByTestId("consent-score-tiles"))).toBe(true);
     // 옛 안내는 사라졌다
     expect(stages).not.toContain("최종 발표 때만");
     expect(stages).not.toContain("기본 점수로 순위를 매겨요");
@@ -693,5 +697,158 @@ describe("최종 확인 — 내 목표로는 이렇게 올라요 + 최신 규칙
     const before = document.body.textContent ?? "";
     expect(before).not.toContain("내 목표로는 이렇게 올라요");
     expect(before).not.toContain("활동 점수");
+  });
+});
+
+/**
+ * 2026-12-05 사용자 요청 — "내 목표를 다 채우면 몇 점·보너스 몇 점인지 처음 보는 사람도 바로 알게,
+ * 목표를 추가하면 몇 점이 더 되는지 예시를 주고 '목표 추가하러 가기'로 바로 추가하게".
+ * 계획서: docs/superpowers/plans/2026-12-05-challenge-score-preview-battle-experience.md
+ */
+describe("점수 미리보기 + 추천 목표 (2026-12-05)", () => {
+  const next = () => screen.getByRole("button", { name: "다음 · 점수 규칙 확인" });
+  const addRec = () => screen.getByRole("button", { name: "이 목표 추가하러 가기" });
+  const v2Two = [
+    goal({ goal_type: "workout_days", target_value: 12 }),
+    goal({ goal_type: "weight_days", target_value: 12, qualifier: 1 }),
+    goal({ goal_type: "cardio_time", target_value: 360 }),
+    goal({ goal_type: "cardio_days", target_value: 12, qualifier: 1 }),
+  ];
+
+  it("형 화면(기본 1 + 세부 2 + 자동 1)은 맨 위에 '모두 달성하면 109점'과 80 · 20 · +9를 보여 준다", () => {
+    renderFlow({ requireConsent: true, scoringVersion: 2, minDetailGoals: 2, myGoals: v2Two });
+    fireEvent.click(next());
+    expect(screen.getByTestId("preview-base-total").textContent).toBe("109");
+    const parts = screen.getByTestId("preview-parts").textContent ?? "";
+    expect(parts).toContain("80");
+    expect(parts).toContain("20");
+    expect(parts).toContain("+9");
+    expect(screen.getByTestId("consent-goal-count").textContent).toContain("기본 1개 + 세부 2개 · 자동 연동 1개");
+    // 줄마다 20점 × 4 = 80점
+    expect(screen.getAllByTestId("goal-row-points").map((n) => n.textContent)).toEqual([
+      "다 채우면 20점",
+      "다 채우면 20점",
+      "다 채우면 20점",
+      "다 채우면 20점",
+    ]);
+    expect(screen.getByText("자동 연동")).toBeTruthy();
+  });
+
+  it("v2는 보너스가 이미 최대라 '목표 추가 +3점'을 보이지 않고, 대신 '하루 더 운동 +2.5점'을 보여 준다", () => {
+    renderFlow({ requireConsent: true, scoringVersion: 2, minDetailGoals: 2, myGoals: v2Two });
+    fireEvent.click(next());
+    expect(screen.getByTestId("consent-bonus-status").textContent).toContain("보너스 최대 +9점");
+    expect(screen.queryByTestId("goal-recommendation")).toBeNull(); // 부정 확인 — 거짓 +3점 카드가 없다
+    expect(screen.getByTestId("consent-extra-day").textContent).toContain("+2.5점");
+    // 더 걸고 못 채우면 내려간다는 위험을 내 숫자로
+    expect(screen.getByTestId("consent-miss-example").textContent).toBe("못 채우면 109점 → 93점");
+    expect(screen.getByTestId("goal-consent-step").textContent).toContain("+0점");
+  });
+
+  it("v2에서 목표가 모자라면 목표 확인 화면에 '1개 더 필요해요' 추천 카드가 뜨고, 점수 차이를 실제로 보여 준다", () => {
+    renderFlow({
+      requireConsent: true,
+      scoringVersion: 2,
+      minDetailGoals: 2,
+      myGoals: [
+        goal({ goal_type: "workout_days", target_value: 12 }),
+        goal({ goal_type: "weight_reps", target_value: 400 }),
+      ],
+    });
+    const card = screen.getByTestId("goal-recommendation");
+    expect(card.textContent).toContain("참여하려면 목표가 1개 더 필요해요");
+    expect(card.textContent).toContain("웨이트 운동 일수");
+    expect(screen.getByTestId("goal-recommendation-compare").textContent).toBe("다 채우면 106점 → 109점");
+    expect(screen.getByTestId("goal-recommendation-delta").textContent).toBe("+3점");
+  });
+
+  it("'이 목표 추가하러 가기' → 값이 채워진 설정 화면 → 추가하면 목록에 들어가고 참여 버튼이 풀린다 (그 전엔 저장 안 됨)", () => {
+    const { onSubmit } = renderFlow({
+      requireConsent: true,
+      scoringVersion: 2,
+      minDetailGoals: 2,
+      myGoals: [
+        goal({ goal_type: "workout_days", target_value: 12 }),
+        goal({ goal_type: "weight_reps", target_value: 400 }),
+      ],
+    });
+    expect((next() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(addRec());
+    expect(onSubmit).not.toHaveBeenCalled();
+    // 설정 화면 — 웨이트 · 운동 일수가 골라져 있다
+    expect(screen.getByRole("radio", { name: "운동 일수" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "목표 추가하기" }));
+    expect(screen.getByRole("list", { name: "세부 목표" }).textContent).toContain("웨이트 운동 일수");
+    expect((next() as HTMLButtonElement).disabled).toBe(false);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("세부 목표가 0개라 첫 화면(기본 목표)에 머무는 사람도 추천 카드를 본다 — 뒤로 가면 첫 화면으로 돌아온다", () => {
+    // 2026-12-05 화면 확인에서 잡음: 목표 확인 화면에만 카드가 있어서, 처음 정하는 사람은 한 번도 못 봤다
+    const { onSubmit } = renderFlow({
+      requireConsent: true,
+      scoringVersion: 2,
+      minDetailGoals: 2,
+      myGoals: [goal({ goal_type: "workout_days", target_value: 12 })],
+    });
+    expect(screen.getByText(/주 몇 번 운동할까요/)).toBeTruthy();
+    const card = screen.getByTestId("goal-recommendation");
+    expect(card.textContent).toContain("참여하려면 목표가 2개 더 필요해요");
+    expect(screen.getByTestId("goal-recommendation-compare").textContent).toBe("다 채우면 103점 → 106점");
+    expect(screen.getByTestId("goal-recommendation-delta").textContent).toBe("+3점");
+    fireEvent.click(addRec());
+    expect(screen.getByRole("radio", { name: "운동 일수" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /뒤로/ }));
+    expect(screen.getByText(/주 몇 번 운동할까요/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "세부 목표" })).toBeNull(); // 아무것도 안 들어갔다
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("추천 설정 화면에서 뒤로 가면 아무것도 추가되지 않고 목표 확인 화면으로 돌아온다", () => {
+    renderFlow({
+      minDetailGoals: 2,
+      myGoals: [
+        goal({ goal_type: "workout_days", target_value: 12 }),
+        goal({ goal_type: "weight_reps", target_value: 400 }),
+      ],
+    });
+    fireEvent.click(addRec());
+    fireEvent.click(screen.getByRole("button", { name: /뒤로/ }));
+    expect(screen.getByText("내 목표 확인")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "세부 목표" }).querySelectorAll("li")).toHaveLength(1);
+  });
+
+  it("보너스가 덜 찬 옛 규칙(v1) 최종 확인에서 추천을 누르면 동의가 풀리고, 다시 보면 점수가 오른다", () => {
+    renderFlow({
+      requireConsent: true,
+      scoringVersion: 1,
+      myGoals: [
+        goal({ goal_type: "workout_days", target_value: 12 }),
+        goal({ goal_type: "weight_reps", target_value: 400 }),
+      ],
+    });
+    // v1 목표 확인 화면에서도 점수가 실제로 오르는 경우엔 권한다
+    expect(screen.getByTestId("goal-recommendation").textContent).toContain("목표 하나 더 추가해 볼까요?");
+    fireEvent.click(next());
+    expect(screen.getByTestId("preview-base-total").textContent).toBe("106");
+    expect(screen.queryByTestId("consent-extra-day")).toBeNull(); // v1에는 활동 점수가 없다
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(addRec());
+    fireEvent.click(screen.getByRole("button", { name: "목표 추가하기" }));
+    fireEvent.click(next());
+    expect(screen.getByTestId("preview-base-total").textContent).toBe("109");
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("세부 목표 칸이 다 차면 추천 카드가 없다", () => {
+    renderFlow({
+      myGoals: [
+        goal({ goal_type: "workout_days", target_value: 12 }),
+        goal({ goal_type: "weight_days", target_value: 8, qualifier: 1 }),
+        goal({ goal_type: "bodyweight_days", target_value: 8, qualifier: 1 }),
+        goal({ goal_type: "tabata_count", target_value: 4 }),
+      ],
+    });
+    expect(screen.queryByTestId("goal-recommendation")).toBeNull();
   });
 });

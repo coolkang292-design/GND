@@ -8,6 +8,7 @@ import {
   SheetHeader,
 } from "@/components/challenge/bottom-sheet";
 import { GoalConsentStep } from "@/components/challenge/goal-consent-step";
+import { RecommendationCard } from "@/components/challenge/goal-recommendation-card";
 import { NumberField } from "@/components/challenge/number-field";
 import { UiIcon } from "@/components/ui-icon";
 import { Icon } from "@/components/ui/icon";
@@ -42,6 +43,7 @@ import {
   type DetailGoalType,
   type GoalBasis,
 } from "@/lib/domain/challenge-simple-goal";
+import { recommendDetailGoal } from "@/lib/domain/challenge-goal-preview";
 import type { UserGoal } from "@/lib/types";
 
 type Step = "basic" | "category" | "metric" | "review" | "consent";
@@ -288,6 +290,8 @@ export function GoalSetupFlow({
   const [draft, setDraft] = useState<{
     index: number | null;
     goal: DetailGoalInput;
+    /** 추천 카드의 "이 목표 추가하러 가기"로 열었다 — 뒤로 가면 분류 고르기가 아니라 카드가 있던 화면으로 */
+    backTo?: Step;
   } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -304,6 +308,27 @@ export function GoalSetupFlow({
 
   const [agreed, setAgreed] = useState(false);
   const [finalDrafts, setFinalDrafts] = useState<BuildGoalDraftsResult | null>(null);
+
+  /*
+    다음에 더할 목표 하나 (2026-12-05). 점수 차이는 `recommendDetailGoal`이 실제 점수 엔진으로 잰다 —
+    새 규칙(v2) 최종 확인 화면에서는 보너스가 이미 최대라 +0이 정상이다. "+3점"을 손으로 적지 마라.
+  */
+  const recommendation = atMax ? null : recommendDetailGoal({ weeklyDays, periodDays, details });
+
+  /**
+   * 추천 목표의 설정 화면을 **값을 채운 채로** 연다. 저장·참여는 하지 않는다 — 사용자가 숫자를 보고
+   * `목표 추가하기`를 눌러야 목록에 들어간다. 최종 확인에서 왔으면 동의를 풀고 처음부터 다시 확인시킨다.
+   */
+  function startRecommendedDetail(goal: DetailGoalInput) {
+    if (atMax || usedTypes.has(goal.type)) return;
+    setAgreed(false);
+    setFinalDrafts(null);
+    setNotice(null);
+    setCategory(detailCategoryOf(goal.type));
+    // 최종 확인에서 왔으면 목표 확인으로 돌아간다 — 동의는 위에서 풀었다
+    setDraft({ index: null, goal: { ...goal }, backTo: step === "basic" ? "basic" : "review" });
+    setStep("metric");
+  }
 
   /** 목표 확인 화면의 대표 버튼 — 동의 단계가 있으면 거기로, 없으면 바로 저장 */
   function submit() {
@@ -407,6 +432,23 @@ export function GoalSetupFlow({
     setNotice(null);
     setStep("review");
   }
+
+  /*
+    목표가 모자라서 참여를 못 하거나(필수), 하나 더하면 점수가 실제로 오를 때만 권한다.
+    첫 화면(기본 목표)과 목표 확인 화면 둘 다에 둔다 — 세부 목표가 0개인 사람은 첫 화면에만 머물러서,
+    목표 확인에만 두면 추천이 제일 필요한 사람이 못 본다 (2026-12-05 화면 확인에서 잡음).
+  */
+  const recommendationCard = recommendation && (needMore || recommendation.delta > 0) && (
+    <RecommendationCard
+      title={
+        needMore
+          ? `참여하려면 목표가 ${minDetailGoals - details.length}개 더 필요해요`
+          : "목표 하나 더 추가해 볼까요?"
+      }
+      rec={{ ...recommendation, ...detailGoalText(recommendation.goal) }}
+      onAdd={() => startRecommendedDetail(recommendation.goal)}
+    />
+  );
 
   const startLine =
     startDate > todayKey
@@ -709,6 +751,7 @@ export function GoalSetupFlow({
 
         <div className="mt-4">
           {detailList}
+          {recommendationCard}
           {addDetailRow}
         </div>
 
@@ -839,7 +882,9 @@ export function GoalSetupFlow({
           <SheetHeader
             titleId={TITLE_ID}
             title={`${catLabel} 목표`}
-            onBack={() => setStep(draft.index === null ? "category" : "review")}
+            onBack={() =>
+              setStep(draft.backTo ?? (draft.index === null ? "category" : "review"))
+            }
             onClose={onClose}
           />
         }
@@ -1167,6 +1212,14 @@ export function GoalSetupFlow({
           weeklyDays={finalDrafts.plannedDays}
           agreed={agreed}
           onAgreedChange={setAgreed}
+          recommendation={
+            recommendation
+              ? { ...recommendation, ...detailGoalText(recommendation.goal) }
+              : null
+          }
+          onAddRecommended={
+            recommendation ? () => startRecommendedDetail(recommendation.goal) : undefined
+          }
         />
       </BottomSheet>
     );
@@ -1208,10 +1261,13 @@ export function GoalSetupFlow({
         세부 목표
       </p>
       {details.length === 0 ? (
-        <p className="mt-1 text-[12px] text-muted">세부 목표 없이도 참여할 수 있어요</p>
+        <p className="mt-1 text-[12px] text-muted">
+          {needMore ? needMoreHint : "세부 목표 없이도 참여할 수 있어요"}
+        </p>
       ) : (
         detailList
       )}
+      {recommendationCard}
       {!atMax && addDetailRow}
       {weekPreviewCard}
       {infoLines}

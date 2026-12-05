@@ -318,3 +318,28 @@ main:has(> div > [data-testid="tab-backdrop"]) .fixed .bg-surface-2 {
 @media (prefers-reduced-motion: reduce) {
   .evo-pop {animation:none;}
 }
+
+/* 챌린지 대결 대기실 BATTLE READY (2026-12-05).
+   ⚠️ 한 번만 들어온다(`both`, 무한 반복 없음). 연출이 끝나기를 기다려야 누를 수 있는 버튼은 없다.
+   ⚠️ 흔들림에 약한 사람(reduced-motion)에게는 움직이지 않는 그림이다. */
+@keyframes gnd-battle-in-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gnd-battle-in-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes gnd-battle-vs {
+  0% { opacity: 0; transform: scale(1.8) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(0.92) rotate(-8deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+.gnd-battle-left { animation: gnd-battle-in-left 420ms ease-out both; }
+.gnd-battle-right { animation: gnd-battle-in-right 420ms ease-out 80ms both; }
+.gnd-battle-vs { transform: rotate(-8deg); animation: gnd-battle-vs 520ms cubic-bezier(.2,.9,.3,1.2) 260ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .gnd-battle-left,
+  .gnd-battle-right,
+  .gnd-battle-vs { animation: none; }
+}
