@@ -10,6 +10,8 @@ import {
 import { GoalConsentStep } from "@/components/challenge/goal-consent-step";
 import { NumberField } from "@/components/challenge/number-field";
 import { UiIcon } from "@/components/ui-icon";
+import { Icon } from "@/components/ui/icon";
+import { plannedDaysForPeriod } from "@/lib/domain/goal-score";
 import { recordFunnelEvent } from "@/lib/analytics-events";
 import { CARDIO_RULES_V2_FROM, type GoalDraft } from "@/lib/challenge";
 import { formatMonthDay, inclusiveDays } from "@/lib/domain/challenge-time";
@@ -294,6 +296,7 @@ export function GoalSetupFlow({
     void recordFunnelEvent("challenge_goal_started", userId);
   }, [userId]);
 
+  const plannedTotal = plannedDaysForPeriod(weeklyDays, periodDays);
   const usedTypes = new Set(details.map((d) => d.type));
   const atMax = details.length >= MAX_DETAIL_GOALS;
   const needMore = details.length < minDetailGoals;
@@ -421,6 +424,25 @@ export function GoalSetupFlow({
     </div>
   );
 
+  // 계획만 시각화한다. 칸은 요일도, 실제 완료 기록도 아니다.
+  const frequencyPreview = (
+    <section aria-label="운동 계획 요약" data-testid="goal-frequency-preview" className="mt-3 rounded-card border border-line bg-surface-2 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-[12px] font-bold text-muted"><Icon name="calendar" size={18} className="text-accent" />{periodDays}일 챌린지 목표</p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-accent" data-testid="planned-total">{plannedTotal}<span className="ml-1 text-[13px]">일</span></p>
+        </div>
+        <span className="rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-bold">주 {weeklyDays}회 계획</span>
+      </div>
+      <div className="mt-2 grid grid-cols-7 gap-1" aria-hidden="true">
+        {Array.from({ length: 7 }, (_, i) => (
+          <span key={i} className={`h-2.5 rounded-full ${i < weeklyDays ? "bg-accent" : "bg-surface-3"}`} />
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted">한 주 7일 중 {weeklyDays}일 · 요일 자유</p>
+    </section>
+  );
+
   const detailList = details.length > 0 && (
     <ul className="mt-2 flex flex-col gap-1.5" aria-label="세부 목표">
       {details.map((d, i) => {
@@ -433,16 +455,19 @@ export function GoalSetupFlow({
             <button
               type="button"
               onClick={() => editDetail(i)}
-              className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
             >
-              <span className="flex min-w-0 items-center gap-1.5">
+              <span className="flex min-w-0 items-center gap-2">
                 {/* 옆에 이름이 있으므로 alt는 비운다 — 안 그러면 두 번 읽는다 */}
-                <UiIcon name={CATEGORY_ICON[detailCategoryOf(d.type)]} size={15} />
-                <span className="truncate text-[13px] font-bold">{t.title}</span>
+                <span className="grid h-10 w-10 flex-none place-items-center rounded-card-sm bg-surface">
+                  <UiIcon name={CATEGORY_ICON[detailCategoryOf(d.type)]} size={24} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-bold text-muted">{t.title}</span>
+                  <span className="block break-words font-mono text-[15px] font-extrabold">{t.value}</span>
+                </span>
               </span>
-              <span className="flex-none font-mono text-[13px] font-extrabold">
-                {t.value}
-              </span>
+              <Icon name="chevron" size={16} className="flex-none text-muted" />
             </button>
             <button
               type="button"
@@ -683,6 +708,8 @@ export function GoalSetupFlow({
         <p className="mt-2 text-center text-[11.5px] text-muted">
           웨이트·러닝·맨몸 무엇이든 운동한 날을 세요
         </p>
+
+        {frequencyPreview}
 
         <div className="mt-4">
           {detailList}
@@ -1177,6 +1204,8 @@ export function GoalSetupFlow({
         </span>
         <span className="flex-none text-muted">›</span>
       </button>
+
+      {frequencyPreview}
 
       <p className="mt-4 flex items-center gap-1.5 text-[13px] font-extrabold">
         <UiIcon name="hub-routine" size={14} />
