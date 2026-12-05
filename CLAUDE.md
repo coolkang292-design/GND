@@ -481,6 +481,20 @@ pnpm verify:regression --only rls-test --record   # 측정값으로 기준선 �
 2026-08-31 기준 **`knownFailure`는 0건이고 `--tier readonly`는 5종 전부 통과한다.**
 알려진 실패를 다시 만들지 마라 — 남겨 두면 그것이 진짜 회귀를 가린다.
 
+⚠️ **예외 배포는 "고칠 일"과 한 몸이다** (2026-12-05). `poke-levelup-check`가 11/22부터 5건씩
+실패했는데, 11/27에 "이번 변경과 무관"으로 예외 배포한 뒤 **고칠 일을 아무 데도 남기지 않아** 12/05까지
+같은 실패가 "원래 실패하는 것"으로 굳었다. 사용자가 예외를 승인하면 **그 자리에서** 원인 조사·수정을
+별도 작업 세션(또는 이슈)으로 만들고 보고에 링크한다. 같은 실패로 두 번째 예외를 묻기 전에 원인부터 본다.
+
+⚠️ **서버가 "계산하는 값"의 규칙을 바꾸면, 그 값을 직접 써 넣는 스크립트를 같이 고쳐라.**
+11/22 단계 진화로 레벨의 출처가 `user_progress.total_xp`(캐시) → **원장 `xp_transactions` + 단계 진입 시각**
+(`gnd_evolution.settle_level`)으로 바뀌었는데, `poke-levelup-check`는 캐시에 `current_level`을 써서
+레벨업 직전을 흉내 냈고, `recalculate-user-progress.mjs`는 "총 XP → 레벨" 옛 규칙으로 실사용자 레벨을
+`--apply`로 덮을 수 있었다. 둘 다 고쳤고, `src/lib/domain/progress-seed-guard.test.ts`가 스크립트의
+`user_progress` 레벨·단계 직접 쓰기를 막는다. 레벨업 상황이 필요하면 **원장에 거래를 넣고
+`refresh_my_stage_evolution`으로 서버가 정하게** 한다(`poke-levelup-check.mjs`의 `seedLedger`).
+규칙의 출처를 옮길 때는 `rg "<옛 출처 칼럼>" scripts`로 그 값을 쓰거나 계산하는 곳부터 찾는다.
+
 마지막 두 건을 고치면서 배운 것: **`challenge-aggregation-parity`가 지키던 대상이
 틀려 있었다.** 0044에서 집계를 `group_id` → 참가자로 전환했는데 단언은 여전히
 "참가자 집합 == 그룹원 집합"을 전제해서, **아무도 안 부르는 죽은 경로를 지키면서

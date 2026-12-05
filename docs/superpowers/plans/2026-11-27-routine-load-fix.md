@@ -246,7 +246,7 @@ PostHog 이벤트는 PostHog가 main에 들어올 때 같은 지점에 붙인다
 ## 12. 배포 기록 (2026-11-27)
 
 - 사용자가 실기기 확인을 생략하고 배포를 승인했다.
-- `pnpm verify:regression`(core 9종): **8종 통과, `poke-levelup-check` 1종 실패(14건 중 5건)**. 레벨업·진화 단언이 11/22 단계별 경험치(`stage_xp`) 변경 뒤 갱신되지 않은 것으로 보이며, 이 수정은 scripts·DB를 건드리지 않아 무관하다고 판단. 사용자가 이를 설명 듣고 **예외로 배포를 승인**했다. 원인 조사·수정은 별도 작업으로 분리.
+- `pnpm verify:regression`(core 9종): **8종 통과, `poke-levelup-check` 1종 실패(14건 중 5건)**. 레벨업·진화 단언이 11/22 단계별 경험치(`stage_xp`) 변경 뒤 갱신되지 않은 것으로 보이며, 이 수정은 scripts·DB를 건드리지 않아 무관하다고 판단. 사용자가 이를 설명 듣고 **예외로 배포를 승인**했다. 원인 조사·수정은 별도 작업으로 분리. → **2026-12-05 고침**: 스크립트가 캐시(`user_progress`)에 레벨을 써 넣던 것을 원장(`xp_transactions`) 시드 + `refresh_my_stage_evolution`으로 바꿔 17/17 통과(CLAUDE.md §회귀 기준선).
 - 회귀 실행 뒤 운영 프로필 12개 — 실행 전과 같다.
 - 푸시: `main` `6d10916..e8304f6`, fetch 후 좌우 차이 0·0, 원격 기본 브랜치 `main`.
 - 배포: `git archive main` 복사본 + `.vercel` → `vercel --prod --scope gnd4`.

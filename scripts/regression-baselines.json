@@ -96,7 +96,7 @@
       "what": "XP 적립·레벨업 기본 경로."
     },
     "poke-levelup-check": {
-      "assertions": 14,
+      "assertions": 17,
       "source": "measured",
       "tier": "accounts",
       "core": true,

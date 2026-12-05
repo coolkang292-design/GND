@@ -111,14 +111,31 @@ async function completeWorkout(user, groupId) {
   });
 }
 
-/** 원장을 건드리지 않고 진행 캐시만 세팅 — 레벨업 직전 상태를 만든다 */
-async function seedProgress(userId, totalXp, level, stage) {
-  await api(SERVICE_KEY, "POST", "/rest/v1/user_progress", {
-    user_id: userId,
-    total_xp: totalXp,
-    current_level: level,
-    current_stage: stage,
+/**
+ * 레벨업 직전 상태를 **원장(xp_transactions)으로** 만든다.
+ *
+ * ⚠️ 2026-11-22(0133~0137 단계 진화) 이후 레벨의 출처는 `user_progress.total_xp`(캐시)가 아니다.
+ *    `gnd_evolution.settle_level`이 **현재 단계에 들어온 뒤 원장에 쌓인 XP**(`stage_xp_since`)로
+ *    레벨을 다시 계산한다. 예전처럼 캐시에 190을 써 넣으면 서버는 그 숫자를 무시하고 원장 110으로
+ *    Lv.1을 돌려준다 — 이 스크립트가 11/22부터 12/05까지 5건씩 실패한 이유다.
+ *    그래서 원장에 실제 거래를 한 줄 넣고, 캐시(total_xp)는 원장 합과 같게 맞춘 뒤, 레벨·단계는
+ *    **서버가 스스로 정하게** `refresh_my_stage_evolution`을 부른다. 레벨·단계를 직접 쓰지 않는다.
+ * 반환값: 서버가 정한 현재 레벨·단계 (전제 단언용)
+ */
+async function seedLedger(user, amount) {
+  const ins = await api(SERVICE_KEY, "POST", "/rest/v1/xp_transactions", {
+    user_id: user.id,
+    amount,
+    transaction_type: "earn",
+    reason: "admin_adjustment",
+    source_type: "regression_seed",
+    source_id: `poke-levelup-${RUN}-${user.id}`,
+    effective_date: new Date().toISOString().slice(0, 10),
   });
+  if (ins.status !== 201) throw new Error(`원장 시드 실패 ${ins.status} ${JSON.stringify(ins.json)}`);
+  await api(SERVICE_KEY, "POST", "/rest/v1/user_progress", { user_id: user.id, total_xp: amount });
+  const refreshed = await api(user.token, "POST", "/rest/v1/rpc/refresh_my_stage_evolution", {});
+  return { level: refreshed.json?.newLevel, stage: refreshed.json?.currentStage };
 }
 
 /**
@@ -252,8 +269,13 @@ try {
   );
 
   // ── 0029: 레벨업 크루 알림 ────────────────────────────────
-  // Lv.2 컷은 200 XP. 190에서 운동 1건(≥110)이면 반드시 넘는다.
-  await seedProgress(C.id, 190, 1, 1);
+  // 1단계 폭 1000 XP ÷ 5칸 = 칸당 200 XP. 원장 100에서 운동 1건(110)이면 210이 되어 Lv.2를 넘는다.
+  const cBefore = await seedLedger(C, 100);
+  check(
+    "[전제] 원장 100 XP면 서버가 정한 레벨은 Lv.1 · 1단계",
+    cBefore.level === 1 && cBefore.stage === 1,
+    JSON.stringify(cBefore),
+  );
   const cDone = await completeWorkout(C, groupId);
   check(
     "레벨업 발생 확인 (Lv.1 → Lv.2)",
@@ -289,8 +311,14 @@ try {
   );
 
   // ── 0029: 단계 진화는 문구가 다르다 ───────────────────────
-  // Lv.6 컷 = 1000 XP(2단계 도전자). 990에서 운동 1건이면 넘는다.
-  await seedProgress(D.id, 990, 5, 1);
+  // 2단계(xp_only)는 1단계 원장 XP 1000을 채우면 진화한다. 원장 990이면 서버가 Lv.5로 정하고,
+  // 운동 1건(110)으로 1100이 되면 2단계 첫 레벨(Lv.6)로 진화한다.
+  const dBefore = await seedLedger(D, 990);
+  check(
+    "[전제] 원장 990 XP면 서버가 정한 레벨은 Lv.5 · 1단계",
+    dBefore.level === 5 && dBefore.stage === 1,
+    JSON.stringify(dBefore),
+  );
   const dDone = await completeWorkout(D, groupId);
   check(
     "단계 진화 발생 확인 (1단계 → 2단계)",
@@ -298,15 +326,24 @@ try {
     JSON.stringify(dDone.json),
   );
 
+  // D는 전제 세팅(원장 990 → Lv.5) 때 레벨업 알림을 한 건 먼저 보낸다. 진화 알림만 골라 센다.
+  // 문구 출처: gnd_evolution.notify_progress — 제목 "…님이 진화했어요!", 본문 "<이전 단계> → <새 단계> · Lv.N".
+  // (예전 단언의 "단계로 진화"는 본문이 아니라 운동 카드 메모(progress_note) 문구라서 본문에선 영영 안 나온다.)
   const stageUps = await api(
     B.token,
     "GET",
-    `/rest/v1/notifications?select=title,body&type=eq.level_up&actor_id=eq.${D.id}`,
+    `/rest/v1/notifications?select=title,body&type=eq.level_up&actor_id=eq.${D.id}&title=like.*${encodeURIComponent("진화")}*`,
   );
   check(
-    "단계 진화 알림은 '진화' 문구를 쓴다",
-    (stageUps.json?.[0]?.title ?? "").includes("진화") &&
-      (stageUps.json?.[0]?.body ?? "").includes("단계로 진화"),
+    "크루에게 단계 진화 알림 1건",
+    stageUps.json?.length === 1,
+    JSON.stringify(stageUps.json),
+  );
+  check(
+    "단계 진화 알림은 '진화' 문구와 이전→새 단계·새 레벨을 담는다",
+    (stageUps.json?.[0]?.title ?? "").includes("진화했어요") &&
+      (stageUps.json?.[0]?.body ?? "").includes(" → ") &&
+      (stageUps.json?.[0]?.body ?? "").includes("Lv.6"),
     JSON.stringify(stageUps.json?.[0]),
   );
 } finally {

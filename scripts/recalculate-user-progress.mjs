@@ -44,6 +44,17 @@ function levelStageFor(totalXp) {
   return { level: m.level, stage: m.stage_index };
 }
 
+// ⛔ 단계 진화(0133~0137, 2026-11-22~)가 켜져 있으면 레벨·단계를 이 스크립트가 계산하지 않는다.
+//    그때 레벨은 "현재 단계에 들어온 뒤 원장 XP"(gnd_evolution.settle_level)로, 단계는 습관 관문
+//    (gnd_evolution.stage_status)으로 서버가 정한다. 위 levelStageFor는 "총 XP → 레벨" 옛 규칙이라,
+//    --apply로 덮으면 관문을 안 넘은 사람을 진화시키거나 레벨을 틀리게 바꾼다.
+//    이때는 캐시 total_xp만 원장 합으로 맞춘다. 레벨·단계는 다음 XP 적립이나
+//    refresh_my_stage_evolution 때 서버가 다시 정한다. (poke-levelup-check가 같은 옛 규칙으로 2주간 실패했다)
+const [evo] = await get("/rest/v1/stage_evolution_settings?select=enabled");
+if (!evo || typeof evo.enabled !== "boolean") throw new Error("stage_evolution_settings를 읽지 못했습니다 — 규칙을 모르면 아무것도 고치지 않습니다");
+const SERVER_OWNS_LEVEL = evo.enabled;
+if (SERVER_OWNS_LEVEL) console.log("ℹ 단계 진화 켜짐 — total_xp만 원장과 맞추고, 레벨·단계는 서버 계산에 맡깁니다");
+
 const targets = ONE
   ? await get(`/rest/v1/user_progress?user_id=eq.${ONE}&select=user_id,total_xp,current_level,current_stage`)
   : await get("/rest/v1/user_progress?select=user_id,total_xp,current_level,current_stage");
@@ -60,18 +71,21 @@ for (const p of targets) {
     console.log(`⚠ ${p.user_id.slice(0, 8)}… 원장 합계 음수(${ledgerXp}) — 자동 수정 안 함`);
     continue;
   }
-  const { level, stage } = levelStageFor(ledgerXp);
+  const { level, stage } = SERVER_OWNS_LEVEL
+    ? { level: p.current_level, stage: p.current_stage }
+    : levelStageFor(ledgerXp);
   const drift = p.total_xp !== ledgerXp || p.current_level !== level || p.current_stage !== stage;
   if (!drift) continue;
 
   mismatched++;
   console.log(`불일치 ${p.user_id.slice(0, 8)}…`);
   console.log(`   캐시 XP ${p.total_xp} → 원장 XP ${ledgerXp}`);
-  console.log(`   레벨 ${p.current_level}→${level} · 단계 ${p.current_stage}→${stage}`);
+  if (!SERVER_OWNS_LEVEL) console.log(`   레벨 ${p.current_level}→${level} · 단계 ${p.current_stage}→${stage}`);
   if (APPLY) {
-    const r = await patch(`/rest/v1/user_progress?user_id=eq.${p.user_id}`, {
-      total_xp: ledgerXp, current_level: level, current_stage: stage, updated_at: new Date().toISOString(),
-    });
+    const body = SERVER_OWNS_LEVEL
+      ? { total_xp: ledgerXp, updated_at: new Date().toISOString() }
+      : { total_xp: ledgerXp, current_level: level, current_stage: stage, updated_at: new Date().toISOString() };
+    const r = await patch(`/rest/v1/user_progress?user_id=eq.${p.user_id}`, body);
     if (r.status < 300) { applied++; console.log("   ✅ 적용됨"); }
     else console.log(`   ❌ 적용 실패 status=${r.status}`);
   }
