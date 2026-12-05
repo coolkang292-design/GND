@@ -73,6 +73,16 @@ function renderFlow(over: Partial<Parameters<typeof GoalSetupFlow>[0]> = {}) {
 const cta = () => screen.getByRole("button", { name: "이 목표로 시작하기" });
 
 describe("기본 목표 — 주 N회만으로 참여", () => {
+  it("기간이 14일이면 주 3회 목표 시각화와 저장값 모두 6일이다", () => {
+    const { onSubmit } = renderFlow({ endDate: "2026-10-04" });
+    expect(screen.getByTestId("planned-total").textContent).toBe("6일");
+    fireEvent.click(cta());
+    expect(onSubmit).toHaveBeenCalledWith({
+      goals: [{ type: "workout_days", target: 6, qualifier: null }],
+      plannedDays: 3,
+    });
+  });
+
   it("주 3회가 기본으로 골라져 있고, 그대로 저장하면 workout_days 한 줄이다", () => {
     const { onSubmit } = renderFlow();
     expect(screen.getByRole("radio", { name: /주 3회/ }).getAttribute("aria-checked")).toBe("true");
@@ -85,7 +95,9 @@ describe("기본 목표 — 주 N회만으로 참여", () => {
 
   it("주 4회를 고르면 4주 동안 16일이 목표다 — 사용자가 계산하지 않는다", () => {
     const { onSubmit } = renderFlow();
+    expect(screen.getByTestId("planned-total").textContent).toBe("12일");
     fireEvent.click(screen.getByRole("radio", { name: /주 4회/ }));
+    expect(screen.getByTestId("planned-total").textContent).toBe("16일");
     fireEvent.click(cta());
     expect(onSubmit).toHaveBeenCalledWith({
       goals: [{ type: "workout_days", target: 16, qualifier: null }],
@@ -660,6 +672,8 @@ describe("최종 확인 — 내 목표로는 이렇게 올라요 + 최신 규칙
     expect(stages).toContain("활동 점수");
     expect(stages).toContain("총점");
     expect(stages).toContain("109점");
+    expect(screen.getByTestId("consent-score-tiles").textContent).toContain("80점");
+    expect(screen.getByTestId("consent-score-tiles").textContent).toContain("20점");
     // 옛 안내는 사라졌다
     expect(stages).not.toContain("최종 발표 때만");
     expect(stages).not.toContain("기본 점수로 순위를 매겨요");
