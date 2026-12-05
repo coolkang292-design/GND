@@ -105,6 +105,7 @@ describe("ScoreExplanation", () => {
       expect(txt).toContain("실제 17일 / 계획 13일");
       expect(txt).toContain("참여점수 20점");
       expect(screen.getByTestId("pts-participation").textContent).toContain("20.00점");
+      expect(screen.getByRole("progressbar", { name: "운동 계획 참여율" }).getAttribute("aria-valuenow")).toBe("100");
     });
 
     it("계획을 넘겨도 13일로 줄여 말하지 않는다 (부정 확인)", () => {
