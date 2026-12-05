@@ -8,21 +8,21 @@ import { ACTIVITY_RULE_TEXT, buildTieBreakExplanation } from "@/lib/domain/goal-
 import type { UserGoal } from "@/lib/types";
 
 const pt = (n: number) => `${n.toFixed(2)}점`;
-
-// 표시 전용: 점수 계산에 관여하지 않으며, 게이지만 0~100%로 제한한다.
-function ProgressBar({ percent, label }: { percent: number; label: string }) {
-  const bounded = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
-  return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bounded} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3">
-      <div className="h-full rounded-full bg-accent" style={{ width: `${bounded}%` }} />
-    </div>
-  );
-}
 const pct = (rate: number) => `${(rate * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
 /** 소수 둘째 자리까지, 뒤의 0은 뗀다 */
 function num(n: number): string {
   return String(Math.round(n * 100) / 100);
+}
+
+// 표시 전용: 점수 계산에 관여하지 않으며, 게이지만 0~100%로 제한한다.
+function ProgressBar({ percent, label }: { percent: number; label: string }) {
+  const bounded = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
+  return (
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bounded)} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3">
+      <div className="h-full rounded-full bg-accent" style={{ width: `${bounded}%` }} />
+    </div>
+  );
 }
 
 /**

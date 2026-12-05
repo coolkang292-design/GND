@@ -674,6 +674,8 @@ describe("최종 확인 — 내 목표로는 이렇게 올라요 + 최신 규칙
     expect(stages).toContain("109점");
     expect(screen.getByTestId("consent-score-tiles").textContent).toContain("80점");
     expect(screen.getByTestId("consent-score-tiles").textContent).toContain("20점");
+    // 최대 점수는 순위 안내 한 곳에서만 말한다 — 같은 숫자 타일을 또 두지 않는다 (PR #37 검수)
+    expect(text().match(/109점/g)).toHaveLength(1);
     // 옛 안내는 사라졌다
     expect(stages).not.toContain("최종 발표 때만");
     expect(stages).not.toContain("기본 점수로 순위를 매겨요");
@@ -683,6 +685,7 @@ describe("최종 확인 — 내 목표로는 이렇게 올라요 + 최신 규칙
     renderFlow({ requireConsent: true, scoringVersion: 1 });
     fireEvent.click(next());
     expect(screen.getByTestId("consent-stages").textContent).not.toContain("활동 점수");
+    expect(text()).not.toContain("계속 +");
   });
 
   it("목표 입력 단계에는 이 설명이 없다 — 계산 설명은 마지막 단계에만 (기존 규칙)", () => {

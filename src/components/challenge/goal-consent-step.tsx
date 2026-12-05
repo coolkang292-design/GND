@@ -159,10 +159,6 @@ export function GoalConsentStep({
             </div>
           )}
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-card-sm bg-surface-3 p-3">
-          <span className="flex items-center gap-2 text-[12px] font-bold"><Icon name="trophy" size={22} />기본 점수 최대</span>
-          <span className="font-mono text-[22px] font-extrabold">{guide.baseMax}점</span>
-        </div>
         {/* 순위가 무엇으로 정해지는지 — 활동 점수는 진행 중에도 총점에 더한다(2026-11-20 결정, 11/16을 되돌림) */}
         <ol className="mt-2.5 flex flex-col gap-1.5" data-testid="consent-stages">
           {stages.map((st) => (
@@ -206,27 +202,27 @@ export function GoalConsentStep({
           ) : null}
           <details className="mt-2 rounded-card-sm border border-line bg-surface-2 p-3">
             <summary className="cursor-pointer text-[12px] font-bold">운동별 예상 점수 보기</summary>
-          <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="per-goal-points">
-            {guide.rows.map((r) => (
-              <li
-                key={r.type}
-                className="flex min-w-0 flex-col gap-1 rounded-card-sm border border-line bg-surface px-3 py-2"
-              >
-                <Icon name={goalIcon(r.type)} size={19} className="text-accent" />
-                <span className="min-w-0 text-[12px] font-bold leading-4">
-                  {r.label}
-                  <span className="block text-muted">{r.amount}</span>
-                </span>
-                <span className="flex-none font-mono text-[14px] font-extrabold text-accent">
-                  +{r.points}점
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11.5px] leading-5 text-muted">
-            목표를 100% 채우면 그 목표는 더 오르지 않아요. 목표를 다 채울 때마다 보너스 +{bonus.per}점이 따로 붙고,
-            기본 점수는 최대 {guide.baseMax}점이에요. 위 예시는 목표 달성 점수 기여분이며 실제 운동별 총점이 아니에요.
-          </p>
+            <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="per-goal-points">
+              {guide.rows.map((r) => (
+                <li
+                  key={r.type}
+                  className="flex min-w-0 flex-col gap-1 rounded-card-sm border border-line bg-surface px-3 py-2"
+                >
+                  <Icon name={goalIcon(r.type)} size={19} className="text-accent" />
+                  <span className="min-w-0 break-keep text-[12px] font-bold leading-4">
+                    {r.label}
+                    <span className="block text-muted">{r.amount}</span>
+                  </span>
+                  <span className="flex-none font-mono text-[14px] font-extrabold text-accent">
+                    +{r.points}점
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {/* 위 숫자는 목표 달성 몫만 센 예시다(goalPointGuide) — 꾸준함·보너스·활동 점수는 들어 있지 않다 */}
+            <p className="mt-2 text-[11.5px] leading-5 text-muted">
+              위 숫자는 &lsquo;목표 달성&rsquo; 점수만 센 예시예요. 100% 채운 목표는 더 오르지 않고, 대신 보너스 +{bonus.per}점이 붙어요.
+            </p>
           </details>
         </Section>
       )}
