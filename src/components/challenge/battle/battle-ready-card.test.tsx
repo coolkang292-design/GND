@@ -145,6 +145,52 @@ describe("BattleReadyCard", () => {
     expect(red.compareDocumentPosition(blue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("단체전도 1:1처럼 각자의 전신 캐릭터로 선다 — 내 팀은 내가 맨 앞, 상대 팀은 좌우를 뒤집고, 누르면 프로필", () => {
+    // 2026-12-05 사용자 요청: "단체전도 이와 같은 형태로, 각자가 가지고 있는 캐릭터 이용해서"
+    looks.set("me", { stage: 2, variant: "male" });
+    looks.set("b", { stage: 5, variant: "female" });
+    looks.set("c", { stage: 4, variant: "male" });
+    looks.set("d", { stage: 6, variant: "female" });
+    looks.set("e", { stage: 1, variant: "male" });
+    const { onProfile } = renderCard({
+      members: [p("b", "B"), p("me", "나"), p("c", "C"), p("d", "D"), p("e", "E")],
+      goalUserIds: new Set(["me", "b", "c", "d"]),
+      team: {
+        teams: [
+          { id: "t1", challenge_id: "c1", slot: 1, name: "빨강번개", color: "red", locked_member_count: null },
+          { id: "t2", challenge_id: "c1", slot: 2, name: "파랑불꽃", color: "blue", locked_member_count: null },
+        ],
+        assignments: [
+          { userId: "b", teamId: "t1" },
+          { userId: "me", teamId: "t1" },
+          { userId: "c", teamId: "t2" },
+          { userId: "d", teamId: "t2" },
+          { userId: "e", teamId: "t2" },
+        ],
+      },
+    });
+    const red = screen.getByTestId("battle-team-1");
+    const blue = screen.getByTestId("battle-team-2");
+    // 팀원 수만큼 각자의 캐릭터 (아바타 동그라미가 아니라 전신)
+    const redImgs = [...red.querySelectorAll("img[src*='char-']")];
+    const blueImgs = [...blue.querySelectorAll("img[src*='char-']")];
+    expect(redImgs).toHaveLength(2);
+    expect(blueImgs).toHaveLength(3);
+    // 내 팀은 내가 맨 앞
+    const front = within(red).getByTestId("battle-squad-front");
+    expect(front.getAttribute("aria-label")).toBe("나 프로필 보기");
+    expect(front.querySelector("img")?.getAttribute("src")).toContain("char-2");
+    // 상대 팀은 왼쪽을 바라본다(뒤집기), 내 팀은 안 뒤집는다
+    expect(blueImgs.every((i) => i.className.includes("-scale-x-100"))).toBe(true);
+    expect(redImgs.some((i) => i.className.includes("-scale-x-100"))).toBe(false);
+    // 목표를 아직 안 정한 사람은 흐리게
+    const eBtn = within(blue).getByRole("button", { name: "E 프로필 보기" });
+    expect(eBtn.className).toContain("opacity-");
+    fireEvent.click(within(blue).getByRole("button", { name: "D 프로필 보기" }));
+    expect(onProfile).toHaveBeenCalledWith(expect.objectContaining({ id: "d" }));
+    expect(blue.textContent).toContain("목표 설정 2/3명");
+  });
+
   it("옛 규칙(v1)은 활동 점수를 말하지 않는다", () => {
     renderCard({ scoringVersion: 1 });
     expect(screen.getByTestId("battle-my-score").textContent).not.toContain("활동 점수");

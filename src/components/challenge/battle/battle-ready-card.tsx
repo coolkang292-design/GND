@@ -162,7 +162,7 @@ export function BattleReadyCard({
         </p>
 
         {team ? (
-          <TeamLineup team={team} members={members} goalUserIds={goalUserIds} userId={userId} />
+          <TeamLineup team={team} members={members} goalUserIds={goalUserIds} userId={userId} onProfile={onProfile} />
         ) : (
           <div className="mt-2 flex items-stretch gap-1" data-testid="battle-lineup">
             <Fighter profile={me} side="left" ready={goalUserIds.has(me.id)} isMe onProfile={onProfile} />
@@ -253,17 +253,23 @@ function GroupSide({
   );
 }
 
-/** 단체전 — 레드 팀 vs 블루 팀. 배정·확인·시작 조건은 아래 팀 구성 카드가 맡는다 */
+/**
+ * 단체전 — 레드 팀 vs 블루 팀. 1:1처럼 **각자의 전신 캐릭터**로 선다 (2026-12-05 사용자 요청).
+ * 팀마다 한 명이 앞줄 가운데(내 팀이면 나, 아니면 목표를 먼저 정한 사람), 나머지는 뒷줄에 조금 작게 겹쳐 선다.
+ * 오른쪽 팀은 1:1의 상대처럼 좌우를 뒤집어 서로 마주 보게 한다. 배정·확인·시작 조건은 아래 팀 구성 카드가 맡는다.
+ */
 function TeamLineup({
   team,
   members,
   goalUserIds,
   userId,
+  onProfile,
 }: {
   team: { teams: readonly ChallengeTeam[]; assignments: readonly TeamAssignment[] };
   members: readonly Profile[];
   goalUserIds: ReadonlySet<string>;
   userId: string;
+  onProfile: (p: Profile) => void;
 }) {
   const sorted = [...team.teams].sort((a, b) => a.slot - b.slot);
   const teamOf = new Map(team.assignments.map((a) => [a.userId, a.teamId]));
@@ -274,31 +280,32 @@ function TeamLineup({
         const roster = members.filter((m) => teamOf.get(m.id) === t.id);
         const ready = roster.filter((m) => goalUserIds.has(m.id)).length;
         const mine = roster.some((m) => m.id === userId);
+        const allReady = roster.length > 0 && ready === roster.length;
         return (
           <div key={t.id} className="contents">
             {i === 1 && <VsBadge />}
             <div
-              className={`flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-card-sm border ${color.border} ${color.weak} px-2 py-2.5 ${i === 0 ? "gnd-battle-left" : "gnd-battle-right"}`}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-card-sm border ${color.border} ${color.weak} px-1.5 pt-1.5 pb-2.5 ${i === 0 ? "gnd-battle-left" : "gnd-battle-right"}`}
               data-testid={`battle-team-${t.slot}`}
             >
+              {roster.length === 0 ? (
+                <span className="grid h-32 place-items-center text-[11px] text-muted">아직 아무도 없어요</span>
+              ) : (
+                <Squad
+                  roster={roster}
+                  userId={userId}
+                  goalUserIds={goalUserIds}
+                  mirror={i === 1}
+                  onProfile={onProfile}
+                />
+              )}
               <span className={`text-[11px] font-extrabold ${color.text}`}>{color.label} 팀{mine ? " · 내 팀" : ""}</span>
               <span className="w-full truncate text-center text-[13.5px] font-extrabold">{t.name}</span>
-              <div className="flex flex-wrap justify-center gap-1">
-                {roster.length === 0 ? (
-                  <span className="text-[11px] text-muted">아직 아무도 없어요</span>
-                ) : (
-                  roster.map((m) => (
-                    <UserAvatar
-                      key={m.id}
-                      userId={m.id}
-                      src={m.avatar_url}
-                      label={m.nickname}
-                      className={`grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-surface-2 text-base ${goalUserIds.has(m.id) ? "" : "opacity-50"}`}
-                    />
-                  ))
-                )}
-              </div>
-              <span className="text-[10.5px] font-bold text-muted">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
+                  allReady ? "bg-accent text-accent-ink" : "border border-line text-muted"
+                }`}
+              >
                 목표 설정 {ready}/{roster.length}명
               </span>
             </div>
@@ -306,5 +313,115 @@ function TeamLineup({
         );
       })}
     </div>
+  );
+}
+
+/** 뒷줄 전체 폭의 상한 — 팀 상자 안쪽 폭(휴대폰 약 100px)에 맞춘다 */
+const BACK_ROW_MAX_PX = 96;
+
+/** 한 팀의 진형 — 앞줄 1명(크게) + 뒷줄 나머지(작게, 겹쳐서). 팀 인원은 2~5명이다 */
+function Squad({
+  roster,
+  userId,
+  goalUserIds,
+  mirror,
+  onProfile,
+}: {
+  roster: readonly Profile[];
+  userId: string;
+  goalUserIds: ReadonlySet<string>;
+  mirror: boolean;
+  onProfile: (p: Profile) => void;
+}) {
+  const front =
+    roster.find((m) => m.id === userId) ?? roster.find((m) => goalUserIds.has(m.id)) ?? roster[0];
+  const back = roster.filter((m) => m.id !== front.id);
+  /*
+    뒷줄은 팀 상자 폭 안에 들어가야 한다 — 휴대폰에서 팀 상자 안쪽은 100px 남짓이다(5:5 화면 확인에서
+    뒷줄 4명이 상자 밖으로 삐져나왔다). 사람이 많을수록 작게, 더 겹쳐 세운다. 캐릭터 그림은 세로로 길어서
+    겹쳐도 한 명씩 보인다.
+  */
+  const backPx = back.length >= 4 ? 52 : back.length === 3 ? 56 : 68;
+  const backStep = back.length > 1 ? Math.min(backPx - 12, (BACK_ROW_MAX_PX - backPx) / (back.length - 1)) : 0;
+  return (
+    <div className="relative h-32 w-full" data-testid="battle-squad">
+      {back.length > 0 && (
+        <div className="absolute inset-x-0 top-0 flex justify-center" data-testid="battle-squad-back">
+          {back.map((m, i) => (
+            <span key={m.id} className="flex-none" style={{ marginLeft: i === 0 ? 0 : backStep - backPx }}>
+              <SquadMember
+                profile={m}
+                px={backPx}
+                mirror={mirror}
+                ready={goalUserIds.has(m.id)}
+                onProfile={onProfile}
+              />
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2">
+        <SquadMember
+          profile={front}
+          px={92}
+          mirror={mirror}
+          ready={goalUserIds.has(front.id)}
+          onProfile={onProfile}
+          testId="battle-squad-front"
+        />
+      </div>
+    </div>
+  );
+}
+
+function SquadMember({
+  profile,
+  px,
+  mirror,
+  ready,
+  onProfile,
+  testId,
+}: {
+  profile: Profile;
+  px: number;
+  mirror: boolean;
+  ready: boolean;
+  onProfile: (p: Profile) => void;
+  testId?: string;
+}) {
+  const look = useCharacterLook(profile.id);
+  return (
+    <button
+      type="button"
+      onClick={() => onProfile(profile)}
+      aria-label={`${profile.nickname} 프로필 보기`}
+      data-testid={testId}
+      title={profile.nickname}
+      className={`grid flex-none place-items-end justify-center ${ready ? "" : "opacity-45 grayscale"}`}
+      style={{ width: px, height: px }}
+    >
+      {look ? (
+        <Image
+          src={characterSrc(`/characters/char-${look.stage}.png`, look.variant)}
+          alt=""
+          width={px}
+          height={px}
+          sizes={`${px}px`}
+          // h-full은 grid 안에서 풀리지 않아 원본 비율로 늘어났다(개발 서버 실측 123px) — 크기를 직접 못 박는다
+          style={{ width: px, height: px }}
+          className={`object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.55)] ${mirror ? "-scale-x-100" : ""}`}
+        />
+      ) : (
+        // 진화 단계를 모르면 1:1과 같이 동그라미 아바타로 내려간다
+        <span className="mb-1 block" style={{ width: Math.round(px * 0.6), height: Math.round(px * 0.6) }}>
+          <UserAvatar
+            userId={profile.id}
+            src={profile.avatar_url}
+            label={profile.nickname}
+            className="grid h-full w-full place-items-center overflow-hidden rounded-full border-2 border-line bg-surface-2 text-xl"
+          />
+        </span>
+      )}
+    </button>
   );
 }
