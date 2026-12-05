@@ -1,6 +1,7 @@
 "use client";
 
 import { GOAL_TYPE_META, goalLabel, type GoalDraft } from "@/lib/challenge";
+import { Icon, type IconName } from "@/components/ui/icon";
 import {
   CONSENT_LABEL,
   TIE_FINAL,
@@ -30,6 +31,14 @@ import { formatMonthDay, inclusiveDays } from "@/lib/domain/challenge-time";
  *    쓰지 않는다(`goal-setup-flow.test.tsx`의 부정 단언).
  * ⚠️ 숫자·순서는 `challenge-rules-copy.ts`(= `goal-score.ts` 상수) 한 곳에서 읽는다.
  */
+function goalIcon(type: GoalDraft["type"]): IconName {
+  if (type === "workout_days") return "calendar";
+  if (type.startsWith("weight_") || type === "volume") return "dumbbell";
+  if (type.startsWith("cardio_") || type === "cycle_time") return "shoe";
+  if (type.startsWith("bodyweight_")) return "body";
+  return "interval";
+}
+
 function Section({
   id,
   title,
@@ -83,7 +92,7 @@ export function GoalConsentStep({
   });
 
   return (
-    <div className="flex flex-col gap-5" data-testid="goal-consent-step">
+    <div className="flex flex-col gap-4" data-testid="goal-consent-step">
       {/* ① 내 목표 — 큰 숫자 타일 */}
       <Section id="consent-my-goals" title="내가 정한 목표">
         <p className="-mt-1 mb-2 text-[11.5px] text-muted">
@@ -95,7 +104,8 @@ export function GoalConsentStep({
               key={g.type}
               className="flex flex-col justify-between rounded-card-sm border border-line bg-surface-2 px-3 py-2.5"
             >
-              <span className="text-[11.5px] font-bold leading-4 text-muted">
+              <span className="flex items-center gap-1.5 text-[12px] font-bold leading-4 text-muted">
+                <Icon name={goalIcon(g.type)} size={19} className="shrink-0 text-accent" />
                 {goalLabel(g.type, g.qualifier)}
               </span>
               <span className="mt-1 font-mono text-[20px] font-extrabold leading-6">
@@ -111,39 +121,47 @@ export function GoalConsentStep({
 
       {/* ② 점수 — 막대 + 보너스 칩 */}
       <Section id="consent-score" title="점수는 이렇게 계산돼요">
-        <div
-          role="img"
-          aria-label={`종합점수는 목표 달성 ${split.achievement}점, 꾸준함 ${split.participation}점, 그리고 보너스예요`}
-          className="flex h-11 overflow-hidden rounded-card-sm text-[12px] font-extrabold"
-        >
-          <div
-            className="flex flex-col items-center justify-center bg-accent text-accent-ink"
-            style={{ width: `${split.achievement}%` }}
-          >
-            <span>목표 달성</span>
-            <span className="font-mono text-[13px]">{split.achievement}</span>
+        <div className="grid grid-cols-2 gap-2" data-testid="consent-score-tiles">
+          <div className="rounded-card-sm border border-accent/50 bg-accent/10 p-3">
+            <Icon name="target" size={23} className="text-accent" />
+            <p className="mt-1 text-[12px] font-bold">목표 달성</p>
+            <p className="font-mono text-[24px] font-extrabold text-accent">{split.achievement}<span className="ml-1 text-[12px]">점</span></p>
+            <p className="text-[11px] text-muted">목표 달성률 평균</p>
           </div>
-          <div
-            className="flex flex-col items-center justify-center bg-surface-3 text-text"
-            style={{ width: `${split.participation}%` }}
-          >
-            <span>꾸준함</span>
-            <span className="font-mono text-[13px]">{split.participation}</span>
+          <div className="rounded-card-sm border border-line bg-surface-2 p-3">
+            <Icon name="calendar" size={23} className="text-accent" />
+            <p className="mt-1 text-[12px] font-bold">꾸준함</p>
+            <p className="font-mono text-[24px] font-extrabold">{split.participation}<span className="ml-1 text-[12px]">점</span></p>
+            <p className="text-[11px] text-muted">계획한 운동 일수</p>
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="whitespace-nowrap text-[11.5px] font-bold text-muted">+ 보너스</span>
-          <span className="flex gap-1" aria-hidden>
-            {Array.from({ length: bonus.max }, (_, i) => (
-              <span
-                key={i}
-                className="grid h-7 min-w-9 place-items-center rounded-full border border-accent/60 bg-accent/10 px-2 font-mono text-[12px] font-extrabold text-accent"
-              >
-                +{bonus.per}
-              </span>
-            ))}
-          </span>
-          <span className="whitespace-nowrap text-[11.5px] text-muted">목표 100% 채울 때마다</span>
+        <div
+          role="img"
+          aria-label={`기본 배점: 목표 달성 ${split.achievement}점, 꾸준함 ${split.participation}점`}
+          className="mt-2 flex h-2 overflow-hidden rounded-full bg-surface-3"
+        >
+          <span className="bg-accent" style={{ width: `${split.achievement}%` }} />
+          <span className="bg-muted" style={{ width: `${split.participation}%` }} />
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <div className={`rounded-card-sm border border-line bg-surface-2 p-3 ${scoringVersion === 2 ? "" : "col-span-2"}`}>
+            <Icon name="award" size={23} className="text-gold" />
+            <p className="mt-1 text-[12px] font-bold">목표 완료 보너스</p>
+            <p className="font-mono text-[24px] font-extrabold text-gold">+{bonus.per}<span className="ml-1 text-[12px]">점씩</span></p>
+            <p className="text-[11px] text-muted">100% 완료 · 최대 {bonus.max}개</p>
+          </div>
+          {scoringVersion === 2 && (
+            <div className="rounded-card-sm border border-line bg-surface-2 p-3">
+              <Icon name="flame" size={23} className="text-accent" />
+              <p className="mt-1 text-[12px] font-bold">활동 점수</p>
+              <p className="text-[19px] font-extrabold text-accent">계속 +</p>
+              <p className="text-[11px] text-muted">운동 일수 · 횟수 · 시간</p>
+            </div>
+          )}
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-card-sm bg-surface-3 p-3">
+          <span className="flex items-center gap-2 text-[12px] font-bold"><Icon name="trophy" size={22} />기본 점수 최대</span>
+          <span className="font-mono text-[22px] font-extrabold">{guide.baseMax}점</span>
         </div>
         {/* 순위가 무엇으로 정해지는지 — 활동 점수는 진행 중에도 총점에 더한다(2026-11-20 결정, 11/16을 되돌림) */}
         <ol className="mt-2.5 flex flex-col gap-1.5" data-testid="consent-stages">
@@ -180,23 +198,24 @@ export function GoalConsentStep({
         <Section id="consent-per-workout" title="내 목표로는 이렇게 올라요">
           {weeklyDays ? (
             <div className="rounded-card-sm border border-accent/50 bg-accent/10 px-3 py-2.5">
-              <p className="text-[11.5px] font-bold text-muted">
-                계획한 {guide.plannedDays}일을 모두 채우면, 운동하는 날마다 평균
-              </p>
+              <p className="text-[12px] font-bold text-muted">계획 {guide.plannedDays}일 · 하루 평균 (예시)</p>
               <p className="mt-0.5 font-mono text-[22px] font-extrabold text-accent" data-testid="per-day-points">
                 +{guide.perDay}점
               </p>
             </div>
           ) : null}
-          <ul className="mt-2 flex flex-col gap-1.5" data-testid="per-goal-points">
+          <details className="mt-2 rounded-card-sm border border-line bg-surface-2 p-3">
+            <summary className="cursor-pointer text-[12px] font-bold">운동별 예상 점수 보기</summary>
+          <ul className="mt-2 grid grid-cols-2 gap-2" data-testid="per-goal-points">
             {guide.rows.map((r) => (
               <li
                 key={r.type}
-                className="flex items-center justify-between gap-2 rounded-card-sm border border-line bg-surface-2 px-3 py-2"
+                className="flex min-w-0 flex-col gap-1 rounded-card-sm border border-line bg-surface px-3 py-2"
               >
+                <Icon name={goalIcon(r.type)} size={19} className="text-accent" />
                 <span className="min-w-0 text-[12px] font-bold leading-4">
                   {r.label}
-                  <span className="ml-1 text-muted">{r.amount}</span>
+                  <span className="block text-muted">{r.amount}</span>
                 </span>
                 <span className="flex-none font-mono text-[14px] font-extrabold text-accent">
                   +{r.points}점
@@ -206,8 +225,9 @@ export function GoalConsentStep({
           </ul>
           <p className="mt-2 text-[11.5px] leading-5 text-muted">
             목표를 100% 채우면 그 목표는 더 오르지 않아요. 목표를 다 채울 때마다 보너스 +{bonus.per}점이 따로 붙고,
-            기본 점수는 최대 {guide.baseMax}점이에요.
+            기본 점수는 최대 {guide.baseMax}점이에요. 위 예시는 목표 달성 점수 기여분이며 실제 운동별 총점이 아니에요.
           </p>
+          </details>
         </Section>
       )}
 
@@ -219,7 +239,6 @@ export function GoalConsentStep({
             <p className="mt-1 font-mono text-[18px] font-extrabold">+{bonus.per}점</p>
             <p className="text-[11.5px] leading-4 text-muted">
               100% 채운 목표마다
-              {scoringVersion === 2 && " · 동점이면 꾸준히 운동한 쪽이 앞서요"}
             </p>
           </div>
           <div className="rounded-card-sm border border-warn/50 bg-warn/10 px-3 py-2.5">
@@ -228,9 +247,7 @@ export function GoalConsentStep({
             <p className="text-[11.5px] leading-4 text-muted">못 채운 목표도 들어가요</p>
           </div>
         </div>
-        <p className="mt-2 text-[11.5px] leading-5 text-muted">
-          채울 수 있는 만큼만 정하세요. 보너스는 {bonus.max}개까지만 늘어요.
-        </p>
+        <p className="mt-2 text-[11.5px] text-muted">채울 수 있는 만큼만 · 보너스 최대 {bonus.max}개</p>
         <details className="mt-2 rounded-card-sm border border-line bg-surface-2 px-3 py-2">
           <summary className="cursor-pointer text-[12px] font-bold text-muted">
             자세히 보기
