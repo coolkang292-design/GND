@@ -8,6 +8,16 @@ import { ACTIVITY_RULE_TEXT, buildTieBreakExplanation } from "@/lib/domain/goal-
 import type { UserGoal } from "@/lib/types";
 
 const pt = (n: number) => `${n.toFixed(2)}점`;
+
+// 표시 전용: 점수 계산에 관여하지 않으며, 게이지만 0~100%로 제한한다.
+function ProgressBar({ percent, label }: { percent: number; label: string }) {
+  const bounded = Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
+  return (
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={bounded} className="mt-2 h-2 overflow-hidden rounded-full bg-surface-3">
+      <div className="h-full rounded-full bg-accent" style={{ width: `${bounded}%` }} />
+    </div>
+  );
+}
 const pct = (rate: number) => `${(rate * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
 /** 소수 둘째 자리까지, 뒤의 0은 뗀다 */
@@ -54,19 +64,24 @@ export function ScoreExplanation({
     <div className="flex flex-col gap-3">
       <section data-testid="score-explanation" className="rounded-card border border-line bg-surface px-4 py-4 shadow-card">
         <h3 className="text-[15px] font-extrabold">내 점수는 이렇게 만들어졌어요</h3>
-        <dl className="mt-3 flex flex-col gap-3">
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-card-sm border border-accent/50 bg-accent/10 p-3">
+          <span className="flex items-center gap-2 text-[13px] font-extrabold"><Icon name="trophy" size={24} className="text-accent" />총점</span>
+          <span className="font-mono text-[26px] font-extrabold text-accent">{pt(v2.totalScore)}</span>
+        </div>
+        <dl className="mt-3 grid grid-cols-1 gap-2">
           <div>
             <dt className="flex justify-between text-[13.5px] font-extrabold">
-              <span>목표 달성</span>
+              <span className="flex items-center gap-2"><Icon name="target" size={18} className="text-accent" />목표 달성</span>
               <span className="font-mono" data-testid="pts-achievement">+{pt(b.achievementPoints)}</span>
             </dt>
             <dd className="text-[12px] text-muted">
               설정한 평가 항목의 평균 달성률은 {num(b.achievementRate)}%예요.
+              <ProgressBar percent={b.achievementRate} label="평균 목표 달성률" />
             </dd>
           </div>
           <div>
             <dt className="flex justify-between text-[13.5px] font-extrabold">
-              <span>운동 참여</span>
+              <span className="flex items-center gap-2"><Icon name="calendar" size={18} className="text-accent" />운동 참여</span>
               <span className="font-mono" data-testid="pts-participation">+{pt(b.participationPoints)}</span>
             </dt>
             {/*
@@ -77,11 +92,12 @@ export function ScoreExplanation({
             <dd className="text-[12px] text-muted" data-testid="participation-detail">
               실제 {num(b.workoutDays)}일 / 계획 {plannedDays}일 · 참여점수 {num(b.participationPoints)}점
               {b.workoutDays > plannedDays && " (계획을 넘겨도 참여점수는 만점에서 멈춰요)"}
+              {plannedDays > 0 && <ProgressBar percent={b.workoutDays / plannedDays * 100} label="운동 계획 참여율" />}
             </dd>
           </div>
           <div>
             <dt className="flex justify-between text-[13.5px] font-extrabold">
-              <span>목표 완료 보너스</span>
+              <span className="flex items-center gap-2"><Icon name="award" size={18} className="text-gold" />목표 완료 보너스</span>
               <span className="font-mono" data-testid="pts-bonus">+{pt(b.completionBonus)}</span>
             </dt>
             <dd className="text-[12px] text-muted">
@@ -96,7 +112,7 @@ export function ScoreExplanation({
         </p>
         <div className="mt-3">
           <p className="flex justify-between text-[13.5px] font-extrabold">
-            <span>운동 활동 점수</span>
+            <span className="flex items-center gap-2"><Icon name="flame" size={18} className="text-accent" />운동 활동 점수</span>
             <span className="font-mono" data-testid="pts-activity">+{pt(b.activity.total)}</span>
           </p>
           <p className="text-[12px] text-muted" data-testid="activity-detail">
@@ -139,7 +155,8 @@ export function ScoreExplanation({
                     {unit} · 달성 {num(g.actual)}
                     {unit} · 달성률 {pct(g.rate)}
                   </p>
-                  <p className="text-[12px] font-bold">점수 기여 {pt(g.points)}{g.completed ? " · 100% 달성" : ""}</p>
+                  <ProgressBar percent={g.rate * 100} label={`${g.auto ? "유산소 주간 횟수" : labelOf(g.type)} 달성률`} />
+                  <p className="mt-1 text-[12px] font-bold">점수 기여 {pt(g.points)}{g.completed ? " · 100% 달성" : ""}</p>
                 </li>
               );
             })}
