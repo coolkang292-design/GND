@@ -265,3 +265,126 @@ pnpm build
 - 점수 숫자는 전부 `src/lib/domain/challenge-goal-preview.ts`가 기존 엔진(`scoreParticipant`·`calculateActivityPoints`·`allocateCents`)으로 계산한다. 점수 엔진·DB·인증·시작 조건은 바꾸지 않았다.
 - BATTLE READY 카드(`src/components/challenge/battle/battle-ready-card.tsx`)는 준비 중 챌린지 상세에서 내 목표가 있을 때만 보인다. 시작 버튼은 두지 않았다(시작 조건은 기존 "시작 준비" 카드가 갖는다). 1:1·혼자(빈 자리 + 친구 초대)·3명 이상(N명과 대결)·단체전(레드/블루) 네 모양.
 - 단체전도 1:1처럼 **각자의 전신 캐릭터**로 선다(사용자 요청). 팀마다 앞줄 1명(내 팀이면 나) + 뒷줄 나머지, 오른쪽 팀은 좌우를 뒤집어 마주 본다. 뒷줄은 팀 상자 폭(약 100px)에 맞춰 인원이 많을수록 작고 더 겹친다(2:2~5:5).
+
+
+## 12. P1 후속 개편 — 다인 개인전 FREE FOR ALL / BATTLE ROYALE (2026-12-05)
+
+상태: 구현 대기. 사용자 승인한 방향: 2인 DUEL, 3인 이상 각자의 전신 캐릭터 개인 난전, 기존 TEAM BATTLE 유지. 이 절은 §5.1의 다인 개인전 배치와 §11의 GroupSide 구현 메모보다 우선한다. 나머지 P0/P1 및 후속 P2~P4 계약은 유지한다. 이번 커밋은 계획 문서만 변경한다.
+
+### 12.1 FPR-7 제1원칙 결정 기록
+
+1. FRAME: 사용자가 목표 저장 후 모든 경쟁자를 독립적인 참가자로 인식하고 자기 캐릭터 및 준비 상태를 즉시 찾게 한다. 목적은 대전 몰입과 참여 이해도이며, 게임 엔진 구현 자체가 아니다. 모바일 PWA에서 운동 시작/목표 편집 속도를 보존한다.
+2. SEPARATE: [확실] main의 battle-ready-card.tsx (검토 blob f0c98938a14c0811bd8ff3b75bee93e3ef6857b2)는 3명 이상일 때 내 Fighter + VS + GroupSide(상대 최대 4개 원형 아바타, 초과 숫자)를 렌더링한다. Squad는 단체전에서 기존 전신 이미지와 fallback을 사용한다. character-faces.ts는 useCharacterLook과 useCharacterFace가 get_character_faces RPC의 배치/세션 캐시를 공유하고 200 ID 단위로 분할한다. 직전 운영 DB 조회에는 준비 중 6인 단체전과 진행 중 2인 개인전이 있었으며 3인 이상 유효 개인전은 관측되지 않았다. [추정] 현재 1:N 모양이 팀 대 개인이라는 오해를 유발할 수 있다. [추측] 캐릭터 표현의 동등성이 운동 참여를 높일 수 있다(실험 필요). 실제 운영 빌드와 소스 일치 및 개선 효과는 미검증.
+3. DECOMPOSE: 참가자 인원/모드 → 레이아웃 모델 → 참가자별 캐릭터 외형·상태 → 이름/프로필 액션 → 전체 준비 수 → 기존 목표 및 시작 CTA. 병목은 모바일 폭, 이미지 로딩, 참가자 수 증가에 따른 렌더링, 준비 상태의 의미다.
+4. CHALLENGE & DELETE: 다인 개인전의 중앙 VS, 상대 묶음, 최대 4명 고정 표시를 제거한다. 별도 매치 테이블, 캐릭터 조회 RPC, 게임 엔진, 별도 랭킹 점수, 새 READY 저장 필드 및 애니메이션 루프는 불필요. 기존 인증, 관계 기반 캐릭터 조회, 준비/승인/시작 조건 및 팀 모드는 제거하지 않는다.
+5. REBUILD: A 현상 유지(비용 최소, 1:N 표현/상대 전신 부재); B 전원 균일 캐릭터 그리드(구현 단순, 인원 증가에 따라 화면 길어짐); C 인원별 반응형 전신 라인업 + 7명부터 가로 스크롤(추천, 레이아웃 추가 테스트 필요). 기존 간단한 아바타는 대규모 참가자에서 정보 밀도가 높은 장점이 있으므로 fallback 및 기존 하단 명단은 보존한다.
+6. DECIDE: 수정(C). 새로운 DB/네트워크 계약 없이 현재 UI 범위의 작은 독립 PR로 가역적 변경. 비용/공수와 실제 전환 개선은 실측 전 모른다. [반대] 전신 캐릭터가 화면을 차지하면 상태 파악/운동 시작이 오히려 느려질 수 있다. 리스크 1: 모바일 이미지·레이아웃 성능 악화, 리스크 2: 참가자 누락/팀전 오인 또는 준비 상태 오표시. 기존 방식보다 이해도가 낮거나 아래 성능/정확성 기준을 실패하면 B로 단순화하거나 기존 컴포넌트로 롤백.
+7. TEST & UPDATE: 개발 프리뷰에 가상 참가자 1/2/3/4/5/6/7/10/20명(필요 시 더 많은 인원)을 생성하여 상태별 스크린샷 및 접근성/성능을 검사한다. 운영 참가자 데이터를 만들지 않는다. 5명 내외 사용성 점검에서 5초 내 개인전 여부·내 캐릭터·준비 인원·다른 참가자 접근 방법을 확인(제안 통과 기준: 5명 중 4명 이상 모두 맞고 치명적 오해 0). 이 기준은 합의된 실적이나 통계적 유의성 주장이 아니다. 동일 기기/네트워크에서 기존 대비 p75 전환/렌더 지표 10% 이상 악화 시 중단·최적화. 정확성 실패는 1건도 허용하지 않음. 이후 실제 첫 운동 완료율은 표본수와 함께 관찰.
+
+### 12.2 화면 분기 및 레이아웃 계약
+
+분기 우선순위: team 모드 → 기존 TeamLineup; 개인전 1명 → 기존 빈자리/친구 초대; 2명 → 기존 Fighter/VS; 3명 이상 → 신규 FreeForAllLineup. 팀 데이터 로딩 중 개인전으로 오인시키지 않는 기존 ChallengeDetail 조건 유지. me가 없으면 카드 미표시 기존 계약 유지.
+
+| 실제 참여 인원 | 모드 라벨 | 표현 및 순서 |
+|---|---|---|
+| 1 | WAITING | 기존 내 캐릭터 + 빈 상대 자리, 권한이 있을 때만 초대 |
+| 2 | DUEL | 기존 좌우 전신 VS (기존 동작 유지) |
+| 3 | TRIPLE BATTLE | 삼각 배치: 본인 앞줄 중앙, 다른 두 명 뒷줄 좌우 |
+| 4 | QUAD BATTLE | 2열×2행, 첫 슬롯 본인 |
+| 5~6 | BATTLE ROYALE | 3열×2행, 첫 슬롯 본인, 5명일 때 빈 캐릭터 슬롯 생성 금지 |
+| 7 이상 | BATTLE ROYALE | 본인 첫 슬롯 + 실제 참가자 전원 가로 스크롤, 화면 폭에 따라 약 3~4명 보임 |
+| 팀전 | TEAM BATTLE | 기존 팀별 Squad/VS/색상·팀 배정 및 시작 조건 유지 |
+
+모드명은 장식적 UX 라벨일 뿐 실제 경쟁 규칙/점수/탈락 방식은 변경하지 않는다. 3인 이상 헤더: BATTLE ROYALE / FREE FOR ALL · N PLAYERS 또는 TRIPLE BATTLE/QUAD BATTLE 보조 라벨. 한국어로 '개인전 · N명' 명시. 팀처럼 좌우 진영으로 구분하거나 상대끼리 묶지 않는다. '배틀로얄'이 탈락전/생존전 규칙이라는 오해를 막고 '개인 점수로 순위 결정' 문구를 필요 시 추가한다. 1:1·팀전의 기존 BATTLE READY 헤더는 유지해도 되며 모드 라벨 추가는 기존 디자인 토큰과 호환되는 범위만.
+
+- 삼각형은 CSS grid/row 두 줄로 구현해 이름·준비 상태·프로필 버튼이 겹치지 않게 한다. 본인 앞줄 중앙 강조; DOM 읽기 순서는 본인 먼저, 나머지는 기존 members 순서. CSS 배치 때문에 읽기/포커스 순서가 혼란스럽다면 본인 중앙 첫 줄 + 두 명 아래로 단순화.
+- 4~6명은 독립 카드/셀에 전신, 닉네임, READY/목표 설정 중 표시. 적/청 진영 색상 금지. 본인만 라임 테두리 및 YOU/(나) 텍스트로 강조한다. 본인 강조가 순위 또는 더 큰 점수를 뜻하지 않는다.
+- 7명 이상: 네이티브 overflow-x:auto, scroll-snap-type:x proximity, 일정 폭 카드(모바일 약 80~100px 제안). 수평 터치 스크롤과 키보드 접근 가능; 세로 화면 전체 overflow 금지. '전체 N명 · 옆으로 밀어 보기' 및 첫/끝 접근, 접근 가능한 명단 유지. 자동 회전 금지. 모든 실제 참가자는 도달 가능한 카드 또는 큰 인원에 대한 페이지 단위 로딩으로 확인 가능. 잘라낸 4명만 남기거나 초과 인원을 영구 숨기지 않는다. 큰 규모에서 이미지 요청/DOM이 과다하면 측정 후 페이지 단위 렌더링(예: 12명씩, 이전/다음 또는 더 보기)을 추가하되 실제 전체 수 및 접근 가능성 유지. 가상화 라이브러리 선도입 금지.
+- 각 참가자는 useCharacterLook(id) → 기존 characterSrc('/characters/char-{stage}.png', variant) 및 next/image. 알려진 단계/외형이면 자신의 전신, 권한/데이터 없음 또는 오류면 UserAvatar fallback. 가짜 캐릭터/단계 추정 금지. 이미지 onError fallback을 다인 컴포넌트에서 처리하며 잘못된 이미지가 레이아웃을 흔들지 않도록 동일 크기 박스 유지.
+- 초깃값은 3인 88~100px, 4인 80~92px, 5~6인 64~76px, 7인 이상 64~80px 전신 이미지(제안, 실기기 폭에 따라 조정). next/image sizes/width/height는 표시 크기와 맞추고 lazy loading 사용. 자체 캐릭터 자산만 사용.
+- 준비 완료=goalUserIds.has(id), 준비 중=그 외. 표시 의미는 목표 저장 여부뿐이며 상대 목표 승인/실제 시작 가능 여부와 구별. 전체 준비 수 = members 중 goalUserIds에 포함되는 수 / members.length(중복 없이 실제 로스터만). 기존 시작 준비 카드가 조건/승인을 담당. READY를 전체 시작 승인처럼 표현 금지.
+- 기존 challenge-detail.tsx의 setup / !invited / detailsAreCurrent / myGoals.length>0 / 팀 데이터 조건 유지. 초대·미가입 사용자를 신규 로스터로 추가하지 않으며 기존 참가자 조회 정책 존중. 새로고침/방 전환/탈퇴/목표 변경 시 props 기반으로 상태 재계산. 별도 서버 write 없음.
+- 닉네임은 말줄임 + 접근 가능한 전체 이름(aria-label) 유지, profile 버튼 터치 영역 최소 44px, 준비 상태는 색뿐 아니라 텍스트로 구분. 긴 닉네임/320px/글꼴 확대/reduced-motion 지원.
+- 하단 '내 목표 다 채우면 N점 + 활동 점수'는 기존 myBaseScore/buildGoalScorePreview로 한 번만 표시. V1에는 활동 점수 미표시. 다른 사람 점수/예상 점수/랭킹을 신규 카드에 노출하지 않는다. active/ended는 이번 범위 밖.
+
+### 12.3 모바일 와이어프레임 (예시, 실제 원화/점수 아님)
+
+```text
+3명 개인전                    6명 개인전
+GND CHALLENGE                 GND CHALLENGE
+BATTLE ROYALE                 BATTLE ROYALE
+개인전 · 3 PLAYERS             개인전 · 6 PLAYERS
+ [B 전신]    [C 전신]         [YOU 전신] [B 전신] [C 전신]
+ B READY     C 준비 중        READY      READY    준비 중
+       [YOU 전신]             [D 전신]   [E 전신] [F 전신]
+       나 READY               READY      READY    READY
+목표 설정 2/3명               목표 설정 5/6명
+내 목표 다 채우면 109점       내 목표 다 채우면 109점
++ 활동 점수                   + 활동 점수
+
+7명 이상 개인전
+BATTLE ROYALE · 개인전 · N명
+[YOU 전신] [B 전신] [C 전신] [다음 참가자 →]
+← 가로 스크롤 / 전체 참가자 확인 →
+목표 설정 X/N명
+내 목표 다 채우면 N점 + 활동 점수
+```
+
+### 12.4 파일 단위 구현 순서
+
+- [ ] T0 baseline: 현재 main/배포 브랜치 확인; battle-ready-card.test.tsx 기존 테스트 실행. 3인/6인/10인 개인전 및 3:3 팀전 프리뷰 캡처. production DB에 테스트 참가자 생성 금지.
+- [ ] T1 pure model(신규 제안 src/lib/domain/battle-lineup.ts + .test.ts): count/mode에 따른 layoutKind, 사용자 우선 정렬(나 + 나머지 기존 순서), readiness count, 모드 표시용 데이터. ID 고유성 보장, 입력 배열 mutate 금지, hook 없음. existing mode/props 활용; 불필요한 추상화라면 컴포넌트 내 순수 함수로 유지.
+- [ ] T2 신규 src/components/challenge/battle/free-for-all-lineup.tsx 및 free-for-all-fighter.tsx(또는 공통 전신 캐릭터 primitive 추출): 카드·grid·scroll, 개별 hook은 자식 컴포넌트에서 호출. 기존 Fighter/SquadMember 동작·이미지 크기·mirror를 깨지 않도록 불필요한 리팩터링 금지. 공통화 시 회귀 테스트 먼저.
+- [ ] T3 src/components/challenge/battle/battle-ready-card.tsx: GroupSide 및 others.slice(0,4) 경로를 다인 개인전에서 대체; team / solo / duel / free-for-all 분기. 3인 이상은 중앙 VS 제거. 기존 스코어/초대/프로필 동작 유지. 사용하지 않는 GroupSide 제거.
+- [ ] T4 src/components/challenge/battle/battle-ready-card.test.tsx: 기존 3인 GroupSide 테스트를 신규 요구로 교체하고 solo/duel/team/V1 테스트 모두 보존. 신규 다인 테스트 추가.
+- [ ] T5 src/components/challenge/challenge-detail.tsx: 기존 호출 조건과 props만 확인, 필수 아니면 수정하지 않음. 필요 시 CSS 토큰을 기존 스타일 파일에 제한적으로 추가. 신규 DB migration, RPC, 조회 정책, 패키지, 게임 엔진, 점수 계산 변경 금지.
+- [ ] T6 프리뷰 실기기 확인, CI/회귀 통과, 사용자 검수용 전후 이미지와 테스트 보고. 작은 독립 PR 생성; 승인 전 운영 배포 금지.
+
+### 12.5 테스트 및 인수 기준
+
+| 케이스 | 기대 결과 |
+|---|---|
+| 0명 또는 me 누락 | 기존 카드 숨김; 가짜 사용자 없음 |
+| 1명 | 빈 상대 및 권한 있는 초대 CTA 유지 |
+| 2명 | 좌우 전신 VS 및 상대 mirror 유지 |
+| 3명 | 3개 개별 프로필 버튼/전신, 삼각 배치, VS 없음, 개인전 라벨, 준비 2/3 등 정확 |
+| 4명 | 2×2, 모든 사용자 표시, 중복/누락 없음 |
+| 5명 | 3열 5명, 가짜 6번째 플레이어 없음 |
+| 6명 | 3열×2행, 모든 이름/READY 읽기 가능 |
+| 7/10/20명 | 실제 모든 참가자 스크롤로 접근, 전체 N명 및 READY X/N 정확, 터치/키보드/스크린리더 동작 |
+| 외형 stage 1~7, male/female | 본인과 상대의 각각 정확한 자산; 외형 모르면 UserAvatar, 이미지 실패 시 fallback |
+| 미설정/저장 완료/목표 수정/방 전환 | 실제 props와 일치, stale room 캐릭터/상태 없음 |
+| 팀전 2:2~5:5 | 기존 Squad 배치·mirror·색상·준비 및 시작 조건 그대로 |
+| V1/V2 | 기존 기본 점수와 활동 문구 동일 |
+| 비공개 랭킹 | 새 상대 점수/순위/차이/실적 노출 없음 |
+| 320/375/390/430px, 200% 텍스트, 긴 이름 | 화면 가로 넘침·클리핑·터치 영역 겹침 없음; 가로 스크롤은 내부 로스터만 |
+| 네트워크 지연·RPC 오류·이미지 실패 | 기존 fallback 유지, 참여/프로필 버튼 작동, READY 및 이름 읽기 가능 |
+
+기존 useCharacterLook/useCharacterFace 공통 배치·캐시 경로 유지. 참가자마다 독립 RPC를 추가하지 말 것. 동일 화면 내 기존 batching/caching 동작과 200 ID 분할 정책 확인; 기존 in-flight 중복 요청 가능성까지 새로 없다고 단정하지 말고 네트워크 로그로 확인. 현재 대규모 명단은 이미 얼굴을 조회할 수 있으므로 기준 대비 요청 수, 이미지 전송량, 스크롤 프레임/메모리 차이를 측정한다. 성능 이슈는 필요 범위에서만 수정하며 전역 캐시/인증 정책은 임의 변경 금지.
+
+실행(기존 package.json 계약):
+```sh
+pnpm test src/components/challenge/battle/battle-ready-card.test.tsx
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm verify:regression
+pnpm build
+```
+신규 pure/컴포넌트 테스트도 대상에 추가. 실제 실행 결과와 프리뷰 스크린샷 제출. 현 문서 작성 시 테스트를 실행한 것은 아님.
+
+### 12.6 범위와 결정 사항
+
+- 이번 PR은 setup 대기실의 다인 개인전 캐릭터 레이아웃에 한정. P2 실시간 대전, P3 연출, P4 종료 화면은 후속 계획이며 자동 포함하지 않는다.
+- 참가 인원별 px 값, 모드 영문 카피, 사용성 표본 및 성능 허용치는 설계 제안이며 실기기 검수로 조정 가능.
+- 참가자 수가 커도 기존 참가자 제한 및 초대 정책 변경 금지. 큰 로스터 표시 부담은 페이지 단위 렌더링으로 해결.
+- 사용자 승인 후 실제 구현·테스트·배포. 문서 업데이트 자체는 프로덕션 동작 변경이 아니다.
+
+근거 파일:
+- [BattleReadyCard 및 GroupSide](../../../src/components/challenge/battle/battle-ready-card.tsx)
+- [기존 테스트](../../../src/components/challenge/battle/battle-ready-card.test.tsx)
+- [캐릭터 조회/캐시](../../../src/lib/character-faces.ts)
+- [UserAvatar](../../../src/components/user-avatar.tsx)
+- [ChallengeDetail](../../../src/components/challenge/challenge-detail.tsx)
+
+**제품 원칙: 모든 개인전 참가자는 독립적인 경쟁자다. 내 캐릭터를 강조하되 상대를 한 팀처럼 묶지 않는다.**
