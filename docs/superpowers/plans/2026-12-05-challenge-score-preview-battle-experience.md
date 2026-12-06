@@ -269,7 +269,7 @@ pnpm build
 
 ## 12. P1 후속 개편 — 다인 개인전 FREE FOR ALL / BATTLE ROYALE (2026-12-05)
 
-상태: 구현 대기. 사용자 승인한 방향: 2인 DUEL, 3인 이상 각자의 전신 캐릭터 개인 난전, 기존 TEAM BATTLE 유지. 이 절은 §5.1의 다인 개인전 배치와 §11의 GroupSide 구현 메모보다 우선한다. 나머지 P0/P1 및 후속 P2~P4 계약은 유지한다. 이번 커밋은 계획 문서만 변경한다.
+상태: **구현 완료(2026-12-06, 브랜치 `feat/battle-royale-ffa`) · 운영 배포 전.** 구현 메모는 §12.7. 사용자 승인한 방향: 2인 DUEL, 3인 이상 각자의 전신 캐릭터 개인 난전, 기존 TEAM BATTLE 유지. 이 절은 §5.1의 다인 개인전 배치와 §11의 GroupSide 구현 메모보다 우선한다. 나머지 P0/P1 및 후속 P2~P4 계약은 유지한다. 이번 커밋은 계획 문서만 변경한다.
 
 ### 12.1 FPR-7 제1원칙 결정 기록
 
@@ -332,12 +332,12 @@ BATTLE ROYALE · 개인전 · N명
 
 ### 12.4 파일 단위 구현 순서
 
-- [ ] T0 baseline: 현재 main/배포 브랜치 확인; battle-ready-card.test.tsx 기존 테스트 실행. 3인/6인/10인 개인전 및 3:3 팀전 프리뷰 캡처. production DB에 테스트 참가자 생성 금지.
-- [ ] T1 pure model(신규 제안 src/lib/domain/battle-lineup.ts + .test.ts): count/mode에 따른 layoutKind, 사용자 우선 정렬(나 + 나머지 기존 순서), readiness count, 모드 표시용 데이터. ID 고유성 보장, 입력 배열 mutate 금지, hook 없음. existing mode/props 활용; 불필요한 추상화라면 컴포넌트 내 순수 함수로 유지.
-- [ ] T2 신규 src/components/challenge/battle/free-for-all-lineup.tsx 및 free-for-all-fighter.tsx(또는 공통 전신 캐릭터 primitive 추출): 카드·grid·scroll, 개별 hook은 자식 컴포넌트에서 호출. 기존 Fighter/SquadMember 동작·이미지 크기·mirror를 깨지 않도록 불필요한 리팩터링 금지. 공통화 시 회귀 테스트 먼저.
-- [ ] T3 src/components/challenge/battle/battle-ready-card.tsx: GroupSide 및 others.slice(0,4) 경로를 다인 개인전에서 대체; team / solo / duel / free-for-all 분기. 3인 이상은 중앙 VS 제거. 기존 스코어/초대/프로필 동작 유지. 사용하지 않는 GroupSide 제거.
-- [ ] T4 src/components/challenge/battle/battle-ready-card.test.tsx: 기존 3인 GroupSide 테스트를 신규 요구로 교체하고 solo/duel/team/V1 테스트 모두 보존. 신규 다인 테스트 추가.
-- [ ] T5 src/components/challenge/challenge-detail.tsx: 기존 호출 조건과 props만 확인, 필수 아니면 수정하지 않음. 필요 시 CSS 토큰을 기존 스타일 파일에 제한적으로 추가. 신규 DB migration, RPC, 조회 정책, 패키지, 게임 엔진, 점수 계산 변경 금지.
+- [x] T0 baseline: 현재 main/배포 브랜치 확인; battle-ready-card.test.tsx 기존 테스트 실행. 3인/6인/10인 개인전 및 3:3 팀전 프리뷰 캡처. production DB에 테스트 참가자 생성 금지.
+- [x] T1 pure model(신규 제안 src/lib/domain/battle-lineup.ts + .test.ts): count/mode에 따른 layoutKind, 사용자 우선 정렬(나 + 나머지 기존 순서), readiness count, 모드 표시용 데이터. ID 고유성 보장, 입력 배열 mutate 금지, hook 없음. existing mode/props 활용; 불필요한 추상화라면 컴포넌트 내 순수 함수로 유지.
+- [x] T2 신규 src/components/challenge/battle/free-for-all-lineup.tsx 및 free-for-all-fighter.tsx(또는 공통 전신 캐릭터 primitive 추출): 카드·grid·scroll, 개별 hook은 자식 컴포넌트에서 호출. 기존 Fighter/SquadMember 동작·이미지 크기·mirror를 깨지 않도록 불필요한 리팩터링 금지. 공통화 시 회귀 테스트 먼저.
+- [x] T3 src/components/challenge/battle/battle-ready-card.tsx: GroupSide 및 others.slice(0,4) 경로를 다인 개인전에서 대체; team / solo / duel / free-for-all 분기. 3인 이상은 중앙 VS 제거. 기존 스코어/초대/프로필 동작 유지. 사용하지 않는 GroupSide 제거.
+- [x] T4 src/components/challenge/battle/battle-ready-card.test.tsx: 기존 3인 GroupSide 테스트를 신규 요구로 교체하고 solo/duel/team/V1 테스트 모두 보존. 신규 다인 테스트 추가.
+- [x] T5 src/components/challenge/challenge-detail.tsx: 기존 호출 조건과 props만 확인, 필수 아니면 수정하지 않음. 필요 시 CSS 토큰을 기존 스타일 파일에 제한적으로 추가. 신규 DB migration, RPC, 조회 정책, 패키지, 게임 엔진, 점수 계산 변경 금지.
 - [ ] T6 프리뷰 실기기 확인, CI/회귀 통과, 사용자 검수용 전후 이미지와 테스트 보고. 작은 독립 PR 생성; 승인 전 운영 배포 금지.
 
 ### 12.5 테스트 및 인수 기준
@@ -386,5 +386,19 @@ pnpm build
 - [캐릭터 조회/캐시](../../../src/lib/character-faces.ts)
 - [UserAvatar](../../../src/components/user-avatar.tsx)
 - [ChallengeDetail](../../../src/components/challenge/challenge-detail.tsx)
+
+### 12.7 구현 메모 — 계획과 다르게 간 곳 (2026-12-06)
+
+- **배치 규칙은 `src/lib/domain/battle-lineup.ts`** (인원수 → `waiting/duel/triple/quad/royale-grid/royale-scroll`, 나 먼저 정렬·중복 제거, 목표 설정 인원). 화면은 `src/components/challenge/battle/free-for-all-lineup.tsx`. `GroupSide`(동그라미 4개 + "N명과 대결")는 지웠다. 1명·2명·단체전 코드는 손대지 않았다. `challenge-detail.tsx`도 그대로다.
+- **3명 삼각형은 "나 위 가운데 + 둘 아래"로 했다**(§12.2가 허락한 단순화). 와이어프레임처럼 나를 아랫줄에 두면 읽는 순서(나 먼저)와 보이는 순서가 갈린다.
+- **헤더**: 3명 `TRIPLE BATTLE`, 4명 `QUAD BATTLE`, 5명 이상 `BATTLE ROYALE` + `FREE FOR ALL · 개인전 · N명`, 명단 아래 `탈락 없이 각자 점수로 순위를 겨뤄요`. 1명·2명·단체전은 `BATTLE READY` 그대로.
+- **칸 표시**: 전신 크기 3명 96px · 4명 84px · 5~6명 68px · 7명 이상 72px(칸 폭 88px). 나만 라임 테두리 + `YOU` + `(나)`. 상태는 `READY`/`준비 중` 글자 + 흐리게. 스크린리더용 이름은 `닉네임 프로필 보기, 목표 설정 완료|중`.
+- **7명 이상 가로 줄은 `w-0 min-w-full`이 필수다.** 없으면 줄의 원래 길이가 카드 폭 계산에 끼어 **카드 전체가 화면 밖으로 늘어난다**(개발 서버 375px·7명에서 실측, 단위 테스트로는 안 잡힌다). 지금은 페이지 폭 그대로, 줄만 넘친다.
+- **그림이 깨지면**(`onError`) 그 칸만 동그라미 아바타로 내려간다. 진화 단계를 모르면 처음부터 아바타.
+- **등장 연출**은 `gnd-battle-pop`(제자리에서 솟기, 360ms, 칸마다 45ms씩 최대 8칸까지만 늦춤 → 20명이어도 0.4초 안에 끝). reduced-motion이면 없음.
+- **페이지 단위 렌더링은 넣지 않았다** — 20명 실측에서 필요가 없었다(아래).
+- **확인 화면**: `/battle-ready-qa?n=1~40&ready=&team=1&unknown=1` (개발 서버 + `NEXT_PUBLIC_BATTLE_READY_QA=1`일 때만, 운영은 404 — `challenge-result-qa`와 같은 잠금). 실제 카드 부품에 예시 데이터를 넣고, 캐릭터 조회만 이 화면에서 가짜 답으로 바꿔 끼운다(운영 DB에 가짜 참가자를 만들지 않는다). 조회 횟수를 화면 위에 센다.
+- **개발 서버 확인 결과(2026-12-06)**: 1·2·3·4·5·6·7·10·20명 + 3:3 단체전, 폭 320/375/430px. 페이지 가로 넘침 0, 20명 전원 닿음(키보드 포커스로 20번째까지 스크롤), 카드 누르면 프로필 호출, 단계 모르는 사람 아바타. **캐릭터 조회는 20명이어도 1번(20명 한 묶음)**, 처음 화면에선 보이는 그림 8장만 받는다(나머지는 밀어서 보일 때 — lazy). 카드 안 요소 125개. 콘솔·서버 오류 0. 프레임/메모리 수치와 실기기는 [미검증].
+- **[미검증]**: 운영에 3명 이상 준비 중 개인전이 없어 실데이터 화면은 못 봤다(가짜 참가자를 만들지 않기로 함). 200% 글자 확대, 5명 사용성 점검, 실기기.
 
 **제품 원칙: 모든 개인전 참가자는 독립적인 경쟁자다. 내 캐릭터를 강조하되 상대를 한 팀처럼 묶지 않는다.**

@@ -338,8 +338,16 @@ main:has(> div > [data-testid="tab-backdrop"]) .fixed .bg-surface-2 {
 .gnd-battle-left { animation: gnd-battle-in-left 420ms ease-out both; }
 .gnd-battle-right { animation: gnd-battle-in-right 420ms ease-out 80ms both; }
 .gnd-battle-vs { transform: rotate(-8deg); animation: gnd-battle-vs 520ms cubic-bezier(.2,.9,.3,1.2) 260ms both; }
+/* 3명 이상 개인전(FREE FOR ALL, 2026-12-06) — 좌우 진영이 없으니 제자리에서 차례로 솟는다.
+   지연은 칸마다 인라인 style로 준다(최대 8칸까지만 늦춘다 — 20명이어도 0.4초 안에 다 선다). */
+@keyframes gnd-battle-pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.gnd-battle-pop { animation: gnd-battle-pop 360ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .gnd-battle-left,
   .gnd-battle-right,
-  .gnd-battle-vs { animation: none; }
+  .gnd-battle-vs,
+  .gnd-battle-pop { animation: none; }
 }

@@ -5,6 +5,13 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useCharacterLook } from "@/lib/character-faces";
 import type { GoalDraft } from "@/lib/challenge";
 import { buildGoalScorePreview } from "@/lib/domain/challenge-goal-preview";
+import {
+  BATTLE_MODE_LABEL,
+  battleLineupKind,
+  freeForAllOrder,
+  isFreeForAll,
+} from "@/lib/domain/battle-lineup";
+import { FreeForAllLineup } from "@/components/challenge/battle/free-for-all-lineup";
 import { formatMonthDay, inclusiveDays } from "@/lib/domain/challenge-time";
 import { characterSrc } from "@/lib/domain/character-variant";
 import type { ChallengeTeam, TeamAssignment } from "@/lib/team-challenge";
@@ -20,7 +27,8 @@ import { TEAM_COLOR } from "@/components/challenge/team/team-colors";
  *
  * ⚠️ **표현만 한다.** READY는 "목표를 저장했다"는 뜻뿐이다 — 새 DB 칸·이벤트가 없고, 시작 조건
  *    (목표 확인·팀 배정·시작일)은 아래 `시작 준비`·팀 구성 카드가 그대로 말한다. 시작 버튼을 여기 또 두지 않는다.
- * ⚠️ 가짜 상대를 만들지 않는다. 혼자면 빈 자리 + 초대, 3명 이상이면 특정 1명과의 대결처럼 보이지 않게 줄 세운다.
+ * ⚠️ 가짜 상대를 만들지 않는다. 혼자면 빈 자리 + 초대, 2명이면 1:1 VS,
+ *    3명 이상이면 모두가 각자의 전신 캐릭터로 서는 개인 난전(FREE FOR ALL, §12 — `free-for-all-lineup.tsx`).
  * ⚠️ 캐릭터는 GND 자체 진화 캐릭터(무쇠·하루)만 쓴다. 단계를 모르면 기존 동그라미 아바타로 내려간다.
  * ⚠️ 점수는 `buildGoalScorePreview`(= 점수 엔진)에서만 읽는다.
  */
@@ -136,10 +144,15 @@ export function BattleReadyCard({
   onProfile: (p: Profile) => void;
 }) {
   const periodDays = inclusiveDays(startDate, endDate);
-  const me = members.find((m) => m.id === userId) ?? null;
-  const others = members.filter((m) => m.id !== userId);
+  // 나 먼저, 나머지는 원래 순서, 같은 사람은 한 번만 (§12.2)
+  const lineup = freeForAllOrder(members, userId);
+  const me = lineup[0]?.id === userId ? lineup[0] : null;
+  const others = lineup.slice(1);
   const score = myBaseScore(myGoals, periodDays, scoringVersion);
   if (!me) return null;
+  // 단체전은 인원수로 고르지 않는다 — 팀 배치가 우선이다
+  const kind = team ? null : battleLineupKind(lineup.length);
+  const ffaKind = isFreeForAll(kind) ? kind : null;
 
   return (
     <section
@@ -155,14 +168,28 @@ export function BattleReadyCard({
       <div className="relative">
         <p className="text-center text-[10.5px] font-extrabold tracking-[0.2em] text-muted">GND CHALLENGE</p>
         <h2 className="text-center font-mono text-[24px] font-black italic tracking-wide text-accent">
-          BATTLE READY
+          {ffaKind ? BATTLE_MODE_LABEL[ffaKind] : "BATTLE READY"}
         </h2>
+        {ffaKind && (
+          // 모드 이름은 장식이다 — 개인전이라는 사실과 인원을 한국어로 같이 말한다
+          <p className="text-center text-[11px] font-extrabold tracking-wide text-text" data-testid="battle-ffa-mode">
+            FREE FOR ALL · 개인전 · {lineup.length}명
+          </p>
+        )}
         <p className="text-center text-[11.5px] text-muted">
           {formatMonthDay(startDate)} ~ {formatMonthDay(endDate)} · {periodDays}일
         </p>
 
         {team ? (
           <TeamLineup team={team} members={members} goalUserIds={goalUserIds} userId={userId} onProfile={onProfile} />
+        ) : ffaKind ? (
+          <FreeForAllLineup
+            kind={ffaKind}
+            lineup={lineup}
+            userId={userId}
+            goalUserIds={goalUserIds}
+            onProfile={onProfile}
+          />
         ) : (
           <div className="mt-2 flex items-stretch gap-1" data-testid="battle-lineup">
             <Fighter profile={me} side="left" ready={goalUserIds.has(me.id)} isMe onProfile={onProfile} />
@@ -175,7 +202,7 @@ export function BattleReadyCard({
                 isMe={false}
                 onProfile={onProfile}
               />
-            ) : others.length === 0 ? (
+            ) : (
               <div className="gnd-battle-right flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" data-testid="battle-empty-slot">
                 <span className="mb-1 grid h-20 w-20 place-items-center rounded-full border-2 border-dashed border-line text-[28px] text-faint">
                   ?
@@ -191,8 +218,6 @@ export function BattleReadyCard({
                   </button>
                 )}
               </div>
-            ) : (
-              <GroupSide others={others} goalUserIds={goalUserIds} onProfile={onProfile} />
             )}
           </div>
         )}
@@ -208,48 +233,6 @@ export function BattleReadyCard({
         )}
       </div>
     </section>
-  );
-}
-
-/** 3명 이상 개인전 — 나 vs 나머지 모두. 특정 1명과의 대결로 보이지 않게 작은 얼굴을 줄 세운다 */
-function GroupSide({
-  others,
-  goalUserIds,
-  onProfile,
-}: {
-  others: readonly Profile[];
-  goalUserIds: ReadonlySet<string>;
-  onProfile: (p: Profile) => void;
-}) {
-  const shown = others.slice(0, 4);
-  const rest = others.length - shown.length;
-  const ready = others.filter((o) => goalUserIds.has(o.id)).length;
-  return (
-    <div className="gnd-battle-right flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" data-testid="battle-group-side">
-      <div className="mb-1 grid grid-cols-2 gap-1.5">
-        {shown.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onProfile(o)}
-            aria-label={`${o.nickname} 프로필 보기`}
-            className={`rounded-full ${goalUserIds.has(o.id) ? "ring-2 ring-accent" : "opacity-60"}`}
-          >
-            <UserAvatar
-              userId={o.id}
-              src={o.avatar_url}
-              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-surface-2 text-lg"
-            />
-          </button>
-        ))}
-      </div>
-      <span className="text-center text-[13px] font-extrabold">
-        {others.length}명과 대결{rest > 0 ? ` (+${rest})` : ""}
-      </span>
-      <span className="rounded-full border border-line px-2 py-0.5 text-[10.5px] font-extrabold text-muted">
-        목표 설정 {ready}/{others.length}
-      </span>
-    </div>
   );
 }
 
