@@ -102,9 +102,15 @@ export function CreateChallengeFlow({
   onClose,
   onCreated,
   onSetGoal,
+  initialAudience = "public",
 }: {
   userId: string;
   todayKey: string;
+  /**
+   * "누구와"의 처음 선택 (2026-12-06). 빈 대결 대기실의 "친구 불러오기"는 `friends`로 연다 —
+   * 그래야 완료 화면의 대표 버튼이 친구 초대(링크 공유)가 된다. 다른 곳은 기본값(누구나 참여) 그대로.
+   */
+  initialAudience?: Audience;
   /** 만들기 전에 닫았다 (또는 완료 화면에서 ✕) — 만든 방이 있으면 그 id */
   onClose: (createdId: string | null) => void;
   /** 방이 만들어졌다 — 목록을 다시 읽을 때 쓴다 */
@@ -117,7 +123,7 @@ export function CreateChallengeFlow({
   const [startOffset, setStartOffset] = useState<number>(DEFAULT_START_OFFSET);
   const [showStart, setShowStart] = useState(false);
   const [customDates, setCustomDates] = useState<{ start: string; end: string } | null>(null);
-  const [audienceChoice, setAudience] = useState<Audience>("public");
+  const [audienceChoice, setAudience] = useState<Audience>(initialAudience);
   /*
     단체전 (Issue #35). ⚠️ 선택지는 서버가 "만들 수 있다"고 답한 사람에게만 보인다
     (`can_create_team_challenge`). 숨기는 것은 안내일 뿐 — 만드는 RPC가 다시 막는다.

@@ -3,6 +3,7 @@ import {
   SECTION_LABEL,
   challengeDayProgress,
   groupMyChallenges,
+  needsBattleLobby,
   primaryActionOf,
   sectionOf,
   type MyChallengeLike,
@@ -185,5 +186,31 @@ describe("challengeDayProgress — DAY 7 / 28", () => {
   it("시작일·종료일 당일도 기간 안이다", () => {
     expect(challengeDayProgress(start, start, end).day).toBe(1);
     expect(challengeDayProgress(end, start, end).day).toBe(28);
+  });
+});
+
+describe("needsBattleLobby — 지금 할 챌린지가 없으면 대결 로비 (2026-12-06)", () => {
+  it("챌린지가 하나도 없으면 띄운다", () => {
+    expect(needsBattleLobby([])).toBe(true);
+  });
+
+  it("종료한 챌린지만 있으면 띄운다 — 사용자 화면(트로피 목록만)", () => {
+    expect(needsBattleLobby([ch({ id: "a", status: "ended" }), ch({ id: "b", status: "ended" })])).toBe(true);
+  });
+
+  it("목표를 안 정해 빠진 것·취소된 것만 있어도 띄운다", () => {
+    expect(
+      needsBattleLobby([
+        ch({ id: "a", status: "active", myStatus: "dropped" }),
+        ch({ id: "b", status: "cancelled" }),
+      ]),
+    ).toBe(true);
+  });
+
+  it("진행 중·준비 중·초대받음이 하나라도 있으면 띄우지 않는다", () => {
+    const ended = ch({ id: "e", status: "ended" });
+    expect(needsBattleLobby([ended, ch({ id: "a", status: "active" })])).toBe(false);
+    expect(needsBattleLobby([ended, ch({ id: "s", status: "setup" })])).toBe(false);
+    expect(needsBattleLobby([ended, ch({ id: "i", status: "setup", myStatus: "invited" })])).toBe(false);
   });
 });

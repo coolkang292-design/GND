@@ -215,6 +215,26 @@ describe("누구와 — 기존 기능에 옮겨 담는다", () => {
     expect(screen.getByText(/초대 링크를 복사했어요/)).toBeTruthy();
   });
 
+  it("빈 대결 대기실의 친구 불러오기로 열면 처음부터 아는 사람끼리다 (initialAudience, 2026-12-06)", async () => {
+    render(
+      <CreateChallengeFlow
+        userId="me"
+        todayKey="2026-09-18"
+        initialAudience="friends"
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+        onSetGoal={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: /아는 사람끼리/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: /누구나 참여/ }).getAttribute("aria-checked")).toBe("false");
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    // 공개 모집을 켜지 않고, 완료 화면의 대표 버튼이 친구 초대다
+    expect(mocks.setChallengeDiscoverable).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "친구 초대하기" })).toBeTruthy();
+  });
+
   it("나 혼자 먼저 → 비공개로 바로 끝난다", async () => {
     renderFlow();
     fillName();

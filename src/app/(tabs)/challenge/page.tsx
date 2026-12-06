@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
 import { ChallengeDetail } from "@/components/challenge/challenge-detail";
 import { ChallengeManageSheet } from "@/components/challenge/challenge-manage-sheet";
 import { CreateChallengeFlow } from "@/components/challenge/create-challenge-flow";
@@ -60,7 +61,8 @@ import {
   type TeamAssignment,
 } from "@/lib/team-challenge";
 import { shareChallengeInvite, type ShareResult } from "@/lib/challenge-share";
-import { getMyGroups, getMyProfile } from "@/lib/crew";
+import { getCrewProfiles, getMyGroups, getMyProfile } from "@/lib/crew";
+import { needsBattleLobby, sectionOf } from "@/lib/domain/my-challenges";
 import { inviteShareMessage } from "@/lib/domain/challenge-invite";
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import type { PlanInput } from "@/lib/domain/challenge-report";
@@ -191,6 +193,12 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const [tab, setTab] = useState<"discover" | "mine" | null>(null);
   const [goalSheet, setGoalSheet] = useState<{ justJoined: boolean } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  /** 만들기 창의 "누구와" 처음 선택 — 빈 대결 대기실의 "친구 불러오기"만 friends로 연다 */
+  const [createAudience, setCreateAudience] = useState<"friends" | undefined>(undefined);
+  /** 빈 대결 대기실(NEXT BATTLE)의 내 이름·얼굴 */
+  const [myFace, setMyFace] = useState<{ nickname: string; avatar_url: string | null } | null>(null);
+  /** 빈 대결 대기실의 크루 줄. null = 아직 안 읽음(줄을 숨긴다) */
+  const [lobbyCrew, setLobbyCrew] = useState<LobbyCrewMember[] | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [share, setShare] = useState<ShareResult | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -374,6 +382,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
         setCompletedAts(sessions.map((s) => s.completedAt));
         setGroup(groups[0] ?? null);
         setTimeZone(profile?.timezone || resolveTimeZone());
+        setMyFace(profile ? { nickname: profile.nickname, avatar_url: profile.avatar_url } : null);
         setChallenges(myChallenges);
         setGoalChallengeIds(goalIds);
         setListLoadedKey(refreshKey);
@@ -387,6 +396,26 @@ function ChallengeScreen({ userId }: { userId: string }) {
       cancelled = true;
     };
   }, [userId, refreshKey, showToast]);
+
+  // 빈 대결 대기실 (2026-12-06, 계획서 `2026-12-06-challenge-empty-battle-lobby.md` P0).
+  // 지금 할 챌린지(진행·준비·초대)가 없으면 `내 챌린지` 맨 위에 NEXT BATTLE을 세운다.
+  // ⚠️ 목록을 한 번이라도 다 읽은 뒤에만 판단한다 — 읽기 전 빈 배열을 "챌린지 없음"으로 읽으면 크루를 헛되이 읽는다
+  const showLobby = listLoadedKey >= 0 && needsBattleLobby(challenges);
+  const endedCount = challenges.filter((c) => sectionOf(c) === "ended").length;
+  useEffect(() => {
+    // 크루는 로비가 필요할 때만, 한 번만 읽는다. 실패하면 크루 줄만 숨긴다(빈 배열) — 로비는 그대로 선다
+    if (!showLobby || lobbyCrew !== null) return;
+    let cancelled = false;
+    void getCrewProfiles(userId)
+      .then((list) => list.map((p) => ({ id: p.id, nickname: p.nickname, avatar_url: p.avatar_url })))
+      .catch(() => [] as LobbyCrewMember[])
+      .then((list) => {
+        if (!cancelled) setLobbyCrew(list);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showLobby, lobbyCrew, userId]);
 
   const challenge = challenges.find((c) => c.id === openId) ?? null;
   // 선택 번호와 상세 정보의 주인이 다르면 화면에 그리지 않는다 — 한 프레임에도
@@ -905,31 +934,34 @@ function ChallengeScreen({ userId }: { userId: string }) {
               }}
               emptyAction={createButton}
             />
-          ) : challenges.length === 0 ? (
-            <section className="rounded-card border border-line bg-surface p-6 text-center shadow-card">
-              <p className="text-sm font-bold">아직 참여한 챌린지가 없어요</p>
-              <p className="mt-1 text-xs text-muted">
-                친구와 같이 하거나, 모집 중인 챌린지에 참여해 보세요
-              </p>
-              <div className="mt-3 flex flex-col items-center gap-2">
-                {createButton}
-                <button
-                  type="button"
-                  onClick={() => setTab("discover")}
-                  className="text-[13px] font-bold text-accent"
-                >
-                  모집 중인 챌린지 둘러보기 ›
-                </button>
-              </div>
-            </section>
           ) : (
-            <MyChallengeList
-              challenges={challenges}
-              goalChallengeIds={goalChallengeIds}
-              todayKey={todayKey}
-              onOpen={(id) => openDetail(id)}
-              onSetGoal={(id) => openDetail(id, "1")}
-            />
+            <div className="flex flex-col gap-4">
+              {showLobby && (
+                // 챌린지 0개일 때의 옛 빈 카드("아직 참여한 챌린지가 없어요")를 대신한다
+                <BattleLobbyCard
+                  userId={userId}
+                  myNickname={myFace?.nickname ?? "나"}
+                  myAvatarUrl={myFace?.avatar_url ?? null}
+                  crew={lobbyCrew}
+                  discoverCount={discoverItems.length}
+                  endedCount={endedCount}
+                  onInvite={() => {
+                    setCreateAudience("friends");
+                    setCreateOpen(true);
+                  }}
+                  onDiscover={() => setTab("discover")}
+                />
+              )}
+              {challenges.length > 0 && (
+                <MyChallengeList
+                  challenges={challenges}
+                  goalChallengeIds={goalChallengeIds}
+                  todayKey={todayKey}
+                  onOpen={(id) => openDetail(id)}
+                  onSetGoal={(id) => openDetail(id, "1")}
+                />
+              )}
+            </div>
           )}
         </div>
       )}
@@ -967,6 +999,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
         <CreateChallengeFlow
           userId={userId}
           todayKey={todayKey}
+          initialAudience={createAudience}
           onCreated={() => {
             // ⚠️ 여기서 reload()해도 초대가 닫히지 않는다 — 시작일이 최소 내일이라
             //    autostart가 이 방을 건드리지 않는다(`challengePeriodFor`).
@@ -974,10 +1007,12 @@ function ChallengeScreen({ userId }: { userId: string }) {
           }}
           onClose={(createdId) => {
             setCreateOpen(false);
+            setCreateAudience(undefined);
             if (createdId) openDetail(createdId);
           }}
           onSetGoal={(id) => {
             setCreateOpen(false);
+            setCreateAudience(undefined);
             openDetail(id, "1");
           }}
         />

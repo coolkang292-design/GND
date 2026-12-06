@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   savePendingChallengeInvite: vi.fn(),
   clearPendingChallengeInvite: vi.fn(),
   getCompletedSessions: vi.fn(),
+  getCrewProfiles: vi.fn(),
   rpc: vi.fn(),
 }));
 
@@ -45,6 +46,7 @@ vi.mock("@/components/auth-provider", () => ({
 vi.mock("@/lib/crew", () => ({
   getMyGroups: mocks.getMyGroups,
   getMyProfile: mocks.getMyProfile,
+  getCrewProfiles: mocks.getCrewProfiles,
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -248,6 +250,7 @@ beforeEach(() => {
     updated_at: "2026-07-01T00:00:00Z",
   });
   mocks.getMyChallenges.mockResolvedValue([oldChallenge, newChallenge]);
+  mocks.getCrewProfiles.mockResolvedValue([]);
   mocks.getChallengeParticipantProfiles.mockImplementation(
     async (challengeId: string) => {
       if (challengeId === oldChallenge.id) {
@@ -389,6 +392,9 @@ describe("ChallengePage 목록", () => {
     ).toBe("true");
     // 옛 칩(`새 챌린지준비 중`)이 없다 — 제거는 부정 확인이 증거다
     expect(screen.queryByRole("button", { name: /새 챌린지준비 중/ })).toBeNull();
+    // 지금 할 챌린지가 있으면 빈 대결 대기실은 없다
+    expect(screen.queryByTestId("battle-lobby-card")).toBeNull();
+    expect(mocks.getCrewProfiles).not.toHaveBeenCalled();
   });
 
   it("챌린지가 하나도 없으면 '둘러보기'부터 — 만들기도 바로 보인다", async () => {
@@ -425,6 +431,74 @@ describe("ChallengePage 목록", () => {
     fireEvent.click(screen.getByRole("button", { name: "챌린지 목록으로" }));
     await screen.findByRole("region", { name: "준비 중" });
     expect(window.location.search).toBe("");
+  });
+});
+
+/**
+ * 빈 대결 대기실 NEXT BATTLE (2026-12-06, 계획서 `2026-12-06-challenge-empty-battle-lobby.md` P0).
+ * 진행·준비·초대 챌린지가 없으면 `내 챌린지` 맨 위에 선다. 종료 목록은 그 아래 그대로다.
+ */
+describe("ChallengePage 빈 대결 대기실", () => {
+  const ended = {
+    ...challenge("challenge-done", "끝난 챌린지", "2026-06-01T00:00:00Z"),
+    status: "ended" as const,
+    start_date: "2026-06-01",
+    end_date: "2026-06-28",
+  };
+
+  it("종료만 있으면 대기실이 맨 위에 서고, 종료 목록은 그 아래 그대로다", async () => {
+    mocks.getMyChallenges.mockResolvedValue([ended]);
+    mocks.getCrewProfiles.mockResolvedValue([
+      { id: "c1", nickname: "크루1", avatar_url: null },
+      { id: "c2", nickname: "크루2", avatar_url: null },
+    ]);
+    render(<ChallengePage />);
+
+    const lobby = await screen.findByTestId("battle-lobby-card");
+    expect(within(lobby).getByRole("heading", { name: "NEXT BATTLE" })).toBeTruthy();
+    expect(within(lobby).getByText("예전 참가자")).toBeTruthy();
+    expect(within(lobby).getByText("지난 챌린지 1개 · 아래에서 결과 보기")).toBeTruthy();
+    expect(await within(lobby).findByText("내 크루 2명")).toBeTruthy();
+    expect(mocks.getCrewProfiles).toHaveBeenCalledWith("old-user");
+    // 종료 카드는 그대로 남는다
+    expect(screen.getByText("끝난 챌린지")).toBeTruthy();
+    // 모집 중인 챌린지가 0개면 막다른 둘러보기 링크를 숨긴다
+    expect(within(lobby).queryByRole("button", { name: /둘러보기/ })).toBeNull();
+  });
+
+  it("챌린지가 0개면 옛 빈 카드 대신 대기실이 선다 — 옛 문구는 없어졌다", async () => {
+    mocks.getMyChallenges.mockResolvedValue([]);
+    render(<ChallengePage />);
+    await screen.findByText("지금은 모집 중인 챌린지가 없어요");
+    fireEvent.click(screen.getByRole("tab", { name: "내 챌린지" }));
+
+    expect(await screen.findByTestId("battle-lobby-card")).toBeTruthy();
+    expect(screen.queryByText("아직 참여한 챌린지가 없어요")).toBeNull();
+    expect(screen.queryByText(/지난 챌린지/)).toBeNull();
+  });
+
+  it("크루를 못 읽어도 대기실은 서고 크루 줄만 숨긴다", async () => {
+    mocks.getMyChallenges.mockResolvedValue([ended]);
+    mocks.getCrewProfiles.mockRejectedValue(new Error("network"));
+    render(<ChallengePage />);
+
+    const lobby = await screen.findByTestId("battle-lobby-card");
+    await waitFor(() => expect(mocks.getCrewProfiles).toHaveBeenCalled());
+    expect(within(lobby).queryByTestId("lobby-crew")).toBeNull();
+    expect(within(lobby).getByRole("button", { name: "친구 불러오기" })).toBeTruthy();
+  });
+
+  it("친구 불러오기는 만들기 창을 '아는 사람끼리'로 연다 — ＋ 만들기는 그대로 '누구나 참여'", async () => {
+    mocks.getMyChallenges.mockResolvedValue([ended]);
+    render(<ChallengePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "친구 불러오기" }));
+    expect(screen.getByRole("radio", { name: /아는 사람끼리/ }).getAttribute("aria-checked")).toBe("true");
+
+    // 닫고 ＋ 만들기로 다시 열면 기본값으로 돌아온다
+    fireEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "만들기" }));
+    expect(screen.getByRole("radio", { name: /누구나 참여/ }).getAttribute("aria-checked")).toBe("true");
   });
 });
 

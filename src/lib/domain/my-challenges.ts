@@ -48,6 +48,20 @@ export function sectionOf(c: MyChallengeLike): MySection | null {
   return "ended";
 }
 
+/**
+ * 대결 로비(빈 상태)를 띄울까 — **지금 할 챌린지가 없을 때** (2026-12-06, 계획서
+ * `2026-12-06-challenge-empty-battle-lobby.md` §3).
+ *
+ * 진행 중·준비 중·초대받음 칸이 하나도 없으면 참이다. 종료만 있는 사람(트로피 목록만 보던 화면),
+ * 목표를 안 정해 빠진 것·취소된 것만 있는 사람도 여기 든다. 초대받은 게 있으면 수락이 먼저라 띄우지 않는다.
+ */
+export function needsBattleLobby(list: readonly MyChallengeLike[]): boolean {
+  return !list.some((c) => {
+    const s = sectionOf(c);
+    return s === "active" || s === "setup" || s === "invited";
+  });
+}
+
 /** 칸 안의 순서 — 규칙이 없으면 조회할 때마다 순서가 바뀐다 */
 function compareIn(section: MySection) {
   return (a: MyChallengeLike, b: MyChallengeLike) => {
