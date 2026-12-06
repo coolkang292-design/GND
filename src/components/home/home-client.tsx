@@ -433,6 +433,7 @@ export function HomeClient() {
         challenges={challenges}
         timeZone={timeZone}
         score={challengeScore}
+        userId={userId}
       />
 
       {/* ⚠️ **성장·스트릭·주간 통계 카드가 2026-08-21에 여기서 사라졌다.**

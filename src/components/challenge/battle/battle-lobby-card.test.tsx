@@ -101,21 +101,41 @@ describe("BattleLobbyCard", () => {
     expect(screen.queryByTestId("lobby-crew")).toBeNull();
   });
 
-  it("크루는 최대 5명 얼굴 + 나머지 +N, 상대·VS로 부르지 않는다", () => {
+  it("크루는 전원 얼굴로 보이고, 상대·VS로 부르지 않는다", () => {
     renderCard({ crew: crewOf(8) });
     const row = screen.getByTestId("lobby-crew");
     expect(within(row).getByText("내 크루 8명")).toBeTruthy();
-    expect(within(row).getByText("같이 할 수 있어요")).toBeTruthy();
-    expect(row.querySelectorAll('[data-testid="lobby-crew-face"]').length).toBe(5);
-    expect(within(row).getByText("+3")).toBeTruthy();
+    expect(within(row).getByText("눌러서 같이 할 사람 고르기")).toBeTruthy();
+    expect(row.querySelectorAll('[data-testid="lobby-crew-face"]').length).toBe(8);
     expect(row.textContent).not.toMatch(/VS|상대/);
   });
 
-  it("크루 5명 이하는 전부 보이고 +N이 없다", () => {
-    renderCard({ crew: crewOf(3) });
-    const row = screen.getByTestId("lobby-crew");
-    expect(row.querySelectorAll('[data-testid="lobby-crew-face"]').length).toBe(3);
-    expect(within(row).queryByText(/^\+\d/)).toBeNull();
+  it("아무도 안 고르고 누르면 빈 목록으로 onInvite (만들기만 연다)", () => {
+    const { onInvite } = renderCard({ crew: crewOf(3) });
+    fireEvent.click(screen.getByRole("button", { name: "친구 불러오기" }));
+    expect(onInvite).toHaveBeenCalledWith([]);
+  });
+
+  it("크루를 눌러 고르면 버튼에 인원이 붙고, 고른 사람만 크루 순서대로 넘긴다", () => {
+    const { onInvite } = renderCard({ crew: crewOf(4) });
+    fireEvent.click(screen.getByRole("button", { name: "크루2 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "크루0 고르기" }));
+    expect(screen.getByRole("button", { name: "크루0 고름" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("2명 골랐어요")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "친구 불러오기 (2명)" }));
+    expect(onInvite).toHaveBeenCalledWith([
+      { id: "c0", nickname: "크루0", avatar_url: null },
+      { id: "c2", nickname: "크루2", avatar_url: null },
+    ]);
+  });
+
+  it("한 번 더 누르면 고르기가 풀린다", () => {
+    const { onInvite } = renderCard({ crew: crewOf(2) });
+    fireEvent.click(screen.getByRole("button", { name: "크루1 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "크루1 고름" }));
+    expect(screen.getByRole("button", { name: "크루1 고르기" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "친구 불러오기" }));
+    expect(onInvite).toHaveBeenCalledWith([]);
   });
 
   it("모집 중인 챌린지가 0개면 둘러보기 링크를 숨긴다 (막다른 길 금지)", () => {

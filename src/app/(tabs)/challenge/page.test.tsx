@@ -397,15 +397,18 @@ describe("ChallengePage 목록", () => {
     expect(mocks.getCrewProfiles).not.toHaveBeenCalled();
   });
 
-  it("챌린지가 하나도 없으면 '둘러보기'부터 — 만들기도 바로 보인다", async () => {
+  it("챌린지가 하나도 없어도 '내 챌린지'부터 — 빈 대결 대기실이 서고 만들기도 바로 보인다 (2026-12-06)", async () => {
     mocks.getMyChallenges.mockResolvedValue([]);
     render(<ChallengePage />);
 
-    expect(await screen.findByText("지금은 모집 중인 챌린지가 없어요")).toBeTruthy();
+    expect(await screen.findByTestId("battle-lobby-card")).toBeTruthy();
     expect(
-      screen.getByRole("tab", { name: "둘러보기" }).getAttribute("aria-selected"),
+      screen.getByRole("tab", { name: "내 챌린지" }).getAttribute("aria-selected"),
     ).toBe("true");
     expect(screen.getByRole("button", { name: "만들기" })).toBeTruthy();
+    // 둘러보기 탭으로 가면 예전처럼 빈 모집 안내와 만들기 버튼이 있다
+    fireEvent.click(screen.getByRole("tab", { name: "둘러보기" }));
+    expect(await screen.findByText("지금은 모집 중인 챌린지가 없어요")).toBeTruthy();
     expect(screen.getByRole("button", { name: "챌린지 만들기" })).toBeTruthy();
   });
 
@@ -469,8 +472,6 @@ describe("ChallengePage 빈 대결 대기실", () => {
   it("챌린지가 0개면 옛 빈 카드 대신 대기실이 선다 — 옛 문구는 없어졌다", async () => {
     mocks.getMyChallenges.mockResolvedValue([]);
     render(<ChallengePage />);
-    await screen.findByText("지금은 모집 중인 챌린지가 없어요");
-    fireEvent.click(screen.getByRole("tab", { name: "내 챌린지" }));
 
     expect(await screen.findByTestId("battle-lobby-card")).toBeTruthy();
     expect(screen.queryByText("아직 참여한 챌린지가 없어요")).toBeNull();
@@ -499,6 +500,23 @@ describe("ChallengePage 빈 대결 대기실", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "만들기" }));
     expect(screen.getByRole("radio", { name: /누구나 참여/ }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("크루를 골라 부르면 만들기 창이 누구에게 초대가 가는지 말한다 — 닫으면 고른 사람은 비워진다", async () => {
+    mocks.getMyChallenges.mockResolvedValue([ended]);
+    mocks.getCrewProfiles.mockResolvedValue([
+      { id: "c1", nickname: "크루1", avatar_url: null },
+      { id: "c2", nickname: "크루2", avatar_url: null },
+    ]);
+    render(<ChallengePage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "크루2 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "친구 불러오기 (1명)" }));
+    expect(screen.getByTestId("create-invitees-hint").textContent).toBe("만들면 크루2님에게 초대 알림을 보내요");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "만들기" }));
+    expect(screen.queryByTestId("create-invitees-hint")).toBeNull();
   });
 });
 

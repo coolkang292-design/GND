@@ -12,7 +12,7 @@ import { useAuth } from "@/components/auth-provider";
 import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
 import { ChallengeDetail } from "@/components/challenge/challenge-detail";
 import { ChallengeManageSheet } from "@/components/challenge/challenge-manage-sheet";
-import { CreateChallengeFlow } from "@/components/challenge/create-challenge-flow";
+import { CreateChallengeFlow, type ChallengeInvitee } from "@/components/challenge/create-challenge-flow";
 import { GoalSetupFlow } from "@/components/challenge/goal-setup-flow";
 import { MyChallengeList } from "@/components/challenge/my-challenge-list";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
@@ -195,6 +195,8 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const [createOpen, setCreateOpen] = useState(false);
   /** 만들기 창의 "누구와" 처음 선택 — 빈 대결 대기실의 "친구 불러오기"만 friends로 연다 */
   const [createAudience, setCreateAudience] = useState<"friends" | undefined>(undefined);
+  /** 빈 대결 대기실에서 고른 크루 — 방을 만든 직후 앱 안에서 초대한다(P1) */
+  const [createInvitees, setCreateInvitees] = useState<ChallengeInvitee[]>([]);
   /** 빈 대결 대기실(NEXT BATTLE)의 내 이름·얼굴 */
   const [myFace, setMyFace] = useState<{ nickname: string; avatar_url: string | null } | null>(null);
   /** 빈 대결 대기실의 크루 줄. null = 아직 안 읽음(줄을 숨긴다) */
@@ -785,7 +787,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
     return <p className="pt-10 text-center text-sm text-muted">불러오는 중…</p>;
   }
 
-  const activeTab = tab ?? (challenges.length > 0 ? "mine" : "discover");
+  // 2026-12-06: 늘 `내 챌린지`부터. 예전엔 챌린지가 0개면 `둘러보기`부터 열었는데(빈 목록 대신),
+  // 이제 0개면 빈 대결 대기실(NEXT BATTLE)이 서고, 모집 중인 챌린지가 있으면 그 카드가 둘러보기로 이어 준다.
+  // 모집이 0개일 때 `둘러보기`부터 열면 빈 목록만 보이는 막다른 길이었다.
+  const activeTab = tab ?? "mine";
   const createButton = (
     <button
       type="button"
@@ -945,8 +950,9 @@ function ChallengeScreen({ userId }: { userId: string }) {
                   crew={lobbyCrew}
                   discoverCount={discoverItems.length}
                   endedCount={endedCount}
-                  onInvite={() => {
+                  onInvite={(picked) => {
                     setCreateAudience("friends");
+                    setCreateInvitees(picked.map((p) => ({ id: p.id, nickname: p.nickname })));
                     setCreateOpen(true);
                   }}
                   onDiscover={() => setTab("discover")}
@@ -1000,6 +1006,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
           userId={userId}
           todayKey={todayKey}
           initialAudience={createAudience}
+          invitees={createInvitees}
           onCreated={() => {
             // ⚠️ 여기서 reload()해도 초대가 닫히지 않는다 — 시작일이 최소 내일이라
             //    autostart가 이 방을 건드리지 않는다(`challengePeriodFor`).
@@ -1008,11 +1015,13 @@ function ChallengeScreen({ userId }: { userId: string }) {
           onClose={(createdId) => {
             setCreateOpen(false);
             setCreateAudience(undefined);
+            setCreateInvitees([]);
             if (createdId) openDetail(createdId);
           }}
           onSetGoal={(id) => {
             setCreateOpen(false);
             setCreateAudience(undefined);
+            setCreateInvitees([]);
             openDetail(id, "1");
           }}
         />

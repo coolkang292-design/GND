@@ -13,17 +13,10 @@ import {
 // isSearchable 게이트가 있어 빈 입력은 조회 없이 null이 된다.
 import { searchProfileByNickname } from "@/lib/crew-link";
 import { challengeInviteUrl } from "@/lib/domain/challenge-invite";
+import { inviteError } from "@/lib/challenge-errors";
 
-/** invite_to_challenge의 오류 코드를 사람 말로 */
-export function inviteError(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String(e);
-  if (msg.includes("already_invited")) return "이미 초대했거나 참가 중이에요";
-  if (msg.includes("not_host")) return "방장만 초대할 수 있어요";
-  if (msg.includes("self_invite")) return "본인은 초대할 수 없어요";
-  if (msg.includes("target_not_found")) return "그 닉네임을 찾지 못했어요";
-  if (msg.includes("invalid_status")) return "시작한 챌린지에는 초대할 수 없어요";
-  return `초대 실패: ${msg}`;
-}
+// invite_to_challenge 오류 문구는 `@/lib/challenge-errors`로 옮겼다(2026-12-06) — 만들기 흐름도 같이 쓴다
+export { inviteError };
 
 /**
  * 챌린지 초대 — 닉네임으로 찾아 초대한다.

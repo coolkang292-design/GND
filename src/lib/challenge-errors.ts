@@ -83,3 +83,17 @@ export function teamErrorMessage(msg: string): string | null {
   if (msg.includes("not_joined")) return "참가한 사람만 팀에 넣을 수 있어요";
   return null;
 }
+
+/**
+ * invite_to_challenge의 오류 코드를 사람 말로. 닉네임 초대 시트와 빈 대결 대기실의 크루 바로 초대
+ * (만들기 흐름, 2026-12-06)가 같이 쓴다 — `invite-sheet.tsx`에서 옮겼다.
+ */
+export function inviteError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg.includes("already_invited")) return "이미 초대했거나 참가 중이에요";
+  if (msg.includes("not_host")) return "방장만 초대할 수 있어요";
+  if (msg.includes("self_invite")) return "본인은 초대할 수 없어요";
+  if (msg.includes("target_not_found")) return "그 닉네임을 찾지 못했어요";
+  if (msg.includes("invalid_status")) return "시작한 챌린지에는 초대할 수 없어요";
+  return `초대 실패: ${msg}`;
+}

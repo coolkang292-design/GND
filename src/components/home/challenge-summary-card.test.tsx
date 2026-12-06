@@ -2,6 +2,14 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// 작은 대기실(2026-12-06)이 내 진화 단계를 묻는다 — 서버에 묻지 않게 막는다
+const looks = vi.hoisted(() => new Map<string, { stage: number; variant: "male" | "female" }>());
+vi.mock("@/lib/character-faces", () => ({
+  useCharacterFace: () => null,
+  useCharacterLook: (id: string | null | undefined) => (id ? (looks.get(id) ?? null) : null),
+}));
+
 import { ChallengeSummaryCard } from "./challenge-summary-card";
 import type { MyChallenge, MyChallengeScore } from "@/lib/challenge";
 
@@ -209,6 +217,55 @@ describe("ChallengeSummaryCard — 진행률·종합점수", () => {
  * 올라간다는 마케팅 문구로 표시".
  */
 describe("ChallengeSummaryCard — 챌린지가 없을 때", () => {
+  /**
+   * 2026-12-06 빈 대결 대기실 P2 — 지금 할 챌린지(진행·준비·초대)가 하나도 없으면
+   * 권유 문구 대신 작은 NEXT BATTLE 대기실이 서고, 누르면 챌린지 탭(큰 대기실)으로 간다.
+   */
+  function renderWithUser(challenges: MyChallenge[]) {
+    return render(<ChallengeSummaryCard challenges={challenges} timeZone={KST} score={null} userId="me" />);
+  }
+
+  it("챌린지가 0개면 작은 NEXT BATTLE 대기실이 서고 챌린지 탭으로 보낸다 — 옛 권유 문구는 없다", () => {
+    renderWithUser([]);
+    const lobby = screen.getByTestId("home-battle-lobby");
+    expect(lobby.textContent).toContain("NEXT BATTLE");
+    expect(lobby.textContent).toContain("친구 불러오기");
+    expect(lobby.querySelector("a")?.getAttribute("href")).toBe("/challenge");
+    expect(screen.queryByText("혼자보다 같이가 더 오래 갑니다")).toBeNull();
+  });
+
+  it("종료한 챌린지만 있어도 대기실이다", () => {
+    renderWithUser([challengeOf({ status: "ended" })]);
+    expect(screen.getByTestId("home-battle-lobby")).toBeTruthy();
+  });
+
+  it("준비 중이나 초대받은 챌린지가 있으면 대기실 대신 예전 권유 카드 — 그쪽이 먼저다", () => {
+    renderWithUser([challengeOf({ status: "setup" })]);
+    expect(screen.queryByTestId("home-battle-lobby")).toBeNull();
+    expect(screen.getByText("혼자보다 같이가 더 오래 갑니다")).toBeTruthy();
+    cleanup();
+    renderWithUser([challengeOf({ status: "setup", myStatus: "invited" })]);
+    expect(screen.queryByTestId("home-battle-lobby")).toBeNull();
+  });
+
+  it("진행 중이면 대기실이 아니라 요약 카드다", () => {
+    renderWithUser([challengeOf()]);
+    expect(screen.queryByTestId("home-battle-lobby")).toBeNull();
+    expect(screen.getByText("8월 챌린지")).toBeTruthy();
+  });
+
+  it("내 진화 캐릭터가 있으면 그림, 없으면 아바타", () => {
+    looks.set("me", { stage: 2, variant: "female" });
+    const { container } = renderWithUser([]);
+    expect(container.querySelector('[data-testid="home-lobby-me"] img')?.getAttribute("src") ?? "").toContain("char-2");
+    looks.clear();
+  });
+
+  it("대기실도 지어낸 통계를 적지 않는다", () => {
+    const { container } = renderWithUser([]);
+    expect(container.textContent ?? "").not.toMatch(/\d+\s*(배|%)/);
+  });
+
   it("함께하기를 권하고 챌린지 탭으로 보낸다", () => {
     renderCard([]);
     expect(screen.getByText("혼자보다 같이가 더 오래 갑니다")).toBeTruthy();

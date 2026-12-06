@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
+import { HomeBattleLobby } from "@/components/home/home-battle-lobby";
+import { needsBattleLobby } from "@/lib/domain/my-challenges";
 import { challengeDday } from "@/lib/domain/challenge-time";
 import { pickPrimaryRow } from "@/lib/domain/challenge-room";
 import { KING_DAYS } from "@/lib/domain/viewing-pass";
@@ -31,6 +33,7 @@ export function ChallengeSummaryCard({
   challenges,
   timeZone,
   score,
+  userId,
 }: {
   /** 조회 전이면 `null` — 그동안 아무것도 그리지 않는다(빈 상태가 깜빡이지 않게) */
   challenges: MyChallenge[] | null;
@@ -42,6 +45,11 @@ export function ChallengeSummaryCard({
    * ⚠️ 여기서 다시 계산하지 마라. 홈과 탭이 다른 숫자를 말하게 된다.
    */
   score: MyChallengeScore | null;
+  /**
+   * 내 id — 지금 할 챌린지(진행·준비·초대)가 하나도 없으면 작은 NEXT BATTLE 대기실을 그리는 데 쓴다
+   * (2026-12-06, 빈 대결 대기실 P2). 없으면 예전 권유 카드로 내려간다.
+   */
+  userId?: string | null;
 }) {
   // ⚠️ 조회 전에 빈 상태를 그리면, 챌린지가 있는 사람에게도 "챌린지를 시작해
   //    보세요"가 한 번 번쩍이고 요약으로 바뀐다.
@@ -56,7 +64,11 @@ export function ChallengeSummaryCard({
   );
   const challenge = pickPrimaryRow(active);
 
-  if (!challenge) return <NoChallengeCard />;
+  if (!challenge) {
+    // 준비 중·초대받은 챌린지가 있으면 그쪽이 먼저라 대기실 대신 예전 권유 카드를 둔다
+    // (챌린지 탭과 같은 판단 — `needsBattleLobby`)
+    return userId && needsBattleLobby(challenges) ? <HomeBattleLobby userId={userId} /> : <NoChallengeCard />;
+  }
 
   /**
    * 대표 말고 더 있는 진행 중 챌린지 수 (2026-08-13 사용자 확정).

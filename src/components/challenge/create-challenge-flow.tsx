@@ -13,11 +13,12 @@ import { uploadRecruitPhoto } from "@/lib/avatar";
 import { recordFunnelEvent } from "@/lib/analytics-events";
 import {
   createChallengeRoom,
+  inviteToChallenge,
   setChallengeDiscoverable,
   setChallengeLiveRanking,
   setChallengeRecruitImage,
 } from "@/lib/challenge";
-import { errorMessage } from "@/lib/challenge-errors";
+import { errorMessage, inviteError } from "@/lib/challenge-errors";
 import { canCreateTeamChallenge, createTeamChallengeRoom } from "@/lib/team-challenge";
 import {
   isLocalOnlyUrl,
@@ -39,6 +40,17 @@ import type { Challenge } from "@/lib/types";
 
 /** 이름 칸 상한. DB는 40자(`challenges_name_check`)지만 카드 한 줄에 맞게 시안대로 20자 */
 export const NAME_MAX = 20;
+
+/** 크루 바로 초대 대상 (빈 대결 대기실에서 고른 사람) */
+export type ChallengeInvitee = { id: string; nickname: string };
+
+/** `스칼레또, 아라짱, 민수 외 2명` — 완료·안내 문구용 */
+export function inviteeNames(list: readonly { nickname: string }[], max = 3): string {
+  const head = list.slice(0, max).map((p) => p.nickname).join(", ");
+  return list.length > max ? `${head} 외 ${list.length - max}명` : head;
+}
+
+const NO_INVITEES: readonly ChallengeInvitee[] = [];
 
 export type Audience = "public" | "friends" | "solo";
 
@@ -103,6 +115,7 @@ export function CreateChallengeFlow({
   onCreated,
   onSetGoal,
   initialAudience = "public",
+  invitees = NO_INVITEES,
 }: {
   userId: string;
   todayKey: string;
@@ -111,6 +124,12 @@ export function CreateChallengeFlow({
    * 그래야 완료 화면의 대표 버튼이 친구 초대(링크 공유)가 된다. 다른 곳은 기본값(누구나 참여) 그대로.
    */
   initialAudience?: Audience;
+  /**
+   * 방을 만든 **직후** 앱 안에서 초대할 크루 (2026-12-06, 빈 대결 대기실 P1). 사람마다
+   * `invite_to_challenge`를 불러 상대에게 초대 알림이 간다. 사용자가 대기실에서 직접 고른 사람뿐이다 —
+   * 자동으로 채우지 않는다. 일부가 실패해도 방은 되돌리지 않고, 보낸 사람·못 보낸 사람을 그대로 말한다.
+   */
+  invitees?: readonly ChallengeInvitee[];
   /** 만들기 전에 닫았다 (또는 완료 화면에서 ✕) — 만든 방이 있으면 그 id */
   onClose: (createdId: string | null) => void;
   /** 방이 만들어졌다 — 목록을 다시 읽을 때 쓴다 */
@@ -165,6 +184,9 @@ export function CreateChallengeFlow({
     team: boolean;
     /** 사진을 골랐는데 못 적었다 — 완료 화면에서 말한다 */
     imageFailed: boolean;
+    /** 크루 바로 초대 결과 (`invitees`가 없으면 둘 다 빈 배열) */
+    invited: ChallengeInvitee[];
+    inviteFailed: { nickname: string; reason: string }[];
   } | null>(null);
   const [share, setShare] = useState<ShareResult | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
@@ -283,12 +305,26 @@ export function CreateChallengeFlow({
           liveSaved = false;
         }
       }
+      // 크루 바로 초대 — 방이 생긴 뒤에야 할 수 있다. 한 명씩 보낸다(서버가 방 행을 잠그므로
+      // 한꺼번에 보내도 빨라지지 않는다). 실패해도 **방은 되돌리지 않는다** — 위와 같은 규칙.
+      const invited: ChallengeInvitee[] = [];
+      const inviteFailed: { nickname: string; reason: string }[] = [];
+      for (const p of invitees) {
+        try {
+          await inviteToChallenge(ch.id, p.id);
+          invited.push(p);
+        } catch (e) {
+          inviteFailed.push({ nickname: p.nickname, reason: inviteError(e) });
+        }
+      }
       setCreated({
         challenge: { ...ch, discoverable: recruit === "open", live_ranking: liveSaved },
         audience,
         recruit,
         team: isTeam,
         imageFailed,
+        invited,
+        inviteFailed,
       });
       onCreated(ch);
     } catch (e) {
@@ -370,6 +406,34 @@ export function CreateChallengeFlow({
           </p>
         </div>
 
+        {created.invited.length > 0 && (
+          <p
+            className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[12.5px] font-bold text-good"
+            data-testid="create-invited"
+          >
+            ✓ {created.invited.length}명에게 초대를 보냈어요 · {inviteeNames(created.invited)}
+            <span className="mt-0.5 block text-[11.5px] font-medium">수락하면 내 챌린지에 함께 보여요</span>
+          </p>
+        )}
+        {created.inviteFailed.length > 0 && (
+          <div
+            role="alert"
+            className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-warn"
+            data-testid="create-invite-failed"
+          >
+            {created.inviteFailed.length}명에게는 초대를 보내지 못했어요
+            <ul className="mt-1 text-[11.5px] font-medium">
+              {created.inviteFailed.map((f) => (
+                <li key={f.nickname}>
+                  {f.nickname} — {f.reason}
+                </li>
+              ))}
+            </ul>
+            <span className="mt-1 block text-[11.5px] font-medium text-muted">
+              아래 친구 초대하기(링크)나 상세 화면의 관리(⋯)에서 다시 부를 수 있어요.
+            </span>
+          </div>
+        )}
         {created.recruit === "open" && (
           <p className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[12.5px] font-bold text-good">
             ✓ 모집 시작됨 · 피드와 둘러보기에 올라갔어요
@@ -439,8 +503,14 @@ export function CreateChallengeFlow({
               {notice}
             </p>
           )}
+          {invitees.length > 0 && (
+            // 버튼을 누르면 상대에게 알림이 간다 — 누르기 **전에** 누구에게 가는지 말한다
+            <p className="mb-2 text-center text-[12px] font-bold text-text" data-testid="create-invitees-hint">
+              만들면 {inviteeNames(invitees)}님에게 초대 알림을 보내요
+            </p>
+          )}
           <PrimaryButton onClick={() => void create()} disabled={busy}>
-            {busy ? "만드는 중…" : "챌린지 만들기"}
+            {busy ? (invitees.length > 0 ? "만들고 초대하는 중…" : "만드는 중…") : "챌린지 만들기"}
           </PrimaryButton>
         </>
       }

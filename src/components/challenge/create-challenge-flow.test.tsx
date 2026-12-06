@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createChallengeRoom: vi.fn(),
+  inviteToChallenge: vi.fn(),
   setChallengeDiscoverable: vi.fn(),
   setChallengeRecruitImage: vi.fn(),
   uploadRecruitPhoto: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock("@/lib/challenge", async (importOriginal) => {
   return {
     ...actual,
     createChallengeRoom: mocks.createChallengeRoom,
+    inviteToChallenge: mocks.inviteToChallenge,
     setChallengeDiscoverable: mocks.setChallengeDiscoverable,
     setChallengeRecruitImage: mocks.setChallengeRecruitImage,
   };
@@ -72,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.createChallengeRoom.mockResolvedValue(ROOM);
   mocks.setChallengeDiscoverable.mockResolvedValue(undefined);
+  mocks.inviteToChallenge.mockResolvedValue(undefined);
   mocks.setChallengeRecruitImage.mockResolvedValue(undefined);
   mocks.uploadRecruitPhoto.mockResolvedValue("https://cdn.test/me/1.jpg");
   mocks.shareChallengeInvite.mockResolvedValue({ outcome: "copied", url: "https://x.app/challenge?join=GND-ABCDE&by=me" });
@@ -251,6 +254,88 @@ describe("누구와 — 기존 기능에 옮겨 담는다", () => {
     await act(async () => fireEvent.click(createButton()));
     expect(screen.getByText(/모집 기간 3일 · 9월 21일에 자동으로 시작해요/)).toBeTruthy();
     expect(screen.getByText(/시작일을 알림으로 알려드려요/)).toBeTruthy();
+  });
+});
+
+/**
+ * 빈 대결 대기실에서 고른 크루를 방을 만든 직후 앱 안에서 초대한다 (2026-12-06, P1).
+ * 상대에게 알림이 가는 일이라 — 누르기 전에 누구에게 가는지 말하고, 보낸 결과를 사실대로 말한다.
+ */
+describe("크루 바로 초대 (invitees)", () => {
+  const crew = [
+    { id: "b", nickname: "근육은퇴근중" },
+    { id: "c", nickname: "스칼레또" },
+  ];
+  function renderWithInvitees(list = crew) {
+    render(
+      <CreateChallengeFlow
+        userId="me"
+        todayKey="2026-09-18"
+        initialAudience="friends"
+        invitees={list}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+        onSetGoal={vi.fn()}
+      />,
+    );
+  }
+
+  it("만들기 전에 누구에게 초대 알림이 가는지 말한다", () => {
+    renderWithInvitees();
+    expect(screen.getByTestId("create-invitees-hint").textContent).toBe(
+      "만들면 근육은퇴근중, 스칼레또님에게 초대 알림을 보내요",
+    );
+  });
+
+  it("고른 사람이 없으면 안내도 초대도 없다 — 지금 동작 그대로", async () => {
+    renderFlow();
+    expect(screen.queryByTestId("create-invitees-hint")).toBeNull();
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.inviteToChallenge).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("create-invited")).toBeNull();
+  });
+
+  it("방을 만든 **뒤에** 고른 사람마다 초대하고, 보낸 사람을 말한다", async () => {
+    renderWithInvitees();
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.inviteToChallenge.mock.calls).toEqual([
+      ["room-1", "b"],
+      ["room-1", "c"],
+    ]);
+    // 방이 먼저다 — 초대에는 방 id가 필요하다
+    expect(mocks.createChallengeRoom.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.inviteToChallenge.mock.invocationCallOrder[0],
+    );
+    expect(screen.getByTestId("create-invited").textContent).toContain(
+      "2명에게 초대를 보냈어요 · 근육은퇴근중, 스칼레또",
+    );
+    expect(screen.queryByTestId("create-invite-failed")).toBeNull();
+  });
+
+  it("일부만 실패해도 방은 남기고, 못 보낸 사람과 이유를 말한다", async () => {
+    mocks.inviteToChallenge.mockImplementation(async (_c: string, id: string) => {
+      if (id === "c") throw new Error("already_invited");
+    });
+    renderWithInvitees();
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    expect(screen.getByText("챌린지가 만들어졌어요")).toBeTruthy();
+    expect(screen.getByTestId("create-invited").textContent).toContain("1명에게 초대를 보냈어요 · 근육은퇴근중");
+    const failed = screen.getByTestId("create-invite-failed");
+    expect(failed.textContent).toContain("1명에게는 초대를 보내지 못했어요");
+    expect(failed.textContent).toContain("스칼레또 — 이미 초대했거나 참가 중이에요");
+    // 링크 공유로 다시 부를 길은 그대로다
+    expect(screen.getByRole("button", { name: "친구 초대하기" })).toBeTruthy();
+  });
+
+  it("방 만들기가 실패하면 아무에게도 초대하지 않는다", async () => {
+    mocks.createChallengeRoom.mockRejectedValue(new Error("boom"));
+    renderWithInvitees();
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.inviteToChallenge).not.toHaveBeenCalled();
   });
 });
 
