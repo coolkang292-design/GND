@@ -1,3 +1,8 @@
+import type { NotificationRow } from "@/lib/social";
+
+/** DB `notifications_type_check`와 같은 목록 (`NotificationRow`가 원본) */
+export type NotificationType = NotificationRow["type"];
+
 export type PushPayload = {
   title: string;
   body: string;
@@ -19,6 +24,10 @@ export type PushPayload = {
  * 거기 있다) — 딥링크를 붙이면 목적지가 바뀐다.
  */
 const CHALLENGE_DEEP_LINK_TYPES = new Set([
+  // 2026-12-08 — 순위 알림도 방 id를 싣는다(`api/challenge/rank-check` `reference_id: challengeId`).
+  // 빠져 있어서 챌린지가 여러 개인 사람은 그 방이 아니라 목록(대표 방)으로 떨어졌다.
+  // ⚠️ `rank_drop`은 넣지 않는다 — 목적지가 기록 탭의 추월 제안이다(아래 표).
+  "rank_change",
   "challenge_started",
   "challenge_ended",
   "challenge_invite",
@@ -54,8 +63,21 @@ const SESSION_DEEP_LINK_TYPES = new Set([
   "level_up",
 ]);
 
-// 알림 유형별 푸시 탭 이동 목적지 (설계 §3)
-const PUSH_URL_BY_TYPE: Record<string, string> = {
+/**
+ * 알림 유형별 푸시 탭 이동 목적지 (설계 §3)
+ *
+ * ⚠️ 2026-12-08 — `Record<string, string>` → **모든 유형을 적어야 컴파일된다.** 예전엔 빠진 유형이
+ *    에러 없이 `/home`으로 조용히 떨어졌다(콕 찌르기·아침 브리핑이 그랬다). 새 유형을 DB에 넣으면
+ *    `NotificationRow["type"]`에 더하고 여기 목적지를 적는다. `push.test.ts`가 DB 제약(마이그레이션의
+ *    `notifications_type_check`)과 이 표를 대조해, 타입만 빼먹은 경우도 잡는다.
+ */
+const PUSH_URL_BY_TYPE: Record<NotificationType, string> = {
+  // 2026-12-08 — 예전엔 표에 없어 `/home`으로 떨어졌다. "오늘 운동 어때요?" → 바로 운동을 시작할 곳.
+  poke: "/record",
+  // 아침 브리핑은 홈 요약이 목적지다(`domain/briefing.ts` 주석). 예전과 같은 곳 — 이제 명시한다.
+  morning_briefing: "/home",
+  // 0011부터 유형만 있고 보내는 곳이 없다(운영 0건). 보내게 되면 그때 정한다 — 지금은 예전과 같은 곳.
+  record_viewed: "/home",
   // 2026-11-29 — 둘 다 예전엔 표에 없어서 `/home`으로 떨어졌다. id가 있으면 아래에서 붙는다.
   workout_started: "/feed",
   cheer_received: "/feed",
@@ -81,9 +103,6 @@ const PUSH_URL_BY_TYPE: Record<string, string> = {
   crew_request: "/crew",
   crew_accepted: "/crew",
   // 챌린지 초대 → 챌린지 탭에서 수락·거절한다 (0044)
-  // ⚠ 이 Record는 Record<string, string>이라 exhaustive가 아니다. 유형을 늘려도
-  //   컴파일러가 안 잡아주고 DEFAULT_PUSH_URL(/home)로 조용히 떨어진다.
-  //   notification-bell.tsx의 TYPE_ICON과 달리 여기는 손으로 챙겨야 한다.
   challenge_invite: "/challenge",
   // 0052 — 새 신고는 관리자에게만 간다. 1단계에는 아직 /admin 신고 패널이 없어서
   // 알림 **본문에 신고 내용을 통째로** 싣는다(notify_bug_report_watchers). 그래서
@@ -106,11 +125,16 @@ const PUSH_URL_BY_TYPE: Record<string, string> = {
   workout_suggestion: "/record?suggest=1",
   // 2026-11-15 — 챌린지 순위가 **내려간** 사람. 기록 탭이 `?suggest=overtake`를 읽고,
   // 오늘 계획이 없을 때만 추월 제안 운동을 담는다(계획이 있으면 아무것도 안 담는다).
-  // ⚠️ 이 Record는 exhaustive가 아니다 — 빠지면 `/home`으로 조용히 떨어진다.
   rank_drop: "/record?suggest=overtake",
 };
 
+/** 앱보다 DB에 먼저 생긴 새 유형(배포 전 마이그레이션) — 표에 없으면 여기로 간다 */
 const DEFAULT_PUSH_URL = "/home";
+
+/** 표에 적힌 유형인가. 표 밖 유형도 앱이 죽지 않게 받아서 홈으로 보낸다. */
+export function isKnownNotificationType(type: string): type is NotificationType {
+  return Object.prototype.hasOwnProperty.call(PUSH_URL_BY_TYPE, type);
+}
 
 // 저장 시점에서 이 시간이 지난 알림은 푸시하지 않는다(재전송·지연 방어).
 const PUSH_FRESH_WINDOW_MS = 10 * 60 * 1000;
@@ -127,7 +151,9 @@ export function pushPayloadFor(notification: {
    */
   referenceId?: string | null;
 }): PushPayload {
-  const base = PUSH_URL_BY_TYPE[notification.type] ?? DEFAULT_PUSH_URL;
+  const base = isKnownNotificationType(notification.type)
+    ? PUSH_URL_BY_TYPE[notification.type]
+    : DEFAULT_PUSH_URL;
   let deepLink = base;
   if (notification.referenceId) {
     if (SESSION_DEEP_LINK_TYPES.has(notification.type)) {

@@ -48,6 +48,7 @@ import {
   routineLoadSummary,
 } from "@/lib/domain/routine-load";
 import { noteTrail } from "@/lib/domain/bug-trail";
+import { notifyUrlChange, useLocationSearch } from "@/lib/url-state";
 import { ZeroWeightSheet } from "@/components/record/zero-weight-sheet";
 import { shouldAskBodyweight } from "@/lib/domain/zero-weight";
 import { TabataSheet } from "@/components/record/tabata-sheet";
@@ -4687,9 +4688,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
        아직 못 읽음 → 읽을 때까지 기다린다. 못 읽으면(`null`) 평소 제안으로 대체한다.
   */
   const overtakeRequestedRef = useRef(false);
-  const [overtakeGoal, setOvertakeGoal] = useState<string | null | undefined>(
+  /**
+   * 읽어 온 목표 종류. 상자(`{ goal }`)에 담는 이유 — 같은 탭에서 순위 알림을 또 누르면
+   * 값이 같아도 **새 상자**라 아래 (2)번 이펙트가 다시 돈다. 맨 값이면 React가 "안 바뀌었다"로
+   * 보고 다시 그리지 않아 두 번째 알림이 아무 일도 안 한다.
+   */
+  const [overtakeGoal, setOvertakeGoal] = useState<{ goal: string | null } | undefined>(
     undefined,
   );
+  /** 목표 종류를 읽는 중 — (2)번 이펙트가 옛 상자로 먼저 담지 않게 */
+  const overtakeLoadingRef = useRef(false);
 
   /*
     피드의 `이 운동 따라하기` — `/record?copy=<sessionId>` (2026-08-31).
@@ -4704,23 +4712,48 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const copyRequestedRef = useRef<string | null>(null);
   const copyConsumedRef = useRef(false);
 
+  /*
+    지금 주소의 쿼리 — **주소가 바뀔 때마다** 아래 (1)번이 다시 돈다 (2026-12-08).
+
+    ⚠️⚠️ 옛 (1)번은 `[]`(처음 열릴 때 한 번)이었다. 기록 탭은 앱이 처음 여는 화면이라
+       사용자가 대개 여기 있는데, 그 상태에서 운동 제안·순위 알림을 누르면 Next가 같은 화면을
+       다시 그리기만 하고 마운트는 안 해서 **주소만 바뀌고 아무 일도 없었다**(개발 서버 실측).
+       `useLocationSearch`가 라우터 이동·뒤로가기·`notifyUrlChange`를 다 잡는다.
+  */
+  const locationSearch = useLocationSearch();
+
   // (1) 표식은 **즉시** 읽고 주소에서 지운다. 안 지우면 새로고침마다 다시 담긴다.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
+    if (!locationSearch) return;
+    const params = new URLSearchParams(locationSearch);
     const copyId = params.get("copy");
     const hasSuggest = params.has("suggest");
     if (!hasSuggest && !copyId) return;
-    if (hasSuggest) suggestRequestedRef.current = true;
-    if (params.get("suggest") === "overtake") {
-      overtakeRequestedRef.current = true;
-      getLatestRankDropGoalType()
-        .then((goal) => setOvertakeGoal(goal))
-        .catch(() => setOvertakeGoal(null));
+    if (hasSuggest) {
+      // 새 알림이다 — 지난번에 담았어도 다시 판단한다. 목록이 이미 차 있으면
+      // `shouldApplySuggestion`이 막으므로 덮어쓰지 않는다.
+      suggestRequestedRef.current = true;
+      suggestConsumedRef.current = false;
+      overtakeRequestedRef.current = params.get("suggest") === "overtake";
     }
-    if (copyId) copyRequestedRef.current = copyId;
+    if (hasSuggest && overtakeRequestedRef.current) {
+      overtakeLoadingRef.current = true;
+      getLatestRankDropGoalType()
+        .then((goal) => setOvertakeGoal({ goal }))
+        .catch(() => setOvertakeGoal({ goal: null }))
+        .finally(() => {
+          overtakeLoadingRef.current = false;
+        });
+    }
+    if (copyId) {
+      copyRequestedRef.current = copyId;
+      copyConsumedRef.current = false;
+    }
     window.history.replaceState({}, "", window.location.pathname);
-  }, []);
+    // 지운 것도 알린다 — 안 알리면 스냅샷이 옛 주소에 머물러, 같은 알림을 또 누르면
+    // "안 바뀌었다"로 보여 이 이펙트가 다시 돌지 않는다.
+    notifyUrlChange();
+  }, [locationSearch]);
 
   // (2) 카탈로그가 준비되면 그때 담는다. 한 번만.
   useEffect(() => {
@@ -4754,18 +4787,25 @@ function WorkoutScreen({ userId }: { userId: string }) {
       }
     })();
     // addPastSession은 렌더마다 새로 만들어진다. ref가 한 번만 돌게 막는다.
+    // `locationSearch` — 같은 탭에서 새 `?copy=`가 오면 카탈로그가 그대로여도 다시 본다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog.length]);
+  }, [catalog.length, locationSearch]);
 
   // (2) 제안이 정해지면 **그때** 담는다. 한 번만.
   useEffect(() => {
     // 순위가 내려간 알림이면 목표 종류를 읽을 때까지 기다린다(못 읽으면 null로 대체).
-    if (overtakeRequestedRef.current && overtakeGoal === undefined) return;
+    if (
+      overtakeRequestedRef.current &&
+      (overtakeGoal === undefined || overtakeLoadingRef.current)
+    ) {
+      return;
+    }
+    const goalType = overtakeGoal?.goal ?? null;
     // 판정은 `shouldApplySuggestion`이 한다 — 규칙이 화면에 흩어져 있으면
     // 테스트가 못 잡는다. 그 함수의 주석이 왜 두 단계인지 설명한다.
     // ⚠️ 종류만 바뀐다. `suggestionKind`가 null(계획 있음·이미 운동함)이면 그대로 null이다.
     const kind = overtakeRequestedRef.current
-      ? overtakeSuggestionKind(suggestionKind, overtakeGoal ?? null)
+      ? overtakeSuggestionKind(suggestionKind, goalType)
       : suggestionKind;
     if (
       !shouldApplySuggestion({
@@ -4781,11 +4821,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
     suggestConsumedRef.current = true;
     void applySuggestion(
       kind!,
-      overtakeRequestedRef.current ? focusForGoalType(overtakeGoal) : null,
+      overtakeRequestedRef.current ? focusForGoalType(goalType) : null,
     );
     // applySuggestion은 렌더마다 새로 만들어진다. ref가 한 번만 돌게 막는다.
+    // `locationSearch` — 같은 탭에서 새 `?suggest`가 오면 제안 종류가 그대로여도 다시 본다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionKind, overtakeGoal]);
+  }, [suggestionKind, overtakeGoal, locationSearch]);
 
   // (3) 오늘의 퀘스트 (2026-11-06) — 계획 없는 날, 지난 운동으로 오늘 목록을 **자동 세팅**한다.
   //     하루 한 번(이 기기), 목록이 비었고 운동 전일 때만. 달력 계획은 만들지 않는다
