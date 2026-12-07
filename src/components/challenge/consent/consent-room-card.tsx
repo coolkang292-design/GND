@@ -4,7 +4,8 @@ import { useMemo } from "react";
 import { UserAvatar } from "@/components/user-avatar";
 import { Icon } from "@/components/ui/icon";
 import { TEAM_COLOR } from "@/components/challenge/team/team-colors";
-import { goalLabel, type ChallengeParticipantProfile, type GoalDraft } from "@/lib/challenge";
+import { type ChallengeParticipantProfile, type GoalDraft } from "@/lib/challenge";
+import { ConsentMeter, GoalTiles, ScoreBar, WeekDots } from "@/components/challenge/consent/consent-infographic";
 import { buildGoalScorePreview } from "@/lib/domain/challenge-goal-preview";
 import { consentRoomState, reminderAvailability } from "@/lib/domain/challenge-consent";
 import { inclusiveDays } from "@/lib/domain/challenge-time";
@@ -115,23 +116,19 @@ export function ConsentRoomCard({
   const canRemindNow = isHost && room.phase === "consent_open" && pendingOthers.length > 0;
   const anyRemindable = pendingOthers.some((id) => reminderAvailability(reminders.get(id), now).canSend);
 
-  function scoreLine(theirs: readonly UserGoal[]): string | null {
+  function previewOf(theirs: readonly UserGoal[]) {
     if (theirs.length === 0) return null;
     const drafts: GoalDraft[] = theirs.map((g) => ({
       type: g.goal_type,
       target: Number(g.target_value),
       qualifier: g.qualifier,
     }));
-    const p = buildGoalScorePreview({
+    return buildGoalScorePreview({
       goals: drafts,
       weeklyDays: Number(theirs[0].planned_days),
       periodDays,
       scoringVersion,
     });
-    if (!p) return null;
-    return p.bonus > 0
-      ? `다 채우면 기본 ${p.baseTotal}점 (완료 보너스 +${p.bonus} 포함)`
-      : `다 채우면 기본 ${p.baseTotal}점`;
   }
 
   function personCard(id: string) {
@@ -139,7 +136,7 @@ export function ConsentRoomCard({
     const theirs = goalsByUser.get(id) ?? [];
     const hasGoal = theirs.length > 0;
     const agreed = approvals.has(id);
-    const score = scoreLine(theirs);
+    const preview = previewOf(theirs);
     const cool = reminderAvailability(reminders.get(id), now);
     const showRemind = canRemindNow && id !== userId && !agreed;
     const mine = id === userId;
@@ -177,23 +174,11 @@ export function ConsentRoomCard({
           </span>
         </div>
         {hasGoal ? (
-          <>
-            <ul className="mt-2 flex flex-col gap-1 border-t border-line pt-2" aria-label={`${nameOf(id)}의 목표`}>
-              {theirs.map((g) => (
-                <li key={g.id} className="flex justify-between gap-2 text-[13px]">
-                  <span className="min-w-0 truncate">{goalLabel(g.goal_type, g.qualifier)}</span>
-                  <span className="flex-none font-mono font-bold">
-                    {Number(g.target_value).toLocaleString()}
-                    {g.unit ?? ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1.5 text-[11.5px] text-muted">
-              주 {Number(theirs[0].planned_days)}회 운동 계획
-              {score ? ` · ${score}` : ""}
-            </p>
-          </>
+          <div className="mt-2 flex flex-col gap-2 border-t border-line pt-2.5">
+            <GoalTiles goals={theirs} />
+            <WeekDots days={Number(theirs[0].planned_days)} />
+            {preview && <ScoreBar preview={preview} />}
+          </div>
         ) : (
           <p className="mt-2 border-t border-line pt-2 text-[12px] text-muted">아직 목표를 정하지 않았어요</p>
         )}
@@ -250,18 +235,12 @@ export function ConsentRoomCard({
         </span>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
-        {[
-          { k: "참가", v: `${room.joinedCount}/${teamSize * 2}` },
-          { k: "목표 설정", v: `${room.goalCount}/${room.joinedCount}` },
-          { k: "동의", v: `${room.approvedCount}/${room.joinedCount}` },
-        ].map((x) => (
-          <div key={x.k} className="rounded-card-sm bg-surface-2 py-2">
-            <dt className="text-[11px] text-muted">{x.k}</dt>
-            <dd className="font-mono text-[15px] font-extrabold">{x.v}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-3">
+        <ConsentMeter groups={groups} approvals={approvals} profileOf={profileOf} userId={userId} />
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted">
+        참가 {room.joinedCount}/{teamSize * 2}명 · 목표 설정 {room.goalCount}/{room.joinedCount}명
+      </p>
 
       <p className="mt-2 text-[12.5px] font-bold">{room.nextStep}</p>
 

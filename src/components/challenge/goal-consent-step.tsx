@@ -42,7 +42,7 @@ import { formatMonthDay, inclusiveDays } from "@/lib/domain/challenge-time";
  * ⚠️ 이 화면은 2026-09-18에 한 번 없어졌다. **마지막 단계로만** 되살렸고, 앞 단계에는 계산 용어를
  *    쓰지 않는다(`goal-setup-flow.test.tsx`의 부정 단언).
  */
-function goalIcon(type: GoalDraft["type"]): IconName {
+export function goalIcon(type: GoalDraft["type"]): IconName {
   if (type === "workout_days") return "calendar";
   if (type.startsWith("weight_") || type === "volume") return "dumbbell";
   if (type.startsWith("cardio_") || type === "cycle_time") return "shoe";
