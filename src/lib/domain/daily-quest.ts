@@ -42,6 +42,12 @@ const FOCUS_TAIL: Record<QuestFocusKind, string> = {
 
 export const QUEST_EYEBROW = "🎯 오늘의 퀘스트가 도착했어요";
 
+/**
+ * 진화 미션 퀘스트 (사용자 지시 2026-12-08) — 챌린지가 없는 날 퀘스트가 **다음 진화**의 성장 종목을
+ * 담는다. 화면은 제목에 다음 단계 이름을 넣어 "이 퀘스트가 진화로 가는 길"이라고 말한다.
+ */
+export type QuestEvolution = { nextStageName: string };
+
 export type QuestCopy = {
   eyebrow: string;
   /** 한 줄 후킹 제목 (알림·배너용) */
@@ -133,11 +139,18 @@ function leadFor(
   applied: boolean,
   planned: boolean,
   focus: QuestFocus | null,
+  evolution: QuestEvolution | null,
 ): string {
   const line = questNamesLine(names);
   // 내가 계획한 운동이면 "세팅해 뒀어요"가 아니라 내 계획이라고 말한다 (거짓 금지)
   if (planned) {
     return line ? `오늘 계획한 운동이에요 · ${line}` : "오늘 계획한 운동이에요";
+  }
+  // 진화 미션 퀘스트 — 챌린지가 없는 날 다음 진화를 겨냥한다 (2026-12-08)
+  if (evolution && !focus) {
+    const head = `${evolution.nextStageName} 진화 미션`;
+    if (applied) return line ? `${head}으로 세팅해 뒀어요 · ${line}` : `${head}으로 세팅해 뒀어요`;
+    return `${head} 운동을 추천했어요`;
   }
   // 챌린지 목표에 맞춘 퀘스트 — 어떤 목표를 겨냥했는지 말한다
   if (focus) {
@@ -184,9 +197,12 @@ export function dailyQuestCopy(input: {
   planned?: boolean;
   /** 진행 중인 챌린지의 목표에 맞춘 퀘스트 — 있으면 그 목표를 겨냥해 말한다 */
   focus?: QuestFocus | null;
+  /** 진화 미션으로 채운(채울) 퀘스트 — 챌린지 목표(`focus`)가 있으면 그쪽이 이긴다 */
+  evolution?: QuestEvolution | null;
 }): QuestCopy {
   const { kind, todayKey, streak } = input;
   const focus = input.focus ?? null;
+  const evolution = focus ? null : (input.evolution ?? null);
   const titles =
     kind === "repeat" ? REPEAT_TITLES : kind === "walk" ? WALK_TITLES : INTERVAL_TITLES;
 
@@ -197,16 +213,22 @@ export function dailyQuestCopy(input: {
     hooks.push(streak > 0 ? `🔥 ${streak + 1}일 연속` : "🔥 다시 1일");
   }
 
+  // ⚠️ 카드가 쉼표에서 두 줄로 나눈다(`splitQuestTitle`) — 뒷줄(라임색)이 진화 단계다
+  const title = evolution ? `오늘의 성장이, ${evolution.nextStageName} 진화로!` : pickByDay(titles, todayKey);
   return {
     eyebrow: QUEST_EYEBROW,
-    title: pickByDay(titles, todayKey),
-    headline: ["이 퀘스트 하나면", focus ? FOCUS_TAIL[focus.kind] : HEADLINE_TAIL[kind]],
+    title,
+    headline: [
+      "이 퀘스트 하나면",
+      focus ? FOCUS_TAIL[focus.kind] : evolution ? "진화에 한 걸음" : HEADLINE_TAIL[kind],
+    ],
     lead: leadFor(
       kind,
       input.names ?? [],
       input.applied ?? false,
       input.planned ?? false,
       focus,
+      evolution,
     ),
     hooks,
   };

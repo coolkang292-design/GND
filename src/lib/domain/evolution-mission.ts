@@ -13,7 +13,7 @@
  *    목표 평균%만큼 오르면 정확히 목표를 채운다 — 그 값을 종목별 목표로 쓴다.
  */
 import type { StageGateStatus } from "./evolution-gate";
-import { buildEvolutionCardModel, type CardRow } from "./evolution-card-model";
+import { buildEvolutionCardModel, type CardRow, type CardTile } from "./evolution-card-model";
 import type { BestSet, MetricKind } from "./level-growth";
 import { getStageGroups } from "./progression";
 
@@ -52,6 +52,11 @@ export type EvolutionMission = {
   headline: string;
   /** 아직 못 채운 조건 (서버 판정 기준, 쉬운 말 힌트 포함) */
   rows: CardRow[];
+  /** 이미 채운 조건 — 인포그래픽에서 "채움" 칸으로 그린다 */
+  metTiles: CardTile[];
+  /** 서버 조건 중 채운 수 / 전체 수 (게이지) */
+  metCount: number;
+  total: number;
   /** 오늘 할 운동 제안 — 비어 있을 수 있다(기준선 없음 · 이미 채움) */
   exercises: MissionExercise[];
   /** 성장 조건이 요구하는 종목 수 / 이미 채운 수 (모르면 null) */
@@ -216,10 +221,44 @@ export function buildEvolutionMission(input: {
     nextStageName,
     headline,
     rows: model.rows,
+    metTiles: model.tiles,
+    metCount: model.metCount,
+    total: model.total,
     exercises,
     growthRequired: status.requiredGrowthCount,
     growthFilled: status.filledGrowthCount,
     goalPct,
     ready,
   };
+}
+
+/**
+ * 오늘의 퀘스트를 진화 미션 종목으로 채울 수 있는가 (사용자 지시 2026-12-08 — 챌린지가 없는 날은
+ * 퀘스트 자체가 진화를 겨냥한다. 챌린지가 있는 날 퀘스트가 챌린지 목표를 겨냥하는 것과 같은 자리다).
+ * 이미 진화 조건을 다 채웠거나(`ready`) 오늘 제안 종목이 없으면 기존 퀘스트(지난 운동·걷기)로 간다.
+ */
+export function missionQuestReady(mission: EvolutionMission | null): mission is EvolutionMission {
+  return mission !== null && !mission.ready && mission.exercises.length > 0;
+}
+
+const normName = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+
+/** 미션 종목이 오늘 목록에 하나라도 담겨 있나 (공백·대소문자 무시) */
+export function missionInList(mission: EvolutionMission | null, names: readonly string[]): boolean {
+  if (!mission || mission.exercises.length === 0) return false;
+  const have = new Set(names.map(normName));
+  return mission.exercises.some((e) => have.has(normName(e.exerciseKey)));
+}
+
+/**
+ * 인포그래픽 막대용 — 지금 기록이 오늘 목표의 몇 %인가 (0~1). 종목 종류마다 비교하는 값이 다르다:
+ * 중량은 무게, 맨몸은 횟수, 버티기는 초, 유산소는 거리. 값이 없으면 0(막대를 비운다).
+ */
+export function missionBarRatio(e: MissionExercise): number {
+  const pick = (t: MissionSetTarget) =>
+    e.kind === "w" ? t.weightKg : e.kind === "r" ? t.reps : e.kind === "t" ? t.durationSec : t.distanceKm;
+  const from = pick(e.from);
+  const to = pick(e.target);
+  if (!isNum(from) || !isNum(to) || to <= 0) return 0;
+  return Math.max(0, Math.min(1, from / to));
 }

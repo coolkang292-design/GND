@@ -313,7 +313,7 @@ import {
 import { DailyQuestCard } from "@/components/record/daily-quest-card";
 import { EvolutionMissionCard } from "@/components/record/evolution-mission-card";
 import { getMyEvolutionMission, missionPicks } from "@/lib/evolution-mission";
-import type { EvolutionMission } from "@/lib/domain/evolution-mission";
+import { missionInList, missionQuestReady, type EvolutionMission } from "@/lib/domain/evolution-mission";
 import {
   dailyQuestCopy,
   planQuestCopy,
@@ -915,6 +915,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const [challengeLoaded, setChallengeLoaded] = useState(false);
   /** 챌린지가 없는 날의 진화 미션 — 못 읽으면 null(기록 화면은 그대로) */
   const [evolutionMission, setEvolutionMission] = useState<EvolutionMission | null>(null);
+  /** 진화 미션 조회가 한 번 끝났나(성공·실패 모두) — 퀘스트 자동 세팅이 이걸 기다린다 (2026-12-08) */
+  const [missionFetched, setMissionFetched] = useState(false);
+  /**
+   * 챌린지 조회가 한 번 **끝났나**(성공·실패 모두, 2026-12-08). `challengeLoaded`는 성공만 말해서,
+   * 실패한 날 퀘스트가 진화 미션을 영영 기다리지 않게 따로 둔다.
+   */
+  const [challengeChecked, setChallengeChecked] = useState(false);
   const [activeChallengeContexts, setActiveChallengeContexts] = useState<ActiveChallengeContext[]>([]);
   /** 완료 화면에서 인증사진을 올렸는가 — 기여 문구가 "쌓여요"→"쌓였어요"로 바뀐다 */
   const [resultPhotoDone, setResultPhotoDone] = useState(false);
@@ -2095,8 +2102,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
         setChallengeGoals(loaded.some((entry) => entry.status === "rejected") || contexts.length === 0 ? null : contexts.flatMap((c) => c.goals));
         // Legacy calendar indicator: true if any active challenge needs photo proof.
         setChallengePhotoRequired(contexts.some((c) => c.photoRequired));
+        setChallengeChecked(true);
       } catch {
         // 챌린지가 없거나 못 읽어도 기록은 그대로 돼야 한다
+        if (!cancelled) setChallengeChecked(true);
       }
     };
     // 앱으로 돌아오면 `focus`와 `visibilitychange`가 거의 동시에 둘 다 온다 — 예전엔 한 번 돌아올 때
@@ -2539,6 +2548,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
           return;
         }
         // 카탈로그에서 그 분류 종목을 못 찾으면 기존 퀘스트로 떨어진다
+      }
+    }
+
+    /*
+      챌린지 목표가 없는 날은 **다음 진화의 성장 종목**을 목표 세트까지 담는다 (사용자 지시
+      2026-12-08). 지난 운동·걷기 자리만 대신한다 — 사용자가 고른 인터벌("4분 인터벌")이나 지난
+      운동이 인터벌이라 시트로 가는 날은 그대로 둔다. 카탈로그에서 종목을 하나도 못 찾으면 기존
+      퀘스트로 떨어진다.
+    */
+    if (!focus && (kind === "repeat" || kind === "walk") && missionQuest) {
+      const { picks } = missionPicks(missionQuest.exercises, catalog);
+      if (picks.length > 0) {
+        addConfiguredExercises(picks);
+        setDraft((current) => ({ ...current, suggestedForDayKey: todayKey }));
+        return;
       }
     }
 
@@ -4605,6 +4629,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
       })
       .catch(() => {
         if (!cancelled) setEvolutionMission(null);
+      })
+      .finally(() => {
+        if (!cancelled) setMissionFetched(true);
       });
     return () => {
       cancelled = true;
@@ -4613,6 +4640,35 @@ function WorkoutScreen({ userId }: { userId: string }) {
 
   /** 챌린지 목표가 생기면 이미 읽은 미션도 가린다 */
   const shownMission = missionWanted ? evolutionMission : null;
+
+  /**
+   * 오늘의 퀘스트가 **진화 미션 종목**을 담을 수 있는가 (사용자 지시 2026-12-08). 챌린지가 있는 날
+   * 퀘스트가 챌린지 목표를 겨냥하듯, 챌린지가 없는 날은 다음 진화를 겨냥한다. 이게 없으면 큰
+   * [퀘스트 시작하기]가 진화와 무관한 지난 운동을 담고, 진화 미션은 아래 따로 떨어진 카드로만 남는다.
+   */
+  const missionQuest = missionQuestReady(shownMission) ? shownMission : null;
+  /**
+   * 퀘스트를 무엇으로 채울지 **정해졌나** — 자동 세팅·알림 담기가 이걸 기다린다. 기다리지 않으면
+   * 미션 조회(서버 왕복 두 번)보다 지난 운동 판정이 먼저 끝나서 늘 지난 운동이 담긴다.
+   * 챌린지 목표가 있거나 · 챌린지 조회가 실패했거나 · 미션 조회가 끝났으면(없어도) 정해진 것이다.
+   * 미션 종목을 담을 거면 종목 목록(카탈로그)도 와 있어야 한다 — 이름으로 찾아 담는다.
+   */
+  const questSourceReady =
+    (challengeFocus !== null ||
+      (challengeChecked && !challengeLoaded) ||
+      (missionWanted && missionFetched)) &&
+    (missionQuest === null || catalog.length > 0);
+  /** 빈 화면의 [퀘스트 시작하기]가 진화 미션 종목을 담는가 — `applySuggestion`의 미션 갈래와 같은 조건 */
+  const emptyQuestIsMission =
+    missionQuest !== null && challengeFocus === null && (questKind === "repeat" || questKind === "walk");
+  /** 오늘 목록에 진화 미션 종목이 담겨 있나 */
+  const listHasMission = missionInList(
+    shownMission,
+    draft.exercises.map((e) => e.name),
+  );
+  /** 오늘 목록이 앱이 담아 준 진화 미션 퀘스트인가 — 카드 제목이 진화를 말한다 */
+  const listIsMissionQuest =
+    listHasMission && draft.suggestedForDayKey === dayKey(new Date(), resolveTimeZone());
 
   /** 진화 미션 종목을 목표 세트까지 담고 목록 화면으로 간다. 이미 목록에 있는 종목은 건너뛴다 */
   function addEvolutionMissionExercises() {
@@ -4761,6 +4817,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
   useEffect(() => {
     // 순위가 내려간 알림이면 목표 종류를 읽을 때까지 기다린다(못 읽으면 null로 대체).
     if (overtakeRequestedRef.current && overtakeGoal === undefined) return;
+    // 퀘스트를 진화 미션으로 채울지 정해질 때까지 기다린다 (2026-12-08)
+    if (!questSourceReady) return;
     // 판정은 `shouldApplySuggestion`이 한다 — 규칙이 화면에 흩어져 있으면
     // 테스트가 못 잡는다. 그 함수의 주석이 왜 두 단계인지 설명한다.
     // ⚠️ 종류만 바뀐다. `suggestionKind`가 null(계획 있음·이미 운동함)이면 그대로 null이다.
@@ -4785,7 +4843,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     );
     // applySuggestion은 렌더마다 새로 만들어진다. ref가 한 번만 돌게 막는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionKind, overtakeGoal]);
+  }, [suggestionKind, overtakeGoal, questSourceReady]);
 
   // (3) 오늘의 퀘스트 (2026-11-06) — 계획 없는 날, 지난 운동으로 오늘 목록을 **자동 세팅**한다.
   //     하루 한 번(이 기기), 목록이 비었고 운동 전일 때만. 달력 계획은 만들지 않는다
@@ -4865,6 +4923,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
   }, [pickerOpen, tabataOpen]);
   useEffect(() => {
     if (questAutoRef.current) return;
+    // 퀘스트를 진화 미션으로 채울지 정해질 때까지 기다린다 (2026-12-08) — 안 기다리면 늘 지난 운동이다
+    if (!questSourceReady) return;
     // 알림(`?suggest=1`)으로 들어왔으면 위 (2)번 경로가 이미 담는다 — 여기서 또 담으면
     // 비동기 조회가 끝나기 전이라 목록이 아직 비어 보여 **두 번 담긴다**.
     if (suggestRequestedRef.current || suggestConsumedRef.current) return;
@@ -4895,7 +4955,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     void applySuggestion(suggestionKind!);
     // applySuggestion은 렌더마다 새로 만들어진다. ref와 하루 한 번 표식이 막는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionKind]);
+  }, [suggestionKind, questSourceReady]);
   // 팝업 열림은 `active`에서 파생한다 — 별도 저장 없음 (설계 ②)
   /*
     인터벌 중에는 근력 오버레이를 내린다 (사용자 지시 2026-08-13).
@@ -6054,7 +6114,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 questKind && shownMission ? (
                   <EvolutionMissionCard
                     mission={shownMission}
-                    onAdd={shownMission.exercises.length > 0 ? addEvolutionMissionExercises : undefined}
+                    // 퀘스트 버튼이 이미 미션 종목을 담는 날은 같은 버튼을 또 두지 않는다
+                    onAdd={
+                      shownMission.exercises.length > 0 && !emptyQuestIsMission
+                        ? addEvolutionMissionExercises
+                        : undefined
+                    }
                   />
                 ) : null
               }
@@ -6066,6 +6131,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                       todayKey: dayKey(new Date(), resolveTimeZone()),
                       streak: todayStatus?.streak ?? null,
                       focus: challengeFocus,
+                      evolution: emptyQuestIsMission && missionQuest ? { nextStageName: missionQuest.nextStageName } : null,
                     })
                   : emptyListPlan
                     ? dailyQuestCopy({
@@ -6128,6 +6194,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
                     companionIntervalPlan !== null ||
                     draft.suggestedForDayKey !== dayKey(new Date(), resolveTimeZone()),
                   focus: challengeFocus,
+                  evolution:
+                    listIsMissionQuest && shownMission ? { nextStageName: shownMission.nextStageName } : null,
                 })}
                 busy={busy}
                 onStart={() => {
@@ -6149,7 +6217,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
                   {shownMission && (
                     <EvolutionMissionCard
                       mission={shownMission}
-                      onAdd={shownMission.exercises.length > 0 ? addEvolutionMissionExercises : undefined}
+                      // 미션 종목이 이미 목록에 있으면(퀘스트가 담았다) 담기 버튼은 필요 없다
+                      onAdd={
+                        shownMission.exercises.length > 0 && !listHasMission
+                          ? addEvolutionMissionExercises
+                          : undefined
+                      }
                     />
                   )}
                   <StartOptions

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { GateCondition, StageGateStatus } from "./evolution-gate";
-import { buildEvolutionMission, buildExerciseTarget, type BaselineEntry } from "./evolution-mission";
+import {
+  buildEvolutionMission,
+  buildExerciseTarget,
+  missionBarRatio,
+  missionInList,
+  missionQuestReady,
+  type BaselineEntry,
+} from "./evolution-mission";
 
 const cond = (
   key: GateCondition["key"],
@@ -184,5 +191,59 @@ describe("오늘의 진화 미션", () => {
     const m = buildEvolutionMission({ status, baselines, todayKey: "2026-11-22" })!;
     expect(m.exercises).toEqual([]);
     expect(m.rows.map((r) => r.key)).toEqual(["xp"]);
+  });
+});
+
+describe("진화 미션 퀘스트 (2026-12-08) — 챌린지가 없는 날 퀘스트가 진화를 겨냥한다", () => {
+  const baselines = ["a", "b", "c", "d"].map((k, i) => w(`운동${k}`, 40 + i * 5, 10, 1_000 + i));
+
+  it("제안 종목이 있고 아직 진화 전이면 퀘스트를 미션으로 채운다", () => {
+    const m = buildEvolutionMission({ status: baseStatus, baselines, todayKey: "2026-12-08" });
+    expect(missionQuestReady(m)).toBe(true);
+  });
+
+  it("조건을 다 채웠거나 · 제안 종목이 없거나 · 미션이 없으면 기존 퀘스트로 간다", () => {
+    const ready = buildEvolutionMission({
+      status: { ...baseStatus, state: "eligible", conditions: baseStatus.conditions.map((c) => ({ ...c, met: true })) },
+      baselines, todayKey: "2026-12-08",
+    });
+    const xpOnly = buildEvolutionMission({
+      status: { ...baseStatus, mode: "xp_only", currentStage: 1, nextStage: 2, requiredGrowthCount: null, conditions: [cond("stage_xp", 110, 1000, false)] },
+      baselines, todayKey: "2026-12-08",
+    });
+    expect(missionQuestReady(ready)).toBe(false);
+    expect(missionQuestReady(xpOnly)).toBe(false);
+    expect(missionQuestReady(null)).toBe(false);
+  });
+
+  it("채운 조건 수·전체 수와 채운 칸을 같이 준다 (게이지·✓ 칸)", () => {
+    const status: StageGateStatus = {
+      ...baseStatus,
+      conditions: [cond("stage_xp", 320, 3000, false), cond("days", 22, 20, true), cond("growth_count", 1, 3, false)],
+    };
+    const m = buildEvolutionMission({ status, baselines, todayKey: "2026-12-08" })!;
+    expect(m.total).toBe(3);
+    expect(m.metCount).toBe(1);
+    expect(m.metTiles.map((t) => t.key)).toEqual(["days"]);
+    expect(m.rows.map((r) => r.key)).toEqual(["stage_xp", "growth_count"]);
+  });
+
+  it("목록에 미션 종목이 담겼는지 이름으로 본다 (공백·대소문자 무시)", () => {
+    const m = buildEvolutionMission({ status: baseStatus, baselines, todayKey: "2026-12-08" })!;
+    const first = m.exercises[0].exerciseKey;
+    expect(missionInList(m, [` ${first.split("").join(" ")} `])).toBe(true);
+    expect(missionInList(m, ["트레드밀"])).toBe(false);
+    expect(missionInList(null, [first])).toBe(false);
+  });
+
+  it("막대 비율은 지금 기록 ÷ 오늘 목표 — 종목 종류마다 비교 값이 다르다", () => {
+    const wEx = buildExerciseTarget(w("벤치프레스", 60, 10), 3)!; // 60kg → 62kg
+    expect(missionBarRatio(wEx)).toBeCloseTo(60 / wEx.target.weightKg!, 5);
+    const tEx = buildExerciseTarget(
+      { exerciseKey: "플랭크", kind: "t", points: [{ value: 75, day: "d", completedAtMs: 1, best: best(null, null, 75) }] },
+      3,
+    )!;
+    expect(missionBarRatio(tEx)).toBeCloseTo(75 / 78, 5);
+    expect(missionBarRatio(tEx)).toBeLessThan(1);
   });
 });

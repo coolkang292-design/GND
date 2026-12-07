@@ -183,3 +183,36 @@ describe("splitQuestTitle — 제목을 두 줄로", () => {
     }
   });
 });
+
+describe("진화 미션 퀘스트 문구 (2026-12-08)", () => {
+  it("제목 뒷줄(라임)이 다음 단계 진화를 말한다", () => {
+    const q = dailyQuestCopy({ kind: "repeat", todayKey: "2026-12-08", streak: 0, evolution: { nextStageName: "개척자" } });
+    expect(splitQuestTitle(q.title)).toEqual(["오늘의 성장이,", "개척자 진화로!"]);
+    expect(q.headline[1]).toBe("진화에 한 걸음");
+    expect(q.lead).toBe("개척자 진화 미션 운동을 추천했어요");
+  });
+
+  it("담은 뒤에는 세팅했다고 말하고 종목을 적는다", () => {
+    const q = dailyQuestCopy({
+      kind: "repeat", todayKey: "2026-12-08", streak: 3, applied: true,
+      names: ["매달리기", "플랭크"], evolution: { nextStageName: "개척자" },
+    });
+    expect(q.lead).toBe("개척자 진화 미션으로 세팅해 뒀어요 · 매달리기 · 플랭크");
+  });
+
+  it("챌린지 목표가 있으면 챌린지가 이긴다", () => {
+    const q = dailyQuestCopy({
+      kind: "repeat", todayKey: "2026-12-08", streak: 0,
+      focus: { kind: "bodyweight", goalLabel: "맨몸 횟수" }, evolution: { nextStageName: "개척자" },
+    });
+    expect(q.title).not.toContain("진화");
+    expect(q.headline[1]).toBe("오늘 맨몸 완료");
+  });
+
+  it("진화 미션이 없으면 예전 문구 그대로다", () => {
+    const a = dailyQuestCopy({ kind: "repeat", todayKey: "2026-12-08", streak: 0 });
+    const b = dailyQuestCopy({ kind: "repeat", todayKey: "2026-12-08", streak: 0, evolution: null });
+    expect(b).toEqual(a);
+    expect(a.title).not.toContain("진화");
+  });
+});
