@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import type { MyChallenge } from "@/lib/challenge";
 import { cardArtFor } from "@/lib/domain/challenge-art";
+import { BattleThumb } from "@/components/challenge/battle/battle-thumb";
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import {
   SECTION_LABEL,
@@ -193,6 +194,9 @@ function ChallengeCard({
           >
             <Icon name="trophy" size={24} />
           </span>
+        ) : (section === "setup" || section === "invited") && !c.recruit_image_url ? (
+          // 준비 중은 대결을 앞둔 방이다 — 운동 사진 대신 배틀 그림 (사용자 요청 2026-12-07)
+          <BattleThumb team={c.competition_mode === "team"} />
         ) : (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img

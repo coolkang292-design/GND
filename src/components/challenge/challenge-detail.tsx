@@ -322,6 +322,19 @@ export function ChallengeDetail({
     rosterReady &&
     allSet;
   const myTurnToConsent = consentMode && !iApproved;
+  /*
+    준비 중 머리를 배틀 화면으로 (사용자 요청 2026-12-07 "챌린지 준비 화면도 배틀 화면 이미지로").
+    사진 히어로 대신 BATTLE READY 카드가 머리가 된다. ⚠️ 사용자 사진이 언제나 이긴다 — 사진을 넣은
+    방은 예전처럼 사진 히어로. 초대만 받은 사람·명단이 아직 안 온 경우도 사진 히어로로 내려간다
+    (카드는 "나"가 명단에 있어야 그려진다).
+  */
+  const battleHero =
+    challenge.status === "setup" &&
+    !invited &&
+    detailsAreCurrent &&
+    !challenge.recruit_image_url &&
+    (!teamMode || team !== null) &&
+    members.some((m) => m.id === userId);
   useEffect(() => {
     if (!(focusConsent || myTurnToConsent)) return;
     if (!focusConsent && consentScrolledFor.current === challenge.id) return;
@@ -590,39 +603,66 @@ export function ChallengeDetail({
           ⚠️ 사용자 사진이 언제나 이긴다(`detailArtFor`).
           ⚠️ DAY 막대는 **날짜** 진행이다(목록 카드와 같은 `challengeDayProgress`) — 운동
              실적이 아니다. 실적은 아래 `내 진행`이 말한다. */}
-      <section className="overflow-hidden rounded-card border border-line-strong bg-surface shadow-card">
-        <div className="relative h-[190px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={detailArtFor(challenge.recruit_image_url)}
-            alt=""
-            className="absolute inset-0 h-full w-full object-cover object-right"
-          />
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/5" />
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />
-          <div className="absolute inset-0 flex flex-col justify-between p-4">
-            <div className="flex flex-wrap gap-1.5">
-              {challenge.status === "setup" && <Chip dot="warn">준비 중</Chip>}
+      {battleHero ? (
+        <BattleReadyCard
+          startDate={challenge.start_date}
+          endDate={challenge.end_date}
+          scoringVersion={challenge.scoring_version ?? 1}
+          members={members}
+          userId={userId}
+          goalUserIds={new Set(goals.map((g) => g.user_id))}
+          myGoals={myGoals}
+          team={teamMode ? team : null}
+          canInvite={canShare && !consentMode}
+          onInvite={onShare}
+          onProfile={onProfile}
+          title={challenge.name}
+          badges={
+            <>
+              <Chip dot="warn">준비 중</Chip>
               {teamMode && (
                 <Chip>
                   단체전 {teamSize}:{teamSize}
                 </Chip>
               )}
-              {challenge.status === "ended" && <Chip dot="muted">종료</Chip>}
-            </div>
-            <div>
-              <h1 className="line-clamp-2 max-w-[86%] text-[28px] leading-[1.1] font-black italic tracking-tight">
-                {challenge.name}
-              </h1>
-              <p className="mt-1 text-[12.5px] text-muted">
-                {formatMonthDay(challenge.start_date)} ~ {formatMonthDay(challenge.end_date)} ·{" "}
-                {days}일간
-              </p>
+            </>
+          }
+        />
+      ) : (
+      <section className="overflow-hidden rounded-card border border-line-strong bg-surface shadow-card">
+          <div className="relative h-[190px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={detailArtFor(challenge.recruit_image_url)}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover object-right"
+            />
+            <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/5" />
+            <div aria-hidden className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />
+            <div className="absolute inset-0 flex flex-col justify-between p-4">
+              <div className="flex flex-wrap gap-1.5">
+                {challenge.status === "setup" && <Chip dot="warn">준비 중</Chip>}
+                {teamMode && (
+                  <Chip>
+                    단체전 {teamSize}:{teamSize}
+                  </Chip>
+                )}
+                {challenge.status === "ended" && <Chip dot="muted">종료</Chip>}
+              </div>
+              <div>
+                <h1 className="line-clamp-2 max-w-[86%] text-[28px] leading-[1.1] font-black italic tracking-tight">
+                  {challenge.name}
+                </h1>
+                <p className="mt-1 text-[12.5px] text-muted">
+                  {formatMonthDay(challenge.start_date)} ~ {formatMonthDay(challenge.end_date)} ·{" "}
+                  {days}일간
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-
-      </section>
+  
+        </section>
+      )}
         </>
       )}
 
@@ -685,6 +725,7 @@ export function ChallengeDetail({
       {challenge.status === "setup" &&
         !invited &&
         !consentMode &&
+        !battleHero &&
         detailsAreCurrent &&
         myGoals.length > 0 &&
         (!teamMode || team) && (

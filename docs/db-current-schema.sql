@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 133개 · 정책 96개 · 인덱스 126개
+-- 함수 134개 · 정책 96개 · 인덱스 126개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -381,16 +381,12 @@ AS $function$
 declare c challenges; v_missing int;
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
-  select * into c from challenges where id = p_challenge_id;
-  -- 0046: is_group_member → is_challenge_participant
+  select * into c from challenges where id = p_challenge_id for update;
   if not found or not public.is_challenge_participant(p_challenge_id, auth.uid()) then
     raise exception 'challenge_not_found';
   end if;
   if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
 
-  -- 전원 목표 세팅 전에는 동의 불가 (목표가 확정돼야 동의가 의미 있음).
-  -- 0046: group_members → challenge_participants(joined). 참가하지 않은
-  -- 크루원의 목표를 기다리면 동의가 영영 불가능해진다.
   select count(*) into v_missing from challenge_participants cp
   where cp.challenge_id = p_challenge_id
     and cp.status = 'joined'
@@ -3786,13 +3782,13 @@ declare
   v_today date := (now() at time zone 'Asia/Seoul')::date;
   c       public.challenges;
   v_title text;
+  v_body  text;
   v_n     int;
 begin
   if v_me is null then raise exception 'not_authenticated'; end if;
 
   select * into c from public.challenges where id = p_challenge_id;
 
-  -- 참가(joined)한 사람만. invited·dropped·남의 챌린지는 존재 자체를 숨긴다.
   if not found or not exists (
     select 1 from public.challenge_participants cp
      where cp.challenge_id = p_challenge_id
@@ -3802,13 +3798,10 @@ begin
     raise exception 'challenge_not_found';
   end if;
 
-  -- 모집 기간(setup)에만. 시작한 뒤에 "며칠부터 시작해요"는 거짓말이다.
-  -- 오류가 아니라 '안 보냄'으로 돌려준다 — 저장은 이미 성공했다.
   if c.status <> 'setup' then
     return jsonb_build_object('sent', false, 'reason', 'not_setup');
   end if;
 
-  -- 목표가 실제로 있어야 "목표 설정 완료"다. 화면을 믿지 않는다.
   if not exists (
     select 1 from public.user_goals ug
      where ug.challenge_id = p_challenge_id and ug.user_id = v_me
@@ -3816,20 +3809,23 @@ begin
     raise exception 'no_goals';
   end if;
 
-  -- 시작일이 오늘 이전이어도 setup일 수 있다(크론 전). 그때는 '오늘'이라 말한다 —
-  -- 다음 화면 진입이나 09시 크론이 곧 시작시킨다.
-  v_title := case
-    when c.start_date <= v_today     then '오늘 챌린지가 시작돼요 🏁'
-    when c.start_date = v_today + 1  then '내일부터 챌린지가 시작돼요 🏁'
-    else to_char(c.start_date, 'FMMM/FMDD') || '부터 챌린지가 시작돼요 🏁'
-  end;
+  if c.competition_mode = 'team' then
+    v_title := '목표를 저장했어요 🎯';
+    v_body  := c.name || ' · 모두 목표를 정하면 서로의 목표를 확인하고 동의해야 시작돼요';
+  else
+    v_title := case
+      when c.start_date <= v_today     then '오늘 챌린지가 시작돼요 🏁'
+      when c.start_date = v_today + 1  then '내일부터 챌린지가 시작돼요 🏁'
+      else to_char(c.start_date, 'FMMM/FMDD') || '부터 챌린지가 시작돼요 🏁'
+    end;
+    v_body := c.name || ' · 목표 설정 완료! 시작하면 다시 알려드릴게요';
+  end if;
 
   insert into public.notifications
     (user_id, actor_id, type, reference_id, title, body, dedupe_key)
   values (
     v_me, null, 'challenge_starting_soon', c.id,
-    v_title,
-    c.name || ' · 목표 설정 완료! 시작하면 다시 알려드릴게요',
+    v_title, v_body,
     'challenge_goal_ready:' || c.id::text || ':' || v_me::text
   )
   on conflict (dedupe_key) do nothing;
@@ -4464,7 +4460,6 @@ begin
   v_block := public.challenge_consent_blocker(p_challenge_id);
   if v_block is not null then raise exception 'not_ready:%', v_block; end if;
 
-  -- 개별 요청 대상 검증: 같은 방 joined · 미동의 · 본인 아님
   if p_target is not null and (
        p_target = v_me
        or not exists (select 1 from public.challenge_participants cp
@@ -4490,7 +4485,7 @@ begin
     (user_id, actor_id, type, reference_id, title, body, dedupe_key, meta)
   select cp.user_id, v_me, 'challenge_starting_soon', p_challenge_id,
          '목표 동의를 기다리고 있어요',
-         coalesce(v_nick, '방장') || '님이 ' || v_name || ' 목표 확인을 요청했어요. 확인하고 동의해 주세요.',
+         coalesce(v_nick, '방장') || '님이 ' || v_name || ' 목표 확인을 요청했어요. 모두 동의해야 챌린지가 정상적으로 진행돼요.',
          'consent_reminder:' || p_challenge_id::text || ':' || cp.user_id::text || ':' || v_bucket,
          jsonb_build_object('kind', 'consent_reminder')
     from public.challenge_participants cp
@@ -4933,6 +4928,24 @@ begin
 end;
 $function$;
 
+-- ── reset_approvals_on_team_change ──
+CREATE OR REPLACE FUNCTION public.reset_approvals_on_team_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if new.team_id is distinct from old.team_id and exists (
+    select 1 from public.challenges ch
+     where ch.id = new.challenge_id and ch.status = 'setup'
+  ) then
+    delete from public.challenge_goal_approvals a where a.challenge_id = new.challenge_id;
+  end if;
+  return null;
+end;
+$function$;
+
 -- ── reset_team_challenge_approvals ──
 CREATE OR REPLACE FUNCTION public.reset_team_challenge_approvals()
  RETURNS trigger
@@ -5115,7 +5128,7 @@ begin
     (user_id, actor_id, type, reference_id, title, body, dedupe_key, meta)
   select cp.user_id, null, 'challenge_starting_soon', p_challenge_id,
          '모든 운동 목표가 설정됐어요',
-         v_name || ' · 참가자별 목표를 확인하고 동의해 주세요.',
+         v_name || ' · 참가자별 목표를 확인하고 동의해 주세요. 모두 동의해야 챌린지가 정상적으로 진행돼요.',
          'consent_request:' || p_challenge_id::text || ':' || cp.user_id::text || ':' || v_rev,
          jsonb_build_object('kind', 'consent_request', 'revision', v_rev)
     from public.challenge_participants cp

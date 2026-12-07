@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { UserAvatar } from "@/components/user-avatar";
 import { useCharacterLook } from "@/lib/character-faces";
@@ -128,6 +129,8 @@ export function BattleReadyCard({
   canInvite,
   onInvite,
   onProfile,
+  title,
+  badges,
 }: {
   startDate: string;
   endDate: string;
@@ -142,6 +145,13 @@ export function BattleReadyCard({
   canInvite: boolean;
   onInvite: () => void;
   onProfile: (p: Profile) => void;
+  /**
+   * 상세 맨 위 히어로로 쓸 때의 챌린지 이름 (사용자 요청 2026-12-07 "준비 화면도 배틀 화면으로").
+   * 주면 사진 히어로 대신 이 카드가 머리가 된다 — 이름이 사라지지 않게 여기서 말한다.
+   */
+  title?: string;
+  /** 히어로로 쓸 때 맨 위 칩(준비 중 · 단체전 2:2 등) */
+  badges?: ReactNode;
 }) {
   const periodDays = inclusiveDays(startDate, endDate);
   // 나 먼저, 나머지는 원래 순서, 같은 사람은 한 번만 (§12.2)
@@ -166,10 +176,16 @@ export function BattleReadyCard({
         className="pointer-events-none absolute inset-0 opacity-25 [background:repeating-linear-gradient(115deg,transparent_0_14px,rgba(200,255,61,0.08)_14px_16px)]"
       />
       <div className="relative">
+        {badges && <div className="mb-2 flex flex-wrap justify-center gap-1.5">{badges}</div>}
         <p className="text-center text-[10.5px] font-extrabold tracking-[0.2em] text-muted">GND CHALLENGE</p>
         <h2 className="text-center font-mono text-[24px] font-black italic tracking-wide text-accent">
           {ffaKind ? BATTLE_MODE_LABEL[ffaKind] : "BATTLE READY"}
         </h2>
+        {title && (
+          <h1 className="mx-auto mt-0.5 line-clamp-2 max-w-[92%] text-center text-[20px] leading-[1.15] font-black italic tracking-tight text-text">
+            {title}
+          </h1>
+        )}
         {ffaKind && (
           // 모드 이름은 장식이다 — 개인전이라는 사실과 인원을 한국어로 같이 말한다
           <p className="text-center text-[11px] font-extrabold tracking-wide text-text" data-testid="battle-ffa-mode">
