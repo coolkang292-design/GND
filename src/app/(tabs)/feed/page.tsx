@@ -6,9 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useUrlParam } from "@/lib/url-state";
 import { useAuth } from "@/components/auth-provider";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
 import type { CommentAuthor } from "@/components/feed/comment-thread";
@@ -105,7 +105,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
    *
    * ⚠️ `useEffect` + `setState`도 아니다. `react-hooks/set-state-in-effect`가
    *    막고, 초기값을 `window`에서 읽으면 서버가 그린 것과 달라져 하이드레이션이
-   *    깨진다. `useSyncExternalStore`가 정확히 이 경우를 위한 것이다 —
+   *    깨진다. `useSyncExternalStore`(→ `@/lib/url-state`의 `useUrlParam`)가 정확히 이 경우를 위한 것이다 —
    *    서버 스냅샷은 null, 하이드레이션 뒤 클라이언트 값으로 한 번 다시 그린다.
    *    (`login/page.tsx`의 `fromInstalled`와 같은 수법)
    *
@@ -113,17 +113,9 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
    *    다음 렌더의 스냅샷이 달라져 고정 카드가 **스스로 사라진다.** 남겨 두면
    *    그 게시물의 고정 링크가 되고, 탭바로 `/feed`에 다시 오면 알아서 풀린다.
    */
-  const sessionParam = useSyncExternalStore(
-    () => () => {},
-    () => new URLSearchParams(window.location.search).get("session"),
-    () => null,
-  );
+  const sessionParam = useUrlParam("session");
   /** 응원 알림 (2026-11-29) — 응원 행 id. 세션은 `cheers`에서 찾는다 (`domain/push.ts`) */
-  const cheerParam = useSyncExternalStore(
-    () => () => {},
-    () => new URLSearchParams(window.location.search).get("cheer"),
-    () => null,
-  );
+  const cheerParam = useUrlParam("cheer");
   const deepKey = sessionParam
     ? `session:${sessionParam}`
     : cheerParam
@@ -150,11 +142,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
    * 고정 카드 제목이 "알림에서 열어 본 운동"이면 방금 운동을 끝내고 온 사람에게
    * 틀린 말이 된다. 알림 딥링크(`domain/push.ts`)는 이 값을 붙이지 않는다.
    */
-  const pinnedFromCompletion = useSyncExternalStore(
-    () => () => {},
-    () => new URLSearchParams(window.location.search).get("from") === "complete",
-    () => false,
-  );
+  const pinnedFromCompletion = useUrlParam("from") === "complete";
 
   useEffect(() => {
     if (!configured || loading || !userId) return;

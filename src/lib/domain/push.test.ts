@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { pushPayloadFor, shouldDispatchPush } from "./push";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { isKnownNotificationType, pushPayloadFor, shouldDispatchPush } from "./push";
 
 describe("pushPayloadFor", () => {
   it("uses the notification title and body as-is", () => {
@@ -13,14 +16,15 @@ describe("pushPayloadFor", () => {
     expect(pushPayloadFor({ type: "poke", title: "", body: null })).toEqual({
       title: "GND",
       body: "",
-      url: "/home",
+      url: "/record",
     });
   });
 
   it.each([
     // 2026-11-29 — 둘 다 예전엔 `/home`이었다. id 없는 옛 알림도 피드로 간다
     ["cheer_received", "/feed"],
-    ["poke", "/home"],
+    // 2026-12-08 — "오늘 운동 어때요?" → 바로 운동을 시작할 곳. 예전엔 표에 없어 홈으로 떨어졌다
+    ["poke", "/record"],
     ["morning_briefing", "/home"],
     ["workout_started", "/feed"],
     ["record_viewed", "/home"],
@@ -87,10 +91,11 @@ describe("shouldDispatchPush", () => {
   });
 });
 
-describe("0077 새 알림 유형의 목적지 (exhaustive가 아니라 손으로 챙겨야 한다)", () => {
+describe("0077 새 알림 유형의 목적지", () => {
   /**
-   * ⚠️⚠️ `PUSH_URL_BY_TYPE`은 `Record<string, string>`이라 유형을 늘려도
-   * 컴파일러가 안 잡아주고 `/home`으로 조용히 떨어진다. 이 단언이 그 자리다.
+   * 2026-12-08 이전엔 `PUSH_URL_BY_TYPE`이 `Record<string, string>`이라 유형을 늘려도
+   * 컴파일러가 안 잡았다. 이제 표가 모든 유형을 요구하고 맨 아래 대조 테스트가 DB와 맞춘다.
+   * 이 단언들은 **값**(어디로 가는가)을 지킨다.
    */
   it("시작 예고는 챌린지 탭으로 간다", () => {
     expect(
@@ -120,10 +125,8 @@ describe("0077 새 알림 유형의 목적지 (exhaustive가 아니라 손으로
 /**
  * 2026-08-16 — 계획 없는 날 제안.
  *
- * ⚠️⚠️ `PUSH_URL_BY_TYPE`은 **exhaustive가 아니다**(`Record<string,string>`).
- * 유형을 늘려도 컴파일러가 안 잡고 `/home`으로 조용히 떨어진다. 그러면 알림은
- * "담아 뒀어요"라고 말하면서 홈으로 보내고, 사용자는 담긴 것을 못 찾는다.
- * (`TYPE_ICON`은 exhaustive라 타입 오류로 막힌다 — 여기만 손으로 챙겨야 한다.)
+ * ⚠️ 목적지가 `/home`이 되면 알림은 "담아 뒀어요"라고 말하면서 홈으로 보내고,
+ * 사용자는 담긴 것을 못 찾는다. (표는 2026-12-08부터 모든 유형을 요구한다.)
  */
 describe("workout_suggestion — 계획 없는 날 제안", () => {
   it("기록 탭으로 보내고 제안 표식을 싣는다", () => {
@@ -157,10 +160,18 @@ describe("rank_drop — 순위가 내려간 사람 (0140)", () => {
     expect(payload.url).toBe("/record?suggest=overtake");
   });
 
-  it("올라감·그대로(rank_change)는 챌린지 탭 그대로다", () => {
+  it("올라감·그대로(rank_change)는 챌린지 탭 — 방 id가 없는 옛 알림", () => {
     expect(pushPayloadFor({ type: "rank_change", title: "t", body: "b" }).url).toBe(
       "/challenge",
     );
+  });
+
+  /** 2026-12-08 — 방 id가 있는데도 목록(대표 방)으로 떨어졌다. 챌린지가 여럿이면 엉뚱한 방이 열렸다 */
+  it("rank_change는 그 방으로 보낸다", () => {
+    const CID = "11111111-1111-1111-1111-111111111111";
+    expect(
+      pushPayloadFor({ type: "rank_change", title: "t", body: "b", referenceId: CID }).url,
+    ).toBe(`/challenge?open=${CID}`);
   });
 });
 
@@ -248,6 +259,7 @@ describe("챌린지 딥링크 (0088)", () => {
   const CID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
   it.each([
+    "rank_change",
     "challenge_started",
     "challenge_ended",
     "challenge_invite",
@@ -336,5 +348,39 @@ describe("level_up — 레벨업·진화는 해당 피드 게시물로 (0142)", 
     expect(
       pushPayloadFor({ type: "badge_earned", title: "t", body: "b", referenceId: ID }).url,
     ).toBe("/profile");
+  });
+});
+
+/**
+ * 2026-12-08 — 갈 곳 표가 DB의 알림 유형을 **전부** 아는가.
+ *
+ * 예전 표는 `Record<string, string>`이라 빠진 유형이 에러 없이 `/home`으로 떨어졌다(콕 찌르기·
+ * 아침 브리핑). 이제 표가 `NotificationRow["type"]` 전부를 요구하지만, **DB에 유형을 넣고 그 타입에
+ * 안 더하면** 컴파일러도 모른다. 그래서 DB 제약의 원본(가장 나중 마이그레이션)을 직접 읽어 대조한다.
+ */
+describe("갈 곳 표 ↔ DB 알림 유형", () => {
+  const dir = join(process.cwd(), "supabase", "migrations");
+  const latest = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .map((f) => readFileSync(join(dir, f), "utf8"))
+    .filter((sql) => /add\s+constraint\s+notifications_type_check/i.test(sql))
+    .at(-1);
+  const body =
+    latest?.match(/add\s+constraint\s+notifications_type_check\s+check\s*\(\s*type\s+in\s*\(([\s\S]*?)\)\s*\)/i)?.[1] ??
+    "";
+  const dbTypes = [...body.replace(/--[^\n]*/g, "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+
+  it("DB 제약에서 유형을 읽었다 (개수 가드 — 비면 아무것도 검사하지 않고 통과한다)", () => {
+    expect(dbTypes.length).toBeGreaterThanOrEqual(26); // 0140 기준 26종
+  });
+
+  it("DB의 모든 유형에 목적지가 적혀 있다", () => {
+    expect(dbTypes.filter((t) => !isKnownNotificationType(t))).toEqual([]);
+  });
+
+  it("표에 없는 유형은 앱이 죽지 않고 홈으로 간다", () => {
+    expect(isKnownNotificationType("unknown_type")).toBe(false);
+    expect(pushPayloadFor({ type: "unknown_type", title: "t", body: "b" }).url).toBe("/home");
   });
 });

@@ -6,9 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { goUrl, useUrlParam } from "@/lib/url-state";
 import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
 import { ChallengeDetail } from "@/components/challenge/challenge-detail";
 import { ChallengeManageSheet } from "@/components/challenge/challenge-manage-sheet";
@@ -102,28 +102,8 @@ const NO_CHALLENGE_APPROVALS = new Set<string>();
       돌아가야 하므로 **지우지 않는다.** 푸시·홈 카드·피드·온보딩이 여는 주소가
       그대로 상세의 고정 링크가 된다.
    ⚠️ 네이티브 `history.pushState`는 Next 14.1+에서 라우터와 연동된다(같은
-      경로라 페이지는 다시 마운트되지 않는다). */
-const URL_EVENT = "gnd:challenge-url";
-
-function subscribeUrl(onChange: () => void): () => void {
-  window.addEventListener("popstate", onChange);
-  window.addEventListener(URL_EVENT, onChange);
-  return () => {
-    window.removeEventListener("popstate", onChange);
-    window.removeEventListener(URL_EVENT, onChange);
-  };
-}
-
-function readParam(name: string): string | null {
-  return new URLSearchParams(window.location.search).get(name);
-}
-
-function goUrl(url: string, mode: "push" | "replace" = "push"): void {
-  if (mode === "push") window.history.pushState(null, "", url);
-  else window.history.replaceState(null, "", url);
-  window.dispatchEvent(new Event(URL_EVENT));
-}
-
+      경로라 페이지는 다시 마운트되지 않는다).
+   2026-12-08 — 읽기·쓰기를 `@/lib/url-state`로 옮겼다. 피드·기록 탭이 같은 방식을 쓴다. */
 function detailUrl(id: string, goal?: "1" | "joined"): string {
   return `/challenge?open=${encodeURIComponent(id)}${goal ? `&goal=${goal}` : ""}`;
 }
@@ -161,9 +141,9 @@ function ChallengeScreen({ userId }: { userId: string }) {
     void recordFunnelEvent("challenge_viewed", userId);
   }, [userId]);
 
-  const openId = useSyncExternalStore(subscribeUrl, () => readParam("open"), () => null);
-  const goalParam = useSyncExternalStore(subscribeUrl, () => readParam("goal"), () => null);
-  const rankingParam = useSyncExternalStore(subscribeUrl, () => readParam("ranking"), () => null);
+  const openId = useUrlParam("open");
+  const goalParam = useUrlParam("goal");
+  const rankingParam = useUrlParam("ranking");
   /** 목록에서 상세로 **우리가** 밀어 넣었는가 — 그렇다면 ←는 history.back()이다 */
   const pushedFromList = useRef(false);
 

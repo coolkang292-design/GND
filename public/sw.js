@@ -48,9 +48,29 @@ function resolveTarget(raw) {
   }
 }
 
+// "가야 할 곳" 쪽지 — 앱(`service-worker-register.tsx`)이 뜰 때·다시 보일 때 읽는다.
+// ⚠️ 이름 두 개는 `src/lib/domain/sw-navigate.ts`의 상수와 같아야 한다(테스트가 대조한다).
+const PENDING_LANDING_CACHE = "gnd-landing";
+const PENDING_LANDING_KEY = "/__gnd/pending-landing";
+
+async function savePendingLanding(target) {
+  try {
+    const cache = await caches.open(PENDING_LANDING_CACHE);
+    await cache.put(
+      PENDING_LANDING_KEY,
+      new Response(JSON.stringify({ url: target, at: Date.now() }), {
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  } catch {
+    // 쪽지를 못 남겨도 아래 이동 시도는 그대로 한다
+  }
+}
+
 // ⚠️ 옛 구현은 `focus()`만 기다리고 `navigate()`는 결과를 안 봤다. 이미 열린 창이
 //    서비스워커가 제어하지 않는 창이거나(iOS 홈 화면 앱 등) navigate가 거부되면
 //    앱이 직전 화면 그대로 앞으로 올라오기만 했다. 이제 단계별로 확인한다:
+//    ⓪ 목적지를 쪽지로 남긴다(아래가 다 조용히 실패해도 앱이 직접 읽고 옮긴다)
 //    ① focus → navigate 성공 ② 실패 시 창에 메시지를 보내 앱이 router로 이동
 //    ③ 열린 창이 없으면 openWindow.
 self.addEventListener("notificationclick", (event) => {
@@ -61,6 +81,7 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
+      await savePendingLanding(target);
       const windows = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,
