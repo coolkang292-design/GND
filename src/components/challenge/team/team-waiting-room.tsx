@@ -31,7 +31,6 @@ export function TeamWaitingRoom({
   onAssign,
   onRandomize,
   onRename,
-  onApprove,
   onProfile,
 }: {
   teamSize: number;
@@ -47,7 +46,6 @@ export function TeamWaitingRoom({
   onAssign: (userId: string, teamId: string | null) => void;
   onRandomize: () => void;
   onRename: (teamId: string, name: string) => void;
-  onApprove: (currentlyApproved: boolean) => void;
   onProfile: (p: Profile) => void;
 }) {
   const [renaming, setRenaming] = useState<{ teamId: string; name: string } | null>(null);
@@ -61,7 +59,6 @@ export function TeamWaitingRoom({
   });
   const profileOf = (id: string) => members.find((m) => m.id === id);
   const need = teamSize * 2;
-  const iApproved = approvedUserIds.has(userId);
   const goalsCheck = setup.checks.find((c) => c.key === "goals");
   const consentCheck = setup.checks.find((c) => c.key === "consent");
 
@@ -277,21 +274,12 @@ export function TeamWaitingRoom({
             : "시작일에 이 조건이 다 채워지지 않으면 시작하지 않고 방장에게 알려 드려요. 누가 목표를 바꾸면 확인을 다시 받아야 해요."}
         </p>
 
-        {goalsCheck?.ok && (
-          <button
-            type="button"
-            onClick={() => onApprove(iApproved)}
-            disabled={busy}
-            className={`mt-2 h-10 w-full rounded-card-sm border text-[13px] font-bold disabled:opacity-50 ${
-              iApproved
-                ? "border-line bg-surface-2 text-muted"
-                : "border-accent/50 bg-accent/10 text-accent"
-            }`}
-          >
-            {iApproved
-              ? `✓ 목표 확인함 (${consentCheck?.detail ?? ""}) · 누르면 취소`
-              : `모두의 목표를 확인했어요 (${consentCheck?.detail ?? ""})`}
-          </button>
+        {/* Issue #38 — 동의 버튼은 `서로의 목표 확인 · 동의` 카드(동의 화면 맨 위)로 옮겼다. 남의 목표를 **보는 자리**와
+            **동의하는 자리**가 같아야 한다(여기선 목표가 안 보였다). 두 군데 두지 않는다. */}
+        {goalsCheck?.ok && !consentCheck?.ok && (
+          <p className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2 text-[12px] font-bold">
+            위 &lsquo;서로의 목표 확인 · 동의&rsquo;에서 목표를 보고 동의해요 ({consentCheck?.detail ?? ""})
+          </p>
         )}
       </div>
     </section>

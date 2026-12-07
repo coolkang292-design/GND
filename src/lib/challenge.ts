@@ -347,42 +347,107 @@ export async function getMyWeeklyGoalDays(
   return days.length > 0 ? Math.max(...days) : null;
 }
 
-/** 내 KPI 저장 — setup 단계에서만 (RLS 강제). 기존 행 교체. */
+/** `save_my_challenge_goals`(0158)의 결과 */
+export type SaveGoalsResult = {
+  /** 목표가 실제로 바뀌었나 — 같은 값을 다시 저장하면 false이고 동의도 그대로 남는다 */
+  changed: boolean;
+  /** 이번 저장으로 내 동의가 기록됐나 (마지막 단계에서 동의 + 전원 목표 완료일 때만) */
+  approved: boolean;
+  /** 지금 joined 전원에게 목표가 있나 */
+  allGoalsSet: boolean;
+  /** 이번에 나간 "모든 운동 목표가 설정됐어요" 알림 수 */
+  requestsSent: number;
+};
+
+/**
+ * 내 목표 저장 — setup 단계에서만 (Issue #38, 0158 `save_my_challenge_goals`).
+ *
+ * ⚠️ 예전엔 DELETE + INSERT 두 번의 요청이었다. 그래서 ① 중간에 끊기면 목표가 지워진 채로
+ *    남았고 ② **같은 값을 다시 저장해도** 단체전 리셋 트리거가 방 전체의 동의를 지웠다.
+ *    지금은 서버 한 트랜잭션이고, 값이 같으면 아무 행도 건드리지 않는다.
+ * ⚠️ `approve`는 목표 설정 마지막 단계의 `동의하고 참여하기`다. 서버는 **전원이 목표를 정했을 때만**
+ *    동의로 기록한다 — 남의 목표를 보기 전에 한 동의를 나중에 몰래 채워 넣지 않는다.
+ */
 export async function saveMyGoals(input: {
   userId: string;
   challengeId: string;
   groupId: string;
   goals: GoalDraft[];
   plannedDays: number;
-}): Promise<void> {
+  approve?: boolean;
+}): Promise<SaveGoalsResult> {
   const supabase = getSupabaseBrowserClient();
-  const { error: delError } = await supabase
-    .from("user_goals")
-    .delete()
-    .eq("challenge_id", input.challengeId)
-    .eq("user_id", input.userId);
-  if (delError) throw delError;
-
-  const { error } = await supabase.from("user_goals").insert(
-    input.goals.map((g) => ({
-      user_id: input.userId,
-      challenge_id: input.challengeId,
-      group_id: input.groupId,
-      goal_type: g.type,
-      target_value: g.target,
+  const { data, error } = await supabase.rpc("save_my_challenge_goals", {
+    p_challenge_id: input.challengeId,
+    p_goals: input.goals.map((g) => ({
+      type: g.type,
+      target: g.target,
       unit: GOAL_TYPE_META[g.type].unit,
-      planned_days: input.plannedDays,
       // 일수형 판정은 `isDaysGoal` 한 곳만 본다 — 위 ⚠️ 참조.
       // 기본값 1은 사용자 결정 D5다(옛 기본 3). 새 목표에만 적용된다.
       qualifier: isDaysGoal(g.type) ? (g.qualifier ?? 1) : null,
     })),
-  );
+    p_planned_days: input.plannedDays,
+    p_approve: input.approve ?? false,
+  });
   if (error) throw error;
+  const r = (data ?? {}) as Partial<SaveGoalsResult>;
 
   // 0110 — 모집 기간에 목표를 다 세웠으면 "M/D부터 시작해요" 알림 (사용자 결정 D4).
   // 저장은 이미 끝났다. 알림이 실패했다고 저장을 실패로 보고하면 사용자는
   // 목표를 다시 세우려 든다 — 그래서 여기서 삼킨다. 중복은 서버가 막는다.
   await notifyGoalReady(input.challengeId);
+
+  return {
+    changed: Boolean(r.changed),
+    approved: Boolean(r.approved),
+    allGoalsSet: Boolean(r.allGoalsSet),
+    requestsSent: Number(r.requestsSent ?? 0),
+  };
+}
+
+/**
+ * 대기실을 열 때 — 단체전이 동의를 받을 수 있는 상태면 미동의자에게 동의 요청을 보낸다 (0158).
+ * 서버가 "합의 지문"당 1회로 막으므로 몇 번 불러도 같은 사람에게 두 번 가지 않는다.
+ * 이미 대기 중이던 방에도 이렇게 적용된다(일괄 발송 대신). ⚠️ 던지지 않는다 — 부가 효과다.
+ */
+export async function requestConsentIfReady(challengeId: string): Promise<number> {
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const { data, error } = await supabase.rpc("request_challenge_consent_if_ready", {
+      p_challenge_id: challengeId,
+    });
+    if (error) return 0;
+    return Number((data as { sent?: number } | null)?.sent ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** 방장의 동의 요청 — `targetUserId`가 없으면 미동의자 전원 (0158, 6시간 쿨다운) */
+export async function remindChallengeConsent(
+  challengeId: string,
+  targetUserId: string | null,
+): Promise<{ sent: number; targets: number; cooling: number }> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("remind_challenge_consent", {
+    p_challenge_id: challengeId,
+    p_target: targetUserId,
+  });
+  if (error) throw error;
+  const r = (data ?? {}) as { sent?: number; targets?: number; cooling?: number };
+  return { sent: Number(r.sent ?? 0), targets: Number(r.targets ?? 0), cooling: Number(r.cooling ?? 0) };
+}
+
+/** 방장 화면 — 미동의자별 "다시 보낼 수 있는 시각". 방장이 아니면 빈 Map. */
+export async function getConsentReminders(challengeId: string): Promise<Map<string, string>> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("get_challenge_consent_reminders", {
+    p_challenge_id: challengeId,
+  });
+  if (error) throw error;
+  const rows = (Array.isArray(data) ? data : []) as { userId: string; availableAt: string }[];
+  return new Map(rows.map((r) => [r.userId, r.availableAt]));
 }
 
 /**

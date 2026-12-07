@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CREATOR_BASE_PATH } from "@/lib/domain/creator-return";
 import { UserAvatar } from "@/components/user-avatar";
@@ -15,6 +15,7 @@ import { ChallengeHero } from "@/components/challenge/detail/challenge-hero";
 import { DetailTabs } from "@/components/challenge/detail/detail-tabs";
 import { RaiseGoalSheet } from "@/components/challenge/raise-goal-sheet";
 import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
+import { ConsentRoomCard } from "@/components/challenge/consent/consent-room-card";
 import { BattleReadyCard } from "@/components/challenge/battle/battle-ready-card";
 import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
 import { teamSetupChecks } from "@/lib/domain/team-setup";
@@ -141,6 +142,8 @@ function InfoCell({
  * ⚠️ 진행 중·종료 블록의 계산과 문구는 **옮기기만 했다.** 점수는 `scoreParticipant`,
  *    조립은 `buildParticipantInput` 한 곳 — 홈 카드와 같은 숫자여야 한다.
  */
+const NO_REMINDERS: ReadonlyMap<string, string> = new Map();
+
 export function ChallengeDetail({
   challenge,
   userId,
@@ -174,6 +177,10 @@ export function ChallengeDetail({
   onAssignTeam,
   onRandomizeTeams,
   onRenameTeam,
+  consentReminders = NO_REMINDERS,
+  onRemindConsent,
+  focusConsent = false,
+  onConsentFocused,
   openOverallRanking = false,
 }: {
   /** 운동 완료 카드에서 같은 종합점수 순위로 바로 연결한다. 비공개 방은 무시한다. */
@@ -220,6 +227,13 @@ export function ChallengeDetail({
   onAssignTeam?: (userId: string, teamId: string | null) => void;
   onRandomizeTeams?: () => void;
   onRenameTeam?: (teamId: string, name: string) => void;
+  /** 방장 — 미동의자별 다시 보낼 수 있는 시각 (Issue #38, 0158) */
+  consentReminders?: ReadonlyMap<string, string>;
+  /** 방장의 동의 요청 — null이면 미동의자 전원 */
+  onRemindConsent?: (targetUserId: string | null) => void;
+  /** 목표 저장 직후 — 목표 확인 섹션으로 스크롤 */
+  focusConsent?: boolean;
+  onConsentFocused?: () => void;
 }) {
   /** 공정성 안내 상세 접힘 — 기본은 접힌다 (2026-08-13, CrewCard와 같은 규약) */
   const [showFairness, setShowFairness] = useState(false);
@@ -284,6 +298,40 @@ export function ChallengeDetail({
           approvedUserIds: approvals,
         })
       : null;
+  // 동의 카드의 "팀 구성" 조건 — 정원·배정·인원 맞추기 (목표·동의 칸은 카드가 따로 센다)
+  const rosterChecks = teamSetup?.checks.filter((c) => c.key === "roster" || c.key === "assigned" || c.key === "balanced") ?? [];
+  const rosterReady = rosterChecks.length > 0 && rosterChecks.every((c) => c.ok);
+  const firstRosterGap = rosterChecks.find((c) => !c.ok);
+  const rosterBlocker = firstRosterGap ? `${firstRosterGap.label} ${firstRosterGap.detail}` : null;
+
+  // 알림을 눌러 왔거나 방금 목표를 저장했으면 목표 확인 섹션으로 데려간다 (Issue #38).
+  // 알림 딥링크는 `/challenge?open=<id>`라 섹션을 모른다 — 그래서 "내가 동의할 차례"면 한 번 스크롤한다.
+  const consentScrolledFor = useRef<string | null>(null);
+  /*
+    동의 화면 (사용자 지시 2026-12-07) — "목표 설정이 모두 끝나면 페이지가 새로 구성되어
+    각 구성원의 목표를 확인하고 동의하는 화면". 팀 구성이 끝나고 모두 목표를 정하면
+    대기실·초대·내 목표 칸을 내리고 동의 카드를 맨 위에 올린다. 그 전에는 동의 카드를 안 그린다.
+    ⚠️ 조건은 서버 `challenge_consent_blocker`가 null이 되는 순서와 같다(정원·배정·인원 → 목표).
+  */
+  const consentMode =
+    challenge.status === "setup" &&
+    !invited &&
+    detailsAreCurrent &&
+    teamMode &&
+    team !== null &&
+    rosterReady &&
+    allSet;
+  const myTurnToConsent = consentMode && !iApproved;
+  useEffect(() => {
+    if (!(focusConsent || myTurnToConsent)) return;
+    if (!focusConsent && consentScrolledFor.current === challenge.id) return;
+    const el = typeof document !== "undefined" ? document.getElementById("consent-room") : null;
+    if (!el) return;
+    consentScrolledFor.current = challenge.id;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (focusConsent) onConsentFocused?.();
+  }, [focusConsent, myTurnToConsent, challenge.id, onConsentFocused]);
+
   const startHint = !teamMode
     ? baseStartHint
     : {
@@ -594,6 +642,32 @@ export function ChallengeDetail({
         </div>
       ) : null}
 
+      {/* ── 서로의 목표 확인 · 동의 (Issue #38) — 동의 화면일 때만, 맨 위에 ── */}
+      {consentMode && team && (
+        <ConsentRoomCard
+          members={members}
+          goals={goals}
+          approvals={approvals}
+          userId={userId}
+          hostId={challenge.created_by}
+          isHost={isHost}
+          busy={busy}
+          startDate={challenge.start_date}
+          endDate={challenge.end_date}
+          scoringVersion={challenge.scoring_version ?? 2}
+          teamSize={teamSize}
+          team={team}
+          rosterReady={rosterReady}
+          rosterBlocker={rosterBlocker}
+          reminders={consentReminders}
+          now={new Date()}
+          onApprove={onApprove}
+          onRemind={(target) => onRemindConsent?.(target)}
+          onProfile={onProfile}
+          onEditMine={onOpenGoals}
+        />
+      )}
+
       {/* ── 초대받음 ─────────────────────────────────────── */}
       {invited && (
         <section className="rounded-card border border-accent/50 bg-surface p-4 shadow-card">
@@ -610,6 +684,7 @@ export function ChallengeDetail({
       {/* ── 대결 대기실 (2026-12-05) — 내 목표를 저장한 뒤에만. 표현일 뿐 시작 조건은 아래 카드가 말한다 ── */}
       {challenge.status === "setup" &&
         !invited &&
+        !consentMode &&
         detailsAreCurrent &&
         myGoals.length > 0 &&
         (!teamMode || team) && (
@@ -629,7 +704,7 @@ export function ChallengeDetail({
         )}
 
       {/* ── 준비 중 ──────────────────────────────────────── */}
-      {challenge.status === "setup" && !invited && (
+      {challenge.status === "setup" && !invited && !consentMode && (
         <section className="rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold">시작 준비</h2>
@@ -721,8 +796,8 @@ export function ChallengeDetail({
         </section>
       )}
 
-      {/* ── 단체전 대기실 (Issue #35) ── */}
-      {challenge.status === "setup" && !invited && teamMode && team && (
+      {/* ── 단체전 대기실 (Issue #35) — 동의 화면에서는 접어서 아래에 (팀을 바꾸면 동의가 다시 시작된다) ── */}
+      {challenge.status === "setup" && !invited && teamMode && team && !consentMode && (
         <TeamWaitingRoom
           teamSize={teamSize}
           teams={team.teams}
@@ -736,13 +811,40 @@ export function ChallengeDetail({
           onAssign={(uid, tid) => onAssignTeam?.(uid, tid)}
           onRandomize={() => onRandomizeTeams?.()}
           onRename={(tid, name) => onRenameTeam?.(tid, name)}
-          onApprove={onApprove}
           onProfile={onProfile}
         />
       )}
+      {consentMode && team && (
+        <details className="rounded-card border border-line bg-surface px-4 py-3">
+          <summary className="cursor-pointer text-[13px] font-bold text-muted">
+            팀 구성 보기{isHost ? " · 바꾸기" : ""}
+          </summary>
+          <p className="mt-2 text-[11.5px] text-muted">
+            팀을 바꾸면 모두의 동의가 처음부터 다시 시작돼요.
+          </p>
+          <div className="mt-2">
+            <TeamWaitingRoom
+              teamSize={teamSize}
+              teams={team.teams}
+              assignments={team.assignments}
+              members={members}
+              goalUserIds={new Set(goals.map((g) => g.user_id))}
+              approvedUserIds={approvals}
+              userId={userId}
+              isHost={isHost}
+              busy={busy}
+              onAssign={(uid, tid) => onAssignTeam?.(uid, tid)}
+              onRandomize={() => onRandomizeTeams?.()}
+              onRename={(tid, name) => onRenameTeam?.(tid, name)}
+              onProfile={onProfile}
+            />
+          </div>
+        </details>
+      )}
 
-      {/* ── 대표 버튼 (진행 중은 아래 카드 안의 `오늘 운동하기`가 그 자리다) ── */}
-      {primaryButton}
+      {/* ── 대표 버튼 (진행 중은 아래 카드 안의 `오늘 운동하기`가 그 자리다) ──
+          동의 화면에서는 동의 버튼이 대표 버튼이다 — 정원이 찬 방에 `친구 초대하기`를 두지 않는다 */}
+      {!consentMode && primaryButton}
       {invited && (
         <button
           type="button"
@@ -754,7 +856,7 @@ export function ChallengeDetail({
         </button>
       )}
 
-      {share && canShare && (
+      {share && canShare && !consentMode && (
         <div className="rounded-card-sm bg-surface-2 px-3 py-2">
           <p className="text-[12px] font-bold text-accent">
             {share.url ? inviteShareMessage(share.outcome) : "링크를 만들지 못했어요 — 잠시 뒤 다시 눌러 주세요"}

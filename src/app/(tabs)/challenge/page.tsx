@@ -39,6 +39,9 @@ import {
   joinChallengeWithCode,
   leaveSetupChallenge,
   saveMyGoals,
+  getConsentReminders,
+  remindChallengeConsent,
+  requestConsentIfReady,
   savePendingChallengeInvite,
   startChallenge,
   takeOnboardingNotice,
@@ -50,6 +53,11 @@ import {
   type PeriodStats,
 } from "@/lib/challenge";
 import { errorMessage } from "@/lib/challenge-errors";
+import {
+  consentErrorMessage,
+  goalSaveMessage,
+  remindResultMessage,
+} from "@/lib/domain/challenge-consent";
 import {
   assignChallengeTeam,
   getChallengeTeamAssignments,
@@ -79,6 +87,7 @@ const NO_CHALLENGE_MEMBERS: ChallengeParticipantProfile[] = [];
 const NO_COMPLETED_ATS: Date[] = [];
 const NO_CHALLENGE_GOALS: UserGoal[] = [];
 const NO_PLANS: PlanInput[] = [];
+const NO_REMINDER_MAP: Map<string, string> = new Map();
 const NO_CHALLENGE_APPROVALS = new Set<string>();
 
 /* ── 주소 = 화면 상태 (2026-09-18) ──────────────────────────────────────────
@@ -208,6 +217,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
    *  "찾을 수 없어요"를 번쩍 띄우지 않으려고 둔다 */
   const [listLoadedKey, setListLoadedKey] = useState(-1);
   const [busy, setBusy] = useState(false);
+  /** 방장 화면 — 미동의자별 "다시 보낼 수 있는 시각" (0158). 방장이 아니면 빈 Map */
+  const [consentReminderState, setConsentReminderState] = useState<{ id: string; map: Map<string, string> } | null>(null);
+  /** 목표 저장 직후 — 상세의 목표 확인 섹션으로 스크롤 (Issue #38) */
+  const [focusConsent, setFocusConsent] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -528,6 +541,37 @@ function ChallengeScreen({ userId }: { userId: string }) {
     };
   }, [userId, openId, challenges, group, timeZone, refreshKey, showToast]);
 
+  // ── 목표 동의 대기실 (Issue #38, 0158) ──
+  // 단체전 대기실을 열면 서버가 "동의를 받을 수 있는 상태인가"를 판정해 미동의자에게 한 번 요청한다.
+  // 이미 대기 중이던 방에도 이렇게 적용된다(일괄 발송 대신). 같은 합의 지문이면 다시 안 간다.
+  // 방장이면 미동의자별 "다시 보낼 수 있는 시각"도 읽는다 — 요청 버튼이 서버 쿨다운을 그대로 따른다.
+  const consentWatchKey =
+    detailsAreCurrent && challenge && challenge.status === "setup" && challenge.myStatus === "joined" && isTeamChallenge(challenge)
+      ? `${challenge.id}:${goals.length}:${approvals.size}:${team?.assignments.length ?? 0}`
+      : null;
+  const consentChallengeId = consentWatchKey ? (challenge?.id ?? null) : null;
+  const consentIsHost = Boolean(challenge && challenge.created_by === userId);
+  useEffect(() => {
+    if (!consentWatchKey || !consentChallengeId) return;
+    let cancelled = false;
+    (async () => {
+      await requestConsentIfReady(consentChallengeId);
+      if (!consentIsHost) return;
+      try {
+        const m = await getConsentReminders(consentChallengeId);
+        if (!cancelled) setConsentReminderState({ id: consentChallengeId, map: m });
+      } catch {
+        /* 버튼이 "보낼 수 있음"으로 보일 뿐 — 서버가 쿨다운을 다시 막는다 */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [consentWatchKey, consentChallengeId, consentIsHost]);
+  // 다른 챌린지의 쿨다운이 섞이지 않게 — 지금 연 챌린지 것만 쓴다
+  const consentReminders =
+    consentChallengeId && consentReminderState?.id === consentChallengeId ? consentReminderState.map : NO_REMINDER_MAP;
+
   const myGoals = useMemo(() => goals.filter((g) => g.user_id === userId), [goals, userId]);
   const todayKey = dayKey(new Date(), timeZone);
 
@@ -556,33 +600,29 @@ function ChallengeScreen({ userId }: { userId: string }) {
     if (!challenge) return;
     setBusy(true);
     try {
-      await saveMyGoals({
+      const saved = await saveMyGoals({
         userId,
         challengeId: challenge.id,
         // 0044: 내 그룹이 아니라 **챌린지의** 그룹이다(goals_insert_own_setup).
         groupId: challenge.group_id,
         goals: v.goals,
         plannedDays: v.plannedDays,
+        // 최종 동의까지 마쳤으면 서버가 같은 트랜잭션에서 목표 동의도 남긴다 (2026-11-11 규칙).
+        // ⚠️ 단, 전원이 목표를 정했을 때만이다(0158). 예전 화면은 그 전에 "다른 참가자가 목표를
+        //    정하면 동의가 이어서 완료돼요"라고 말했지만 **그걸 하는 코드는 없었다** — Issue #38의 원인.
+        approve: Boolean(v.consented),
       });
       setGoalSheet(null);
-      // 최종 동의까지 마쳤으면 목표 승인도 이어서 한다 (2026-11-11). 다른 참가자가 아직 목표를
-      // 안 정했으면 서버가 `kpi_incomplete`로 막는다 — 그건 실패가 아니라 "나중에"라서 안내만 한다.
-      let approvalLine: string | null = null;
-      if (v.consented) {
-        try {
-          await approveChallengeGoals(challenge.id);
-        } catch (e) {
-          approvalLine = String(e instanceof Error ? e.message : e).includes("kpi_incomplete")
-            ? "목표를 정했어요 — 다른 참가자가 목표를 정하면 동의가 이어서 완료돼요"
-            : null;
-        }
-      }
       showToast(
-        approvalLine ??
-          (challenge.start_date > todayKey
-            ? `목표를 정하고 동의했어요 — ${formatMonthDay(challenge.start_date)}에 시작하면 알려드릴게요 🏁`
-            : "목표를 정하고 동의했어요 — 곧 시작해요 🏁"),
+        goalSaveMessage({
+          saved,
+          consented: Boolean(v.consented),
+          teamMode: isTeamChallenge(challenge),
+          startLabel: challenge.start_date > todayKey ? formatMonthDay(challenge.start_date) : null,
+        }),
       );
+      // 저장한 뒤엔 목표 확인 섹션으로 데려간다 — 다음 할 일(남의 목표 확인·동의)이 거기 있다
+      if (isTeamChallenge(challenge)) setFocusConsent(true);
       reload();
     } catch (e) {
       showToast(errorMessage(e));
@@ -705,12 +745,37 @@ function ChallengeScreen({ userId }: { userId: string }) {
     if (!challenge) return;
     setBusy(true);
     try {
-      if (currentlyApproved) await unapproveChallengeGoals(challenge.id);
-      else await approveChallengeGoals(challenge.id);
+      if (currentlyApproved) {
+        await unapproveChallengeGoals(challenge.id);
+        showToast("동의를 취소했어요");
+      } else {
+        await approveChallengeGoals(challenge.id);
+        showToast("목표에 동의했어요 ✓");
+      }
       reload();
     } catch (e) {
       showToast(errorMessage(e));
     } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 방장의 동의 요청 (0158) — `target`이 null이면 미동의자 전원 */
+  async function handleRemindConsent(target: string | null) {
+    if (!challenge || busy) return;
+    setBusy(true);
+    try {
+      const r = await remindChallengeConsent(challenge.id, target);
+      showToast(remindResultMessage(r));
+    } catch (e) {
+      const raw = String(e instanceof Error ? e.message : (e as { message?: string })?.message ?? e);
+      showToast(consentErrorMessage(raw) ?? errorMessage(e));
+    } finally {
+      // 성공이든 쿨다운이든 서버가 기억하는 "다시 보낼 수 있는 시각"을 다시 읽는다
+      const cid = challenge.id;
+      getConsentReminders(cid)
+        .then((m) => setConsentReminderState({ id: cid, map: m }))
+        .catch(() => {});
       setBusy(false);
     }
   }
@@ -831,6 +896,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
             onDeclineInvite={() => void handleDeclineInvite()}
             onStart={() => void handleStart()}
             onApprove={(approved) => void handleApprove(approved)}
+            consentReminders={consentReminders}
+            onRemindConsent={(target) => void handleRemindConsent(target)}
+            focusConsent={focusConsent}
+            onConsentFocused={() => setFocusConsent(false)}
             onLeave={() => void handleLeave()}
             onCancelChallenge={() => void handleCancel()}
             onFinalize={() => void handleFinalize()}

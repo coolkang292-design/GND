@@ -185,6 +185,13 @@
       "core": false,
       "what": "단체전(3:3) 베타 스위치·정원·팀 배정·시작·자동 시작 보류 알림 (0156·0157). 계정 7개를 만든다."
     },
+    "consent-room-check": {
+      "assertions": 35,
+      "source": "measured",
+      "tier": "accounts",
+      "core": false,
+      "what": "목표 동의 대기실(Issue #38, 0158): 전원 목표 시 동의 요청 1회·같은 값 재저장은 동의 보존·목표 변경 시 초기화와 재요청·방장 리마인드 6시간 쿨다운·외부인/비로그인 차단·개인전은 요청 대상 아님. 계정 5개를 만든다."
+    },
     "challenge-simple-goal-check": {
       "assertions": 17,
       "source": "measured",

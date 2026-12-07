@@ -38,7 +38,6 @@ function renderRoom(over: Partial<Parameters<typeof TeamWaitingRoom>[0]> = {}) {
     onAssign: vi.fn(),
     onRandomize: vi.fn(),
     onRename: vi.fn(),
-    onApprove: vi.fn(),
     onProfile: vi.fn(),
     ...over,
   };
@@ -121,16 +120,15 @@ describe("TeamWaitingRoom", () => {
     expect(screen.queryByRole("button", { name: /목표를 확인했어요/ })).toBeNull();
   });
 
-  it("6명 3:3 · 목표가 다 모이면 확인 버튼이 생기고, 누르면 동의를 보낸다", () => {
+  it("6명 3:3 · 목표가 다 모이면 동의는 아래 동의 카드에서 한다고 말한다 (버튼은 한 곳 — Issue #38)", () => {
     const all = new Set(people);
-    const p = renderRoom({
+    renderRoom({
       assignments: people.map((u, i) => ({ userId: u, teamId: i < 3 ? "red" : "blue" })),
       goalUserIds: all,
       approvedUserIds: new Set(["b"]),
     });
-    const btn = screen.getByRole("button", { name: "모두의 목표를 확인했어요 (1/6명)" });
-    fireEvent.click(btn);
-    expect(p.onApprove).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("button", { name: /목표를 확인했어요/ })).toBeNull();
+    expect(screen.getByText(/목표 확인 · 동의.*\(1\/6명\)/)).toBeTruthy();
   });
 
   it("다 채우면 '준비 끝'을 말한다", () => {
@@ -141,6 +139,6 @@ describe("TeamWaitingRoom", () => {
       approvedUserIds: all,
     });
     expect(screen.getByText(/준비 끝!/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /✓ 목표 확인함 \(6\/6명\)/ })).toBeTruthy();
+    expect(screen.queryByText(/목표 확인 · 동의/)).toBeNull();
   });
 });

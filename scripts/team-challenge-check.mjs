@@ -200,6 +200,9 @@ try {
   check("팀 이름 변경(앞뒤 공백 제거)", ren.status === 200 && ren.json?.name === "불꽃팀", errText(ren));
 
   // ── 6. 시작 성공 + 분모 고정
+  // 0159(Issue #38): 팀 배정이 바뀌면 동의가 풀린다 — 위에서 배정을 바꿨으니 다시 동의한다.
+  //   (0159 적용 전에도 이 줄은 무해하다: 이미 있는 동의는 on conflict do nothing)
+  for (const u of six) await rpc(u.token, "approve_challenge_goals", { p_challenge_id: r1.id });
   const started = await rpc(a.token, "start_challenge", { p_challenge_id: r1.id });
   check("🎯 3:3 · 목표 · 동의 다 채우면 시작 성공", started.status === 200 && started.json?.status === "active", `${started.status} ${errText(started)}`);
   const lockedTeams = await teamsOf(r1.id);
