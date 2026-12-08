@@ -9,7 +9,16 @@ import {
   waitsForPhoto,
   type RankRow,
 } from "@/lib/domain/rank-change";
+import {
+  planTeamRankChange,
+  type TeamRankRow,
+} from "@/lib/domain/team-rank-change";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  getChallengeTeamAssignments,
+  getChallengeTeams,
+  teamRankingFor,
+} from "@/lib/team-challenge";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +45,9 @@ type PrevRow = {
  * 알림이 만들어지며 (3) 스냅샷 선점(`claim_rank_snapshot`)이 원자적이라 중복이 없다.
  *
  * 순위는 챌린지 화면과 **같은 함수**(`getActiveChallengeStanding`)로 잰다.
+ * 단체전 방은 개인 순위 대신 **팀 순위**(`teamRankingFor` — 화면 팀 점수판과 같은 함수)로 재고
+ * `planTeamRankChange`로 알린다(2026-12-09). 팀 점수를 못 내면 그 방은 **보내지 않는다** —
+ * 개인 순위 알림으로 대신 보내면 팀원끼리 "밀렸어요"가 다시 나간다.
  * 대상은 **진행 중 + 실시간 랭킹을 켠 방**뿐이다 — 꺼진 방은 순위가 진행 중 비공개다.
  */
 export async function POST(req: Request) {
@@ -77,7 +89,7 @@ export async function POST(req: Request) {
 
   const { data: rooms, error: roomError } = await admin
     .from("challenges")
-    .select("id, photo_required")
+    .select("id, photo_required, competition_mode")
     .in("id", challengeIds)
     .eq("status", "active")
     .eq("live_ranking", true);
@@ -100,6 +112,7 @@ export async function POST(req: Request) {
 
   let sent = 0;
   let waiting = 0;
+  let teamSkipped = 0;
   for (const room of rooms ?? []) {
     const challengeId = room.id as string;
     // ⚠️ 스냅샷을 선점하기 **전에** 거른다 — 선점하면 사진 없는 순위가 "직전 순위"로 굳는다
@@ -111,9 +124,56 @@ export async function POST(req: Request) {
     if (!standing) continue;
 
     const joined = new Set(standing.joinedUserIds);
-    const next: RankRow[] = standing.list
-      .filter((r) => joined.has(r.userId))
-      .map((r) => ({ userId: r.userId, rank: r.rank }));
+
+    // 단체전: 사람마다 **그 사람 팀의 순위**를 적는다 (순위 기억 표 한 줄 = 한 사람 그대로)
+    let team: {
+      teams: TeamRankRow[];
+      members: { userId: string; teamId: string }[];
+      teamInputs: { id: string; slot: number; name: string; lockedMemberCount: number | null }[];
+    } | null = null;
+    let next: RankRow[];
+    if (room.competition_mode === "team") {
+      let teamRows, assignments;
+      try {
+        [teamRows, assignments] = await Promise.all([
+          getChallengeTeams(challengeId, admin),
+          getChallengeTeamAssignments(challengeId, admin),
+        ]);
+      } catch (e) {
+        return NextResponse.json(
+          { error: e instanceof Error ? e.message : String(e) },
+          { status: 500 },
+        );
+      }
+      const result = teamRankingFor({ ranked: standing.list, teams: teamRows, assignments });
+      if (!result.ok) {
+        // 0점 표·개인 알림으로 대신하지 않는다 — 이 방은 이번엔 건너뛴다 (스냅샷도 그대로)
+        teamSkipped += 1;
+        continue;
+      }
+      const teamRank = new Map(result.ranking.teams.map((t) => [t.teamId, t.rank]));
+      const members = assignments
+        .filter(
+          (a): a is { userId: string; teamId: string } =>
+            a.teamId !== null && joined.has(a.userId) && teamRank.has(a.teamId),
+        )
+        .map((a) => ({ userId: a.userId, teamId: a.teamId }));
+      team = {
+        teams: result.ranking.teams.map((t) => ({ teamId: t.teamId, name: t.name, rank: t.rank })),
+        members,
+        teamInputs: teamRows.map((t) => ({
+          id: t.id,
+          slot: t.slot,
+          name: t.name,
+          lockedMemberCount: t.locked_member_count,
+        })),
+      };
+      next = members.map((m) => ({ userId: m.userId, rank: teamRank.get(m.teamId)! }));
+    } else {
+      next = standing.list
+        .filter((r) => joined.has(r.userId))
+        .map((r) => ({ userId: r.userId, rank: r.rank }));
+    }
     if (next.length === 0) continue;
 
     // 새 순위를 저장하고 직전 순위를 받는다 (원자적 — 동시 호출 중복 방지)
@@ -147,7 +207,28 @@ export async function POST(req: Request) {
       }
     }
 
-    const plan = planRankChange({
+    const prevSnapshot = prevRows.map((p) => ({ userId: p.user_id, rank: p.rank }));
+    const plan = team
+      ? planTeamRankChange({
+          challengeName: standing.name,
+          teams: team.teams,
+          members: team.members,
+          prev: prevSnapshot,
+          told: Object.fromEntries(prevRows.map((p) => [p.user_id, p.told_rank ?? null])),
+          lastNotifiedAt: Object.fromEntries(prevRows.map((p) => [p.user_id, p.notified_at])),
+          now: new Date(),
+          // "○○님 운동으로" — 이번 계산을 일으킨 운동의 주인
+          triggerUserId: session.user_id as string,
+          nicknames,
+          comeback: {
+            inputs: standing.inputs,
+            rankWith: standing.rankWith,
+            teams: team.teamInputs,
+            describeGoal: (type) => GOAL_TYPE_META[type],
+          },
+          variantSeed: Math.floor(Date.now() / 60_000),
+        })
+      : planRankChange({
       nicknames,
       rankWith: standing.rankWith,
       // 분 단위 시각 — 같은 입력이면 같은 문구(재현 가능), 알림마다 변형이 돈다
@@ -221,5 +302,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ rooms: (rooms ?? []).length, sent, waiting });
+  return NextResponse.json({ rooms: (rooms ?? []).length, sent, waiting, teamSkipped });
 }

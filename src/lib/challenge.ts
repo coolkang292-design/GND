@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { isScoringV2, rankForChallenge } from "@/lib/domain/challenge-ranking";
+import { isScoringV2, rankForChallenge, type RankedEntry } from "@/lib/domain/challenge-ranking";
 import { metricTotalsByUser } from "@/lib/domain/challenge-metrics";
 import { calculateActivityPoints } from "@/lib/domain/goal-score-v2";
 import { DEFAULT_TIMEZONE, dayKey } from "@/lib/domain/time";
@@ -1586,12 +1586,13 @@ export async function getActiveChallengeStanding(
   challengeId: string,
   client?: SupabaseClient,
 ): Promise<
-  | (ChallengeRanking & {
+  | (Omit<ChallengeRanking, "list"> & {
+      /** `rankForChallenge` 결과 그대로 — v2 점수(`v2.breakdown`)까지 있어 팀 점수를 낼 수 있다 */
+      list: RankedEntry[];
       inputs: Record<string, ParticipantInput>;
       joinedUserIds: string[];
-      rankWith: (
-        inputs: readonly ParticipantInput[],
-      ) => { userId: string; rank: number }[];
+      /** v2 결과(`v2.breakdown`)까지 담긴 순위 — 단체전 역전 제안이 팀 점수로 다시 잰다 */
+      rankWith: (inputs: readonly ParticipantInput[]) => RankedEntry[];
     })
   | null
 > {

@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Challenge } from "@/lib/types";
 import { rankTeams, type TeamRankInput, type TeamRanking } from "@/lib/domain/team-score";
@@ -64,8 +65,12 @@ export async function createTeamChallengeRoom(input: {
 }
 
 /** 이 챌린지의 두 팀 (RLS: 참가자만) — slot 순 */
-export async function getChallengeTeams(challengeId: string): Promise<ChallengeTeam[]> {
-  const { data, error } = await getSupabaseBrowserClient()
+export async function getChallengeTeams(
+  challengeId: string,
+  /** 서버(순위 알림)는 관리자 클라이언트를 넘긴다 — 안 넘기면 브라우저 */
+  client?: SupabaseClient,
+): Promise<ChallengeTeam[]> {
+  const { data, error } = await (client ?? getSupabaseBrowserClient())
     .from("challenge_teams")
     .select("id, challenge_id, slot, name, color, locked_member_count")
     .eq("challenge_id", challengeId)
@@ -77,8 +82,9 @@ export async function getChallengeTeams(challengeId: string): Promise<ChallengeT
 /** joined 참가자의 팀 배정 (RLS: 같은 챌린지 참가자만) */
 export async function getChallengeTeamAssignments(
   challengeId: string,
+  client?: SupabaseClient,
 ): Promise<TeamAssignment[]> {
-  const { data, error } = await getSupabaseBrowserClient()
+  const { data, error } = await (client ?? getSupabaseBrowserClient())
     .from("challenge_participants")
     .select("user_id, team_id")
     .eq("challenge_id", challengeId)

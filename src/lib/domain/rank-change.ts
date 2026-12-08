@@ -2,6 +2,8 @@
  * 챌린지 등수 변동 알림 — 무엇을 누구에게 보낼지 정하는 순수 함수 (I/O 없음).
  *
  * 계획: docs/superpowers/plans/2026-11-15-challenge-rank-change-notification.md
+ * ⚠️ **개인전 전용이다.** 단체전은 팀 순위로 알린다 → `team-rank-change.ts` (2026-12-09).
+ *    여기 규칙을 단체전에 쓰면 팀원이 1위가 될 때 같은 팀원에게 "밀렸어요"가 간다.
  *
  * 규칙 (사용자 결정 2026-11-15)
  *  · 한 명이라도 등수가 바뀌면 **참가자 전원**에게 1건씩 보낸다.
@@ -85,10 +87,53 @@ export function rankLabel(rank: number, rows: readonly RankRow[]): string {
 }
 
 /** 남은 양 표기 — 올림해서 "이만큼 하면 된다"가 거짓이 되지 않게 한다 */
-function formatRemaining(remaining: number, unit: string): string {
+export function formatRemaining(remaining: number, unit: string): string {
   const up = Math.ceil(remaining * 10 - EPSILON) / 10;
   const text = Number.isInteger(up) ? String(up) : up.toFixed(1);
   return `${text}${unit}`;
+}
+
+/**
+ * "이걸 하면 순위가 오른다" 제안의 후보 — 개인 탈환(`suggestOvertake`)과 팀 역전
+ * (`team-rank-change.ts`)이 **같은 후보**를 쓴다. 순서가 곧 우선순위다:
+ *  1) 아직 못 채운 목표 하나를 끝까지 (남은 비율이 가장 작은 것부터)
+ *  2) 그 목표 + 운동 하루 더
+ * 각 후보의 `input`은 "그렇게 했다고 치면"의 채점 입력이다. 순위는 부르는 쪽이 잰다.
+ */
+export function overtakeCandidates(me: ParticipantInput): {
+  x: { g: ParticipantInput["goals"][number]; index: number; left: number };
+  day: boolean;
+  input: ParticipantInput;
+}[] {
+  const unfinished = me.goals
+    .map((g, index) => ({ g, index, left: g.target - g.actual }))
+    .filter((x) => x.g.target > 0 && x.left > EPSILON)
+    // 가장 끝에 가까운 목표(남은 비율이 작은 것)부터 — 제일 해볼 만한 제안
+    .sort((a, b) => a.left / a.g.target - b.left / b.g.target);
+
+  const completeGoal = (index: number): ParticipantInput => ({
+    ...me,
+    goals: me.goals.map((g, i) => (i === index ? { ...g, actual: g.target } : g)),
+  });
+  const withExtraDay = (p: ParticipantInput): ParticipantInput => ({
+    ...p,
+    workoutDays: p.workoutDays + 1,
+  });
+
+  return [
+    ...unfinished.map((x) => ({ x, day: false, input: completeGoal(x.index) })),
+    ...unfinished.map((x) => ({ x, day: true, input: withExtraDay(completeGoal(x.index)) })),
+  ];
+}
+
+/** 후보 한 줄의 "무엇을 하면" 부분 — 개인·팀 제안이 같은 말투를 쓴다 */
+export function describeCandidate(
+  c: { x: { left: number }; day: boolean },
+  d: GoalDescriptor,
+): string {
+  return c.day
+    ? `${d.label} ${formatRemaining(c.x.left, d.unit)} 채우고 운동 하루 더 하면`
+    : `${d.label} ${formatRemaining(c.x.left, d.unit)} 더 하면`;
 }
 
 /**
@@ -129,29 +174,7 @@ export function suggestOvertake(input: {
     };
   };
 
-  const unfinished = me.goals
-    .map((g, index) => ({ g, index, left: g.target - g.actual }))
-    .filter((x) => x.g.target > 0 && x.left > EPSILON)
-    // 가장 끝에 가까운 목표(남은 비율이 작은 것)부터 — 제일 해볼 만한 제안
-    .sort((a, b) => a.left / a.g.target - b.left / b.g.target);
-
-  const completeGoal = (index: number): ParticipantInput => ({
-    ...me,
-    goals: me.goals.map((g, i) => (i === index ? { ...g, actual: g.target } : g)),
-  });
-  const withExtraDay = (p: ParticipantInput): ParticipantInput => ({
-    ...p,
-    workoutDays: p.workoutDays + 1,
-  });
-
-  const candidates = [
-    ...unfinished.map((x) => ({ x, day: false, rank: rankIf(completeGoal(x.index)) })),
-    ...unfinished.map((x) => ({
-      x,
-      day: true,
-      rank: rankIf(withExtraDay(completeGoal(x.index))),
-    })),
-  ];
+  const candidates = overtakeCandidates(me).map((c) => ({ ...c, rank: rankIf(c.input) }));
 
   for (let target = beforeRank; target <= currentRank - 1; target += 1) {
     // ⚠️ 공동 순위로 목표에 걸치는 건 '탈환'이라 말하지 않는다 — 확실히 그 순위일 때만.
@@ -159,10 +182,7 @@ export function suggestOvertake(input: {
       (c) => c.rank.rank < target || (c.rank.rank === target && !c.rank.shared),
     );
     if (!hit) continue;
-    const d = describeGoal(hit.x.g.type);
-    const what = hit.day
-      ? `${d.label} ${formatRemaining(hit.x.left, d.unit)} 채우고 운동 하루 더 하면`
-      : `${d.label} ${formatRemaining(hit.x.left, d.unit)} 더 하면`;
+    const what = describeCandidate(hit, describeGoal(hit.x.g.type));
     const result =
       target === beforeRank
         ? `다시 ${target}위를 탈환할 수 있어요`
