@@ -166,6 +166,8 @@ MANUAL_SEED_IMAGES = {
     "13c36ce9-c80b-498a-b201-34910a157da2": ("덤벨 스컬 크러셔", "gnd-blue-point-collage-2026-11-27"),
     "b84bb13d-7323-42d4-b97e-f220d261432c": ("월 슬라이드", "gnd-blue-muscle-collage-2026-11-27"),
     "cb431896-1837-45d7-afed-e31cee522974": ("흉추 익스텐션", "gnd-blue-muscle-collage-2026-11-27"),
+    # 0161로 새로 만든 기본 운동 (2026-12-09). 사용자가 준 1254px PNG 한 장 → 320px WebP.
+    "d905fbc2-2a09-4a76-815a-010d762cc734": ("디클라인 파이크 푸시업", "gnd-user-supplied-2026-12-09"),
 }
 
 

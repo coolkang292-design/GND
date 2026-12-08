@@ -1366,5 +1366,11 @@
     "file": "cb431896-1837-45d7-afed-e31cee522974",
     "source": "gnd",
     "origin": "gnd-blue-muscle-collage-2026-11-27"
+  },
+  "d905fbc2-2a09-4a76-815a-010d762cc734": {
+    "name": "디클라인 파이크 푸시업",
+    "file": "d905fbc2-2a09-4a76-815a-010d762cc734",
+    "source": "gnd",
+    "origin": "gnd-user-supplied-2026-12-09"
   }
 }

@@ -29,7 +29,8 @@ const PARTS: BodyPart[] = ["가슴", "등", "하체", "어깨", "팔", "코어",
 describe("exercise-images", () => {
   it("매니페스트가 비어 있지 않다 (아래 대조 단언이 공회전하지 않게)", () => {
     // 335 (2026-10-05) + 운영자 직접 운동 13개를 공용으로 전환 (0118, 2026-10-10)
-    expect(SEED_NAME_BY_ID.size).toBe(348);
+    // + 디클라인 파이크 푸시업 (0161, 2026-12-09)
+    expect(SEED_NAME_BY_ID.size).toBe(349);
     expect(Object.keys(EXERCISE_IMAGES).length).toBeGreaterThanOrEqual(50);
   });
 

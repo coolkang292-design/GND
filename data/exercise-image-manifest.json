@@ -2,7 +2,7 @@
   "schema_version": 1,
   "catalog_snapshot": "exercise-image-catalog-snapshot.json",
   "prompt_version": "gnd-anatomy-v1",
-  "scope": "348 seed exercises only; custom exercises excluded",
+  "scope": "349 seed exercises only; custom exercises excluded",
   "exercises": [
     {
       "exercise_id": "4f1cce7d-4ed1-46b7-ac6e-44f00952a2f1",
@@ -19813,6 +19813,40 @@
       "definition_source": null,
       "definition_signature": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
       "review_notes": "No sufficiently explicit definition available in current specification.",
+      "batch_no": null,
+      "slot_no": null,
+      "status": "PENDING",
+      "sheet_file": null,
+      "cropped_file": null,
+      "storage_path": null,
+      "image_url": null,
+      "prompt_version": "gnd-anatomy-v1",
+      "qa_status": "NOT_RUN",
+      "qa_notes": null,
+      "attempt_count": 0,
+      "last_error": null,
+      "existing_candidates": []
+    },
+    {
+      "exercise_id": "d905fbc2-2a09-4a76-815a-010d762cc734",
+      "name": "디클라인 파이크 푸시업",
+      "body_part": "어깨",
+      "exercise_type": "bodyweight",
+      "is_custom": false,
+      "scope": "seed",
+      "visual_family": "push_up",
+      "pose_description": "Feet on a flat bench, palms on floor, hips raised in an inverted V, elbows bending to lower head toward the floor between hands.",
+      "equipment": [
+        "bench",
+        "floor"
+      ],
+      "target_muscles": [
+        "anterior deltoids"
+      ],
+      "definition_status": "DRAFT_READY",
+      "definition_source": "user-supplied image 2026-12-09",
+      "definition_signature": "4198df7731f947e394be8cbf2b5c5da06aef3c5f30b8012996a5b162d1d0af01",
+      "review_notes": null,
       "batch_no": null,
       "slot_no": null,
       "status": "PENDING",
