@@ -145,9 +145,17 @@ if (!bSet) {
   process.exitCode = 1;
 }
 const [bNotif] = await svcGet(`notifications?select=id,user_id,read_at&user_id=eq.${B.id}&limit=1`);
-const [otherChallenge] = await svcGet(
-  `challenges?select=id,created_by,status&created_by=neq.${A.id}&limit=1`,
+// "남의 챌린지" = A가 **참가자도 아닌** 방 (2026-12-13).
+// 예전엔 `created_by != A`의 첫 행만 집었는데, A가 초대받아 들어간 방이 걸리면
+// `unapprove_challenge_goals`(자기 승인만 지운다)가 정상으로 성공해 "뚫렸다"로
+// 거짓 실패가 났다. 참가 중인 방은 그 RPC들이 받아 주는 게 맞다.
+const aParticipations = await svcGet(
+  `challenge_participants?select=challenge_id&user_id=eq.${A.id}&limit=1000`,
 );
+const aChallengeIds = new Set(aParticipations.map((p) => p.challenge_id));
+const otherChallenge = (
+  await svcGet(`challenges?select=id,created_by,status&created_by=neq.${A.id}&limit=200`)
+).find((c) => !aChallengeIds.has(c.id));
 const strangers = await svcGet(`profiles?select=id&id=neq.${A.id}&id=neq.${B.id}&limit=40`);
 const strangerIds = strangers.map((s) => s.id).join(",");
 console.log(
