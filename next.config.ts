@@ -46,6 +46,16 @@ const nextConfig: NextConfig = {
   // 폰 실기기 테스트: LAN·Tailscale IP에서 dev 리소스 접근 허용
   // (Next 16은 크로스 오리진 dev 요청을 기본 차단 → 하이드레이션 불가)
   allowedDevOrigins: ["192.168.219.112", "192.168.219.104", "100.85.240.15"],
+  // SNS 프로필 링크(인스타·유튜브·틱톡 소개란)가 /ig·/yt·/tt를 가리킨다 (2026-12-12 확인: 셋 다 404였음).
+  // `/`로 보내면 page.tsx가 utm을 /record까지 실어 나르므로 유입 경로가 analytics_events에 남는다.
+  // permanent: false — 링크 정책이 바뀌어도 브라우저 캐시에 박히지 않게.
+  async redirects() {
+    return [
+      { source: "/ig", destination: "/?utm_source=instagram&utm_medium=bio&utm_campaign=beta", permanent: false },
+      { source: "/yt", destination: "/?utm_source=youtube&utm_medium=bio&utm_campaign=beta", permanent: false },
+      { source: "/tt", destination: "/?utm_source=tiktok&utm_medium=bio&utm_campaign=beta", permanent: false },
+    ];
+  },
 };
 
 export default nextConfig;

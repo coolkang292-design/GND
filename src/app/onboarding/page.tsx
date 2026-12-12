@@ -14,7 +14,7 @@ import {
 } from "@/lib/domain/onboarding-return";
 import { OnboardingLanding } from "./landing";
 import { EvolutionStep, NicknameStep, TogetherStep, type TogetherChoice } from "./steps";
-import { recordFunnelEvent } from "@/lib/analytics-events";
+import { type NicknameBlockReason, recordFunnelEvent } from "@/lib/analytics-events";
 import { GoogleBlockedNote, useUsableProviders } from "@/components/auth/usable-providers";
 import { DEFAULT_AVATAR, DEFAULT_WEEKLY_GOAL } from "@/lib/domain/avatars";
 import {
@@ -266,15 +266,22 @@ export default function OnboardingPage() {
     }
   }
 
+  /** 「다음」이 막힌 이유 (0162). `await`하지 않는다 — 계측이 화면을 늦추면 안 된다. */
+  function noteBlocked(reason: NicknameBlockReason) {
+    void recordFunnelEvent("nickname_submit_blocked", userId, reason);
+  }
+
   async function submitProfile() {
     if (!userId) return;
     const nick = nickname.trim();
     if (!nick) {
       setError("닉네임을 입력해주세요");
+      noteBlocked("empty_nickname");
       return;
     }
     if (!ageConfirmed) {
       setAgeError(true);
+      noteBlocked("age_unchecked");
       return;
     }
     setBusy(true);
@@ -286,6 +293,7 @@ export default function OnboardingPage() {
         await recordSignupConsents(userId);
       } catch {
         setError("저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+        noteBlocked("consent_failed");
         return;
       }
       // 이모지·주간목표는 여기서 묻지 않는다(§4.2). 컬럼이 not null이라 기본값을
@@ -387,6 +395,7 @@ export default function OnboardingPage() {
       setStep("together");
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장 실패");
+      noteBlocked("save_failed");
     } finally {
       setBusy(false);
     }
@@ -546,6 +555,8 @@ export default function OnboardingPage() {
         onStart={() => {
           setTryFirst(true);
           setError(null);
+          // 0162 — 첫 화면에서 나간 사람과 닉네임 화면에서 나간 사람을 가른다
+          void recordFunnelEvent("onboarding_cta_clicked", userId);
         }}
         error={error}
         choices={
