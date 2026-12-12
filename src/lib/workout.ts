@@ -157,6 +157,12 @@ export type WorkoutDraft = {
    * 다시 재면 그 초에 이어서 센다(`measuredBaseSeconds`). 옛 draft에는 없다.
    */
   timedMeasuredKeys?: string[];
+  /**
+   * 시계를 처음 켤 때의 **원래 목표 초** — `종목 key:세트 key` → 초 (2026-12-13).
+   * 시간을 확정하면 세트 칸이 잰 값으로 덮이므로, 이어서 잴 때 거꾸로 세기를
+   * 계속하려면 원래 목표를 따로 들고 있어야 한다(`timerTargetSecondsFor`). 옛 draft에는 없다.
+   */
+  timedTargets?: Record<string, number>;
   tabataMinutes: number | null; // 타바타 세션이면 그 분수 — 무동작 감지 제외 판정용
   /**
    * 인터벌 블록(4종목)이 목록의 몇 번째부터인가 (0144, 2026-11-22). 없으면 0.
@@ -226,6 +232,7 @@ export function emptyDraft(restSeconds = DEFAULT_REST_SECONDS): WorkoutDraft {
     pauseReason: null,
     cardioAutoStartedKeys: [],
     timedMeasuredKeys: [],
+    timedTargets: {},
     ...PROGRAM_DEFAULTS,
     ...SUGGESTION_DEFAULTS,
   };
@@ -318,6 +325,7 @@ export function loadDraft(userId: string): WorkoutDraft {
       timedMeasuredKeys: Array.isArray(parsed.timedMeasuredKeys)
         ? parsed.timedMeasuredKeys.filter((key): key is string => typeof key === "string")
         : [],
+      timedTargets: parseTimedTargets(parsed.timedTargets),
     };
   } catch {
     return emptyDraft();
@@ -1996,4 +2004,14 @@ export async function getSessionCopySource(sessionId: string): Promise<{
       .map((e) => e.exercise_name),
     ownerId: row.user_id,
   };
+}
+
+/** 저장된 `timedTargets`에서 말이 되는 값(양수 초)만 남긴다 — 깨진 값으로 시계가 틀리지 않게 */
+function parseTimedTargets(value: unknown): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [key, seconds] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) out[key] = seconds;
+  }
+  return out;
 }

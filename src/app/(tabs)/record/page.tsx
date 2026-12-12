@@ -70,6 +70,7 @@ import {
 } from "@/components/record/active-session-overlay";
 import { imageIdForAddedExercise } from "@/lib/domain/exercise-images";
 import { ActivePhotoButton } from "@/components/record/active-photo-button";
+import { LiveCrewStrip } from "@/components/record/live-crew-strip";
 import { SessionPhotoManager } from "@/components/record/session-photo-manager";
 import { VerificationPhoto } from "@/components/record/verification-photo";
 import { CaptionPicker } from "@/components/feed/caption-picker";
@@ -220,6 +221,7 @@ import {
   setTimerSeconds,
   stopFinishesSet,
   timedMeasureKey,
+  timerTargetSecondsFor,
 } from "@/lib/domain/set-timer";
 import {
   restoreSetTimer,
@@ -5161,9 +5163,22 @@ function WorkoutScreen({ userId }: { userId: string }) {
         set: focusedSet,
         measuredKeys: current.timedMeasuredKeys,
       });
-      // 이어서 잴 때는 목표가 없다 (2026-11-28). 세트의 초는 이미 **잰 값**이라
-      // 목표로 쓰면 켜자마자 "목표 달성"과 비프가 난다.
-      const targetSec = baseSeconds > 0 ? 0 : durationSecondsOf(focusedSet);
+      // 목표 = 처음 켤 때 세트에 담긴 초. 이어서 잴 때는 그 칸이 이미 **잰 값**이라
+      // 목표로 쓰면 켜자마자 "목표 달성"이 뜬다(2026-11-28) — 그래서 처음 켤 때
+      // 적어 둔 원래 목표를 읽는다(2026-12-13, 거꾸로 세기가 이어서 재기에도 남게).
+      const targetSec = timerTargetSecondsFor({
+        exerciseKey: focusedExercise.key,
+        set: focusedSet,
+        measuredKeys: current.timedMeasuredKeys,
+        timedTargets: current.timedTargets,
+      });
+      const targetKey = timedMeasureKey(focusedExercise.key, focusedSet.key);
+      if (baseSeconds === 0 && targetSec > 0 && current.timedTargets?.[targetKey] !== targetSec) {
+        setDraft((previous) => ({
+          ...previous,
+          timedTargets: { ...(previous.timedTargets ?? {}), [targetKey]: targetSec },
+        }));
+      }
       setTimer({ startedAtMs, focusKey: timerFocusKey, targetSec, pauseBaselineSeconds, baseSeconds });
       saveSetTimer(userId, {
         sessionId: current.sessionId,
@@ -5247,8 +5262,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
     (draft.timedMeasuredKeys ?? []).includes(
       timedMeasureKey(focusedExercise.key, focusedSet.key),
     );
-  /** 멈춰 있을 때의 목표 = 세트에 담긴 값 자체 (돌 때는 시작 시점 값을 쓴다) */
-  const timerTargetSeconds = focusedSet ? durationSecondsOf(focusedSet) : 0;
+  /**
+   * 멈춰 있을 때의 목표 (돌 때는 시작 시점 값을 쓴다). 잰 적 없는 세트는 담긴 값
+   * 자체, 잰 세트는 처음 켤 때 적어 둔 원래 목표 — 없으면 0 (2026-12-13).
+   */
+  const timerTargetSeconds =
+    focusedExercise && focusedSet
+      ? timerTargetSecondsFor({
+          exerciseKey: focusedExercise.key,
+          set: focusedSet,
+          measuredKeys: draft.timedMeasuredKeys,
+          timedTargets: draft.timedTargets,
+        })
+      : 0;
+  /** 유산소만 목표를 거꾸로 보여준다 (사장님 지시 2026-12-13). 홀드는 그대로 올라가며 센다 */
+  const timerCountsDown = focusedExercise?.exerciseType === "cardio";
   /** 러닝 페이스 (2026-09-23) — 러닝 계열이 아니거나 값이 말이 안 되면 `null` */
   const focusedPaceLabel =
     focusedExercise && focusedSet
@@ -5279,6 +5307,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       seconds: timerSeconds,
       targetSeconds: timer.targetSec,
       alreadyPlayed: goalBeepedRef.current === key,
+      baseSeconds: timer.baseSeconds,
     });
     if (!beep) return;
     goalBeepedRef.current = key;
@@ -6697,6 +6726,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
       */}
       <ActiveSessionOverlay
         /*
+          지금 같이 운동 중인 크루 (2026-12-13). 오버레이가 열려 있을 때만 그려지므로
+          조회·1분 폴링도 운동 중에만 돈다.
+        */
+        crewSlot={<LiveCrewStrip />}
+        /*
           운동 중 사진 (0103, 계획 §7).
 
           ⚠️ `draft.sessionId`가 있을 때만 그린다 — 세션 행이 없으면 붙일 곳이
@@ -6815,11 +6849,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
         timerTargetSeconds={
           timerRunning && timer
             ? timer.targetSec
-            : timerResumes
-              ? 0 // 잰 값을 "목표"라고 부르지 않는다 (2026-11-28)
-              : timerTargetSeconds
+            : timerTargetSeconds // 잰 값을 "목표"라고 부르지 않는다 — `timerTargetSecondsFor` (2026-11-28)
         }
         timerResumes={timerResumes}
+        timerCountsDown={timerCountsDown}
         cardioCountdownSeconds={cardioCountdownSeconds}
         onCancelCardioAutoStart={cancelCardioAutoStart}
         onStartTimer={() => startFocusedTimer("manual")}

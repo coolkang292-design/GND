@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  countdownClock,
   durationSecondsOf,
   formatDurationAmount,
   formatSetClock,
@@ -10,6 +11,7 @@ import {
   setTimerSeconds,
   stopFinishesSet,
   timedMeasureKey,
+  timerTargetSecondsFor,
 } from "./set-timer";
 
 describe("setTimerSeconds", () => {
@@ -218,5 +220,69 @@ describe("stopFinishesSet", () => {
 
   it("거리가 남으면 정지와 완료를 나눈다 — 유산소", () => {
     expect(stopFinishesSet(2)).toBe(false);
+  });
+});
+
+describe("countdownClock — 유산소 목표를 거꾸로 보여주기 (2026-12-13)", () => {
+  it("목표가 없으면(0) 거꾸로 세지 않는다 — 계획 없이 담은 러닝", () => {
+    expect(countdownClock({ seconds: 120, targetSeconds: 0 })).toBeNull();
+  });
+
+  it("목표 30분에 12분 40초 뛰었으면 17분 20초 남았다", () => {
+    const clock = countdownClock({ seconds: 760, targetSeconds: 1800 })!;
+    expect(clock.remaining).toBe(1040);
+    expect(clock.reached).toBe(false);
+    expect(clock.label).toBe("17:20");
+    expect(clock.progress).toBeCloseTo(760 / 1800);
+  });
+
+  it("0에서 멈추지 않는다 — 넘긴 시간은 +로 보여준다", () => {
+    const clock = countdownClock({ seconds: 1845, targetSeconds: 1800 })!;
+    expect(clock.reached).toBe(true);
+    expect(clock.remaining).toBe(0);
+    expect(clock.over).toBe(45);
+    expect(clock.label).toBe("+00:45");
+    expect(clock.progress).toBe(1);
+  });
+
+  it("딱 목표에 닿은 순간부터 달성이다", () => {
+    expect(countdownClock({ seconds: 1800, targetSeconds: 1800 })!.reached).toBe(true);
+    expect(countdownClock({ seconds: 1799, targetSeconds: 1800 })!.reached).toBe(false);
+  });
+});
+
+describe("timerTargetSecondsFor — 이어서 잴 때도 원래 목표를 기억한다", () => {
+  const set = { key: "s1", durationSec: 760, durationMin: 30 };
+
+  it("잰 적 없는 세트는 담긴 시간이 곧 목표다", () => {
+    expect(timerTargetSecondsFor({
+      exerciseKey: "e1", set: { key: "s1", durationMin: 30 }, measuredKeys: [], timedTargets: {},
+    })).toBe(1800);
+  });
+
+  it("잰 세트는 담긴 시간(잰 값)이 아니라 기억해 둔 원래 목표를 쓴다", () => {
+    expect(timerTargetSecondsFor({
+      exerciseKey: "e1", set, measuredKeys: ["e1:s1"], timedTargets: { "e1:s1": 1800 },
+    })).toBe(1800);
+  });
+
+  it("잰 세트인데 기억이 없으면(옛 기록) 목표 없음 — 잰 값을 목표라 부르지 않는다", () => {
+    expect(timerTargetSecondsFor({
+      exerciseKey: "e1", set, measuredKeys: ["e1:s1"], timedTargets: undefined,
+    })).toBe(0);
+  });
+});
+
+describe("goalReachedBeep — 이어서 잴 때", () => {
+  it("이미 목표를 넘긴 뒤 이어서 재면 켜자마자 울지 않는다", () => {
+    expect(goalReachedBeep({
+      seconds: 1900, targetSeconds: 1800, alreadyPlayed: false, baseSeconds: 1850,
+    })).toBeNull();
+  });
+
+  it("목표 전에 멈췄다가 이어서 재서 넘기면 운다", () => {
+    expect(goalReachedBeep({
+      seconds: 1800, targetSeconds: 1800, alreadyPlayed: false, baseSeconds: 760,
+    })).not.toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { amountFields, type AmountField } from "@/lib/domain/set-input";
 import type { SpreadOffer } from "@/lib/domain/set-spread";
@@ -48,6 +48,11 @@ const base = {
   timerRunning: false,
   timerSeconds: 0,
   timerTargetSeconds: 0,
+  // 유산소 목표 거꾸로 세기 — 기본은 꺼짐(올라가며 센다) (2026-12-13)
+  timerCountsDown: false,
+  // 운동 중인 크루 줄 — 기본은 없음 (2026-12-13)
+  crewSlot: undefined as ReactNode,
+  timerResumes: false,
   onStartTimer: vi.fn(),
   onStopTimer: vi.fn(),
   // 러닝 페이스 — 기본은 없음(러닝 계열이 아니거나 거리가 아직 없다) (2026-09-23)
@@ -561,6 +566,88 @@ describe("ActiveSessionOverlay — 세트 시계", () => {
 
     fireEvent.click(screen.getByText("✓ 마침 · 37초 기록"));
     expect(onStopTimer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ActiveSessionOverlay — 유산소 목표 거꾸로 세기 (2026-12-13)", () => {
+  const cardioFields = amountFields("cardio", null);
+  const cardioValues = { weightKg: 0, reps: 0, distanceKm: 0, durationMin: 30, durationSec: 1800 };
+
+  it("목표가 있으면 남은 시간을 큰 숫자로 보여준다", () => {
+    renderInput({
+      fields: cardioFields, values: cardioValues, timerCountsDown: true,
+      timerRunning: true, timerSeconds: 760, timerTargetSeconds: 1800,
+    });
+
+    expect(screen.getByText("● 남은 시간")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("17:20");
+    // 실제로 뛴 시간도 같이 보인다 — 저장되는 값이 이것이다
+    expect(screen.getByText(/12:40 뛰었어요/)).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "유산소 목표 진행" })).toBeTruthy();
+  });
+
+  it("0에서 멈추지 않고 넘긴 시간을 +로 보여준다", () => {
+    renderInput({
+      fields: cardioFields, values: cardioValues, timerCountsDown: true,
+      timerRunning: true, timerSeconds: 1845, timerTargetSeconds: 1800,
+    });
+
+    expect(screen.getByText("● 목표 달성 — 더 가요")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("+00:45");
+    expect(screen.getByText("■ 시간 확정")).toBeTruthy();
+  });
+
+  it("목표가 없으면 예전처럼 올라가며 센다", () => {
+    renderInput({
+      fields: cardioFields, values: { ...cardioValues, durationMin: 0, durationSec: 0 },
+      timerCountsDown: true, timerRunning: true, timerSeconds: 760, timerTargetSeconds: 0,
+    });
+
+    expect(screen.getByText("● 재는 중")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("12:40");
+    expect(screen.queryByText("● 남은 시간")).toBeNull();
+  });
+
+  it("시작 전에는 거꾸로 센다고 미리 알려 준다", () => {
+    renderInput({
+      fields: cardioFields, values: cardioValues, timerCountsDown: true,
+      timerSeconds: 1800, timerTargetSeconds: 1800,
+    });
+
+    expect(screen.getByText("목표 30분 · 시작하면 거꾸로 세요")).toBeTruthy();
+  });
+
+  it("시간 확정 뒤(이어서 재기 전)에는 남은 시간을 한 줄로 알려 준다", () => {
+    renderInput({
+      fields: cardioFields, values: { ...cardioValues, durationSec: 760 }, timerCountsDown: true,
+      timerResumes: true, timerSeconds: 760, timerTargetSeconds: 1800,
+    });
+
+    expect(screen.getByText("목표 30분 · 17:20 남았어요")).toBeTruthy();
+    expect(screen.getByText("▶ 이어서 재기")).toBeTruthy();
+  });
+
+  it("홀드(매달리기)는 거꾸로 세지 않는다 — 유산소만", () => {
+    renderInput({
+      fields: amountFields("bodyweight", "time"),
+      values: { ...cardioValues, durationSec: 30 }, timerCountsDown: false,
+      timerRunning: true, timerSeconds: 20, timerTargetSeconds: 30,
+    });
+
+    expect(screen.getByText("● 재는 중")).toBeTruthy();
+    expect(screen.getByRole("timer").textContent).toBe("00:20");
+  });
+});
+
+describe("ActiveSessionOverlay — 운동 중인 크루 줄 (2026-12-13)", () => {
+  it("넘겨 준 크루 줄을 그린다", () => {
+    renderInput({ crewSlot: <p>크루 줄</p> });
+    expect(screen.getByText("크루 줄")).toBeTruthy();
+  });
+
+  it("휴식 화면에도 그린다 — 쉬는 동안 보는 게 제일 자연스럽다", () => {
+    render(<ActiveSessionOverlay {...restProps} crewSlot={<p>크루 줄</p>} />);
+    expect(screen.getByText("크루 줄")).toBeTruthy();
   });
 });
 

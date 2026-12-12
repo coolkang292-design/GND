@@ -94,7 +94,7 @@ export function StoryTray({
   );
 }
 
-function StoryCheerSheet({
+export function StoryCheerSheet({
   session,
   isMine,
   onClose,

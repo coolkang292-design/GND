@@ -1,5 +1,14 @@
 # GND 진행 기록 (새 세션 시작용)
 
+## 2026-12-13 유산소 목표 거꾸로 세기 + 운동 중 화면에 '같이 운동 중인 크루' — 브랜치 `feat/cardio-countdown-crew-live` (배포 안 됨)
+
+- 사용자 요청: 유산소 목표가 있으면 시간을 목표부터 거꾸로, 같은 시간에 운동하는 크루가 내 운동 화면에도 보이게.
+- 거꾸로 세기: **화면 숫자만** 바뀐다(`countdownClock`). 저장은 여전히 실제로 잰 시간이고 0에서 멈추지 않고 `+00:45`로 넘긴 시간을 보여준다(8/28 B안 유지). 목표 0이면 예전처럼 올라간다. 유산소만(`timerCountsDown`), 홀드는 그대로.
+- 이어서 재기에도 목표 유지: draft에 `timedTargets`(종목:세트 → 원래 목표 초)를 두고 `timerTargetSecondsFor`가 읽는다. 기억이 없으면 0(잰 값을 목표로 안 씀). `goalReachedBeep`에 `baseSeconds` — 이미 넘긴 세트를 이어서 재도 켜자마자 안 운다.
+- 크루 줄: `LiveCrewStrip`(피드 트레이와 같은 `useActiveCrewSessions`, 1분 폴링, 나는 뺌) → 오버레이 `crewSlot`. 누르면 `StoryCheerSheet`(story-tray에서 export). **DB 변경 없음.**
+- 확인: 개발 :3946, 픽스처 A(내장 브라우저)·B(Chrome). A 트레드밀 목표 1분 → 시작 전 "목표 1분 · 시작하면 거꾸로 세요" → `00:49` 남은 시간 → `+01:57` 목표 달성(멈추지 않음) → 시간 확정 03:03 기록 → 20초로 고친 뒤 "00:40 남았어요" → 이어서 재기 `00:37`. B 화면 "헬스장주주님도 지금 운동 중 · 2분째", 응원 시트 열림. A 화면 "근육은퇴근중님도 지금 운동 중". A 취소 뒤 1분 안에 B 화면에서 줄 사라짐. 두 운동 모두 취소(DB `cancelled` 확인). 시험으로 크루(오뎅끼데스까 2건·test 1건)에 운동 시작 알림이 갔다(사용자 승인).
+- lint 0 오류 · typecheck · 전체 테스트 5722 통과 · build 성공.
+
 ## 2026-12-13 SNS 짧은 주소(/ig·/yt·/tt) 복구 + 온보딩 단계 이벤트 2종 (0162) — 운영 배포 `364318b`
 
 - PR #39(클라우드 세션 작업). `next.config.ts` redirects로 `/ig`·`/yt`·`/tt` → `/?utm_source=…&utm_medium=bio&utm_campaign=beta`(307). 이벤트 `onboarding_cta_clicked`, `nickname_submit_blocked`(error_code: empty_nickname·age_unchecked·consent_failed·save_failed).

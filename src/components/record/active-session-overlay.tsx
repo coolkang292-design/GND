@@ -12,7 +12,7 @@ import {
   type AmountField,
   type AmountFieldKey,
 } from "@/lib/domain/set-input";
-import { formatSetClock, stopFinishesSet } from "@/lib/domain/set-timer";
+import { countdownClock, formatSetClock, stopFinishesSet } from "@/lib/domain/set-timer";
 import type { SpreadOffer } from "@/lib/domain/set-spread";
 import type { PreviousHint } from "@/lib/domain/previous-set";
 import type {
@@ -144,6 +144,7 @@ function SetTimerCard({
   onCancelAutoStart,
   onPause,
   resumes = false,
+  countsDown = false,
 }: {
   field: AmountField;
   seconds: number;
@@ -167,6 +168,12 @@ function SetTimerCard({
   onPause?: () => void;
   /** 시계로 잰 적 있는 세트 — 다시 켜면 잰 초에 이어서 센다(`measuredBaseSeconds`) */
   resumes?: boolean;
+  /**
+   * 목표가 있으면 **남은 시간**을 보여준다 — 유산소만 (사장님 지시 2026-12-13).
+   * 목표가 0이면 켜 있어도 예전처럼 올라가며 센다(`countdownClock`이 `null`).
+   * 저장되는 값은 바뀌지 않는다: 부모는 여전히 잰 초(`seconds`)를 기록한다.
+   */
+  countsDown?: boolean;
 }) {
   const amount = field.format ? field.format(seconds) : `${seconds}${field.unit}`;
   /*
@@ -179,9 +186,25 @@ function SetTimerCard({
   // ⚠️ `running`을 빼지 마라. 시작 전에는 큰 숫자가 **목표값 자체**라
   //    `seconds >= targetSeconds`가 늘 참이고, 목표 줄이 통째로 사라진다.
   const reached = running && targetSeconds > 0 && seconds >= targetSeconds;
-  const goalLabel = targetSeconds > 0
-    ? `목표 ${field.format ? field.format(targetSeconds) : targetSeconds}`
-    : null;
+  const targetLabel = field.format ? field.format(targetSeconds) : `${targetSeconds}`;
+  const clock = countsDown ? countdownClock({ seconds, targetSeconds }) : null;
+  /*
+    거꾸로 세기 (2026-12-13). ⚠️ **0에서 멈추지 않는다** — 위 B안 그대로다.
+    큰 숫자만 `남은 시간` → `+넘긴 시간`으로 바뀌고 기록은 실제로 뛴 시간이다.
+    - 도는 중: 큰 숫자 = 남은 시간, 아래 줄 = 실제로 뛴 시간 + 진행 막대
+    - 시작 전: 큰 숫자 = 목표 그대로(지금과 같다), 줄 = "시작하면 거꾸로 세요"
+    - 시간 확정 뒤: 큰 숫자 = 잰 시간(기록), 줄 = 남은 시간
+  */
+  const countingDown = running && clock !== null;
+  const goalLabel = targetSeconds <= 0
+    ? null
+    : clock && !running
+      ? resumes
+        ? clock.reached
+          ? `목표 ${targetLabel} · 달성했어요`
+          : `목표 ${targetLabel} · ${clock.label} 남았어요`
+        : `목표 ${targetLabel} · 시작하면 거꾸로 세요`
+      : `목표 ${targetLabel}`;
   return (
     <div
       data-testid="set-timer-card"
@@ -194,20 +217,53 @@ function SetTimerCard({
           running && reached ? "text-good" : "text-muted"
         }`}
       >
-        {running ? (reached ? "● 목표 달성 — 더 가요" : "● 재는 중") : field.label}
+        {running
+          ? reached
+            ? "● 목표 달성 — 더 가요"
+            : countingDown
+              ? "● 남은 시간"
+              : "● 재는 중"
+          : field.label}
       </p>
-      {goalLabel && !reached && (
+      {goalLabel && !reached && !countingDown && (
         <p className="text-[10.5px] font-bold text-faint">{goalLabel}</p>
       )}
       <p
         role="timer"
-        aria-label={`${field.label} ${amount}`}
+        aria-label={
+          countingDown && clock
+            ? clock.reached
+              ? `목표보다 ${formatSetClock(clock.over)} 더 했어요`
+              : `남은 시간 ${clock.label}`
+            : `${field.label} ${amount}`
+        }
         className={`mt-1 text-[40px] leading-none font-black tabular-nums ${
-          running ? "text-accent" : ""
+          countingDown && reached ? "text-good" : running ? "text-accent" : ""
         }`}
       >
-        {formatSetClock(seconds)}
+        {countingDown && clock ? clock.label : formatSetClock(seconds)}
       </p>
+      {countingDown && clock && (
+        <>
+          <div
+            role="progressbar"
+            aria-label="유산소 목표 진행"
+            aria-valuenow={Math.round(clock.progress * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3"
+          >
+            {/* ⚠️ `transition-[width]`를 붙이지 마라 — 전체 진행률 막대 주석 참조(폭이 0px에 머문다) */}
+            <div
+              className={`h-full rounded-full ${clock.reached ? "bg-good" : "bg-accent"}`}
+              style={{ width: `${Math.round(clock.progress * 100)}%` }}
+            />
+          </div>
+          <p className="mt-1 text-[10.5px] font-bold text-faint tabular-nums">
+            목표 {targetLabel} · {formatSetClock(seconds)} 뛰었어요
+          </p>
+        </>
+      )}
       {!running && onChangeSeconds && (
         <div className="mt-2 flex gap-1.5">
           <RecordNumberInput
@@ -369,6 +425,8 @@ export function ActiveSessionOverlay({
   timerSeconds,
   timerTargetSeconds,
   timerResumes = false,
+  timerCountsDown = false,
+  crewSlot,
   cardioCountdownSeconds,
   onCancelCardioAutoStart,
   onStartTimer,
@@ -474,6 +532,13 @@ export function ActiveSessionOverlay({
   timerTargetSeconds: number;
   /** 시계로 잰 적 있는 세트인가 — `▶ 이어서 재기`로 그린다 (2026-11-28) */
   timerResumes?: boolean;
+  /** 목표가 있으면 남은 시간을 거꾸로 보여준다 — 부모가 유산소일 때만 켠다 (2026-12-13) */
+  timerCountsDown?: boolean;
+  /**
+   * 지금 같이 운동 중인 크루 줄 (2026-12-13). 조회·폴링은 부모 쪽 컴포넌트가
+   * 한다(`LiveCrewStrip`) — 이 화면은 그리는 자리만 준다(`photoSlot`과 같은 방식).
+   */
+  crewSlot?: ReactNode;
   cardioCountdownSeconds?: number | null;
   onCancelCardioAutoStart?: () => void;
   onStartTimer: () => void;
@@ -576,6 +641,14 @@ export function ActiveSessionOverlay({
             취소
           </button>
         </div>
+
+        {/*
+          지금 같이 운동 중인 크루 (사장님 지시 2026-12-13 — *"서로 자극이 될 수 있게"*).
+          입력·휴식 **양쪽**에 뜬다. 쉬는 동안 보는 게 제일 자연스럽고, 세트 중에는
+          한 줄이라 방해가 안 된다. 아무도 없으면 슬롯이 스스로 아무것도 안 그린다.
+          ⚠️ 완료 도장 화면에서는 내린다 — 그 화면의 주인공은 방금 끝낸 내 운동이다.
+        */}
+        {!completionStamp ? crewSlot : null}
 
         {/* 2026-10-05 Performance Social 기록 시안 ②·③ — 상태와 경과 시간을 한 줄에,
             진행 막대를 그 아래에. 계산·버튼·흐름은 그대로이고 배치·톤만 바꿨다. */}
@@ -1031,6 +1104,7 @@ export function ActiveSessionOverlay({
                       onCancelAutoStart={onCancelCardioAutoStart}
                       onPause={paused ? undefined : onPauseSession}
                       resumes={timerResumes}
+                      countsDown={timerCountsDown}
                       onChangeSeconds={(seconds) => onChangeAmount(field.key, seconds)}
                     />
                   ) : (

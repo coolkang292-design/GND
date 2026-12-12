@@ -193,9 +193,16 @@ export function goalReachedBeep(input: {
   seconds: number;
   targetSeconds: number;
   alreadyPlayed: boolean;
+  /**
+   * 이번에 켜기 전에 이미 잰 초 (2026-12-13). 이어서 잴 때 원래 목표를 기억하게
+   * 되면서 생긴 조건이다 — 이미 목표를 넘긴 세트를 이어서 재면 켜자마자 울었다.
+   * **이번 시계가 목표를 넘어가는 순간에만** 운다.
+   */
+  baseSeconds?: number;
 }): { durationSeconds: number } | null {
   if (input.alreadyPlayed) return null;
   if (input.targetSeconds <= 0) return null;
+  if ((input.baseSeconds ?? 0) >= input.targetSeconds) return null;
   if (input.seconds < input.targetSeconds) return null;
   return { durationSeconds: GOAL_BEEP_DURATION_SECONDS };
 }
@@ -212,4 +219,71 @@ export function goalReachedBeep(input: {
  */
 export function stopFinishesSet(fieldCount: number): boolean {
   return fieldCount <= 1;
+}
+
+/**
+ * 유산소 목표를 **거꾸로** 보여주는 시계 (사장님 지시 2026-12-13).
+ *
+ * *"유산소 목표가 계획 되어 있으면 시간재기가 목표로부터 거꾸로 시간이 재도록"*
+ *
+ * ## 위의 "왜 카운트업인가"(2026-08-28)를 뒤집지 않는다
+ *
+ * 카운트다운을 피했던 이유는 **0에서 멈추면 목표가 상한이 되기 때문**이었다.
+ * 그래서 바꾸는 것은 **화면에 보이는 숫자뿐**이다:
+ *
+ * - 저장되는 값은 여전히 `setTimerSeconds()` — 실제로 뛴 시간
+ * - 0이 되면 멈추지 않고 `+00:45`처럼 **넘긴 시간**을 보여준다
+ * - 목표가 없으면(`0`) `null` — 부모는 예전처럼 올라가며 센다
+ *
+ * 뛰는 사람이 원하는 것은 "몇 분 남았나"다. 12:40을 보고 30분에서 빼는 계산을
+ * 시키지 않는다.
+ */
+export function countdownClock(input: {
+  seconds: number;
+  targetSeconds: number;
+}): {
+  remaining: number;
+  over: number;
+  reached: boolean;
+  /** 0~1 — 목표 대비 진행 막대 */
+  progress: number;
+  /** 큰 숫자 — 남았으면 `17:20`, 넘겼으면 `+00:45` */
+  label: string;
+} | null {
+  const target = Math.round(input.targetSeconds);
+  if (target <= 0) return null;
+  const seconds = Math.max(0, Math.floor(input.seconds));
+  const reached = seconds >= target;
+  const remaining = Math.max(0, target - seconds);
+  const over = Math.max(0, seconds - target);
+  return {
+    remaining,
+    over,
+    reached,
+    progress: Math.min(1, seconds / target),
+    label: reached ? `+${formatSetClock(over)}` : formatSetClock(remaining),
+  };
+}
+
+/**
+ * 시계를 켤 때의 목표 초 (2026-12-13).
+ *
+ * 잰 적 없는 세트는 담긴 시간이 곧 목표다(계획의 `30분`). **잰 적 있는 세트**는
+ * 그 칸이 이미 잰 값으로 덮여 있어서 원래 목표를 따로 기억해 둔 `timedTargets`
+ * 에서 읽는다. 이게 없으면 `시간 확정` → `▶ 이어서 재기`에서 거꾸로 세기가
+ * 사라지고 "남은 시간"을 다시 못 본다.
+ *
+ * ⚠️ 기억이 없으면 **0(목표 없음)** 이다. 잰 값을 목표로 쓰면 켜자마자
+ * "목표 달성"이 뜬다(2026-11-28 "잰 값을 목표라고 부르지 않는다").
+ */
+export function timerTargetSecondsFor(input: {
+  exerciseKey: string;
+  set: { key: string; durationSec?: number; durationMin: number };
+  measuredKeys: readonly string[] | undefined;
+  timedTargets: Readonly<Record<string, number>> | undefined;
+}): number {
+  const key = timedMeasureKey(input.exerciseKey, input.set.key);
+  if (!(input.measuredKeys ?? []).includes(key)) return durationSecondsOf(input.set);
+  const remembered = input.timedTargets?.[key];
+  return typeof remembered === "number" && remembered > 0 ? remembered : 0;
 }
