@@ -1,5 +1,14 @@
 # GND 진행 기록 (새 세션 시작용)
 
+## 2026-12-13 SNS 짧은 주소(/ig·/yt·/tt) 복구 + 온보딩 단계 이벤트 2종 (0162) — 운영 배포 `364318b`
+
+- PR #39(클라우드 세션 작업). `next.config.ts` redirects로 `/ig`·`/yt`·`/tt` → `/?utm_source=…&utm_medium=bio&utm_campaign=beta`(307). 이벤트 `onboarding_cta_clicked`, `nickname_submit_blocked`(error_code: empty_nickname·age_unchecked·consent_failed·save_failed).
+- DB: 0162는 클라우드 세션이 MCP로 적용. 12/13 `pg_constraint` 재조회로 허용목록 11종(기존 9 + 새 2) 확인.
+- 확인: 개발 :3000. 내장 브라우저(로그인 상태)는 `/ig` → `/record?utm_source=instagram…`. 깨끗한 playwright 컨텍스트(390px, `analytics_events` POST는 가로채 가짜 성공 — 운영에 행 안 남김)에서 `/ig` → 랜딩 + `landing_opened`(source instagram) → 「친구와 챌린지 시작하기」 → 닉네임 화면 + `onboarding_cta_clicked` → 빈칸 「다음」 → "닉네임을 입력해주세요" + `nickname_submit_blocked`/`empty_nickname`. `/yt`·`/tt`는 curl 307만, `/zz` 404.
+- ⚠️ 기본 폴더 `.next/dev`가 옛 pnpm 해시 경로를 가리켜 dev가 `Could not parse module … file not found`로 깨졌다. `.next/dev`를 지우고 다시 띄우니 정상(코드 문제 아님).
+- 점검(`git archive` 복사본): 린트 오류 0·경고 5, 타입 통과, 테스트 5,701 통과, 빌드 통과. `verify:regression --tier readonly` 실패 0(`level-history-parity-check` 단언 26 → 36 증가 경고, 기준선 미갱신). core 회귀는 무관해 안 돌림. 실제 휴대폰 [미검증].
+- 배포: `vercel --prod --scope gnd4`. 운영 `/api/version` `364318b`·`archive`, `/ig`·`/yt`·`/tt` 307(올바른 utm), `/zz` 404, `/onboarding` 번들에 새 이벤트명 확인. 배포 직후 새 이벤트 2종 운영 행은 0건(방문자 대기) — 쌓이는지는 [미검증].
+
 ## 2026-12-09 디클라인 파이크 푸시업 운동 추가 (0161) — 운영 배포 `a4a5ccf`
 
 - 사용자 요청: 의자에 발을 올린 파이크 푸시업을 그림과 함께 **별도 운동**으로(파이크 푸시업과 기록·성장을 나눠 보려고).
