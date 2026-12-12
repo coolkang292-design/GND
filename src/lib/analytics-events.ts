@@ -34,9 +34,23 @@ export const FUNNEL_EVENTS = [
   // 0112 — AI 코치 목표 설정을 열었다. 끝냈는지는 training_profiles.created_at이 안다.
   // 생성·열람·체감 응답은 workout_ai_feedback·workout_session_feedback이 센다.
   "ai_coach_onboarding_started",
+  // 0162 — 온보딩 STEP 01 → 닉네임 사이 (2026-12-12). 이게 없을 때는 첫 화면을 본 사람(onboarding_started)과
+  // 프로필을 만든 사람(profiles) 사이가 통째로 비어서, 첫 화면에서 나갔는지 닉네임 화면에서 나갔는지 몰랐다.
+  "onboarding_cta_clicked", // 첫 화면 연두 버튼을 눌렀다 = 닉네임 화면을 봤다
+  "nickname_submit_blocked", // 「다음」을 눌렀는데 못 넘어갔다. 이유는 error_code (아래 NicknameBlockReason)
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
+
+/**
+ * `nickname_submit_blocked`의 `error_code`. **분류 코드만** 싣는다(닉네임 원문 금지).
+ * ⚠️ `unique (user_id, event_name)`이라 사람당 **처음 막힌 이유 하나**만 남는다.
+ */
+export type NicknameBlockReason =
+  | "empty_nickname"
+  | "age_unchecked"
+  | "consent_failed"
+  | "save_failed";
 
 /**
  * 이번 브라우저 세션에서 이미 시도한 이벤트 — 새로고침마다 네트워크를 때리지
@@ -88,7 +102,7 @@ function landingAttribution(): {
  *
  * @param userId 지금 로그인(익명 포함)한 사용자. 없으면 기록하지 않는다 —
  *   0093의 정책이 `auth.uid() = user_id`를 요구하므로 세션 없이는 어차피 거부된다.
- * @param errorCode `identity_link_failed`에만 쓴다. **분류 코드만** — raw error 금지.
+ * @param errorCode `identity_link_failed`·`nickname_submit_blocked`에만 쓴다. **분류 코드만** — raw error 금지.
  */
 export async function recordFunnelEvent(
   event: FunnelEvent,
