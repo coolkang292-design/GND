@@ -28,6 +28,12 @@
 // 기준선이 REGRESS/GREW로 흔들렸다(실제로 10 → 7로 줄어 있었다). 챌린지별 결과는
 // 로그로 보여 주되 **판정은 실행 단위로 접어서** 개수를 고정한다.
 //
+// ── 2026-12-22: 진행 중 챌린지에 대조할 세션이 없으면 끝난 챌린지로 대조한다 ──
+// 실제 챌린지가 12/21에 끝나고 운동 0건인 연습용 챌린지만 active로 남자, 비교가
+// 전부 공허해져 마지막 단언이 실패했다. RPC는 challenges.status를 보지 않고(참가자
+// 상태와 기간만 본다) 결과 화면도 끝난 챌린지에 같은 RPC를 부르므로, 끝난 챌린지도
+// 살아 있는 경로다. 최근에 끝난 것부터 대조할 세션이 나올 때까지만 더 읽는다.
+//
 // service_role로 읽는 이유: 집합 동일성은 교집합에 보존된다. A_full = B_full 이면
 // 임의의 RLS 가시집합 V에 대해 A∩V = B∩V다. 상위집합에서 같으면 전부 같다.
 // RPC도 service_role을 명시적으로 통과시킨다(auth.role() = 'service_role' 분기).
@@ -100,12 +106,8 @@ const intruders = []; // ② 비참가자인데 RPC에 들어온 사람
 const dropouts = []; // ③ 비그룹원 참가자인데 RPC에서 빠진 세션
 let publicJoinCases = 0; // ③의 검사 대상이 실제로 존재했는가
 
-const actives = await rest(
-  "challenges?select=id,group_id,name,start_date,end_date,photo_required,discoverable&status=eq.active",
-);
-console.log(`진행 중 챌린지 ${actives.length}건\n`);
-
-for (const ch of actives) {
+/** 챌린지 1건을 대조해 위 누적기에 더한다. */
+async function compareChallenge(ch) {
   console.log(`── ${ch.name} (${ch.start_date} ~ ${ch.end_date}${ch.discoverable ? " · 공개모집" : ""}) ──`);
 
   const parts = await rest(
@@ -191,7 +193,28 @@ for (const ch of actives) {
   console.log(`  (목표 ${goals.length}개 — 실적 대조는 Task 4의 vitest가 실제 함수로 한다)`);
 }
 
-// ── 판정: 챌린지 수와 무관하게 항상 4건 ─────────────────────────────
+const CHALLENGE_COLS = "id,group_id,name,start_date,end_date,photo_required,discoverable";
+const actives = await rest(`challenges?select=${CHALLENGE_COLS}&status=eq.active`);
+console.log(`진행 중 챌린지 ${actives.length}건\n`);
+for (const ch of actives) await compareChallenge(ch);
+
+// 진행 중인 것만으로 대조할 세션이 없었다 → 최근에 끝난 챌린지로 진짜 비교를 한다.
+// 끝난 것까지 전부 0건이면 아래 마지막 단언이 그대로 실패한다(공허한 통과 금지).
+let endedCompared = 0;
+if (comparedSessions === 0) {
+  const ended = await rest(
+    `challenges?select=${CHALLENGE_COLS}&status=eq.ended&order=end_date.desc,id.asc`,
+  );
+  console.log(`\n진행 중 챌린지에 대조할 세션이 없다 → 최근 끝난 챌린지로 대조한다 (${ended.length}건 중)\n`);
+  for (const ch of ended) {
+    await compareChallenge(ch);
+    endedCompared++;
+    if (comparedSessions > 0) break;
+  }
+}
+const scope = `진행 중 ${actives.length}건 · 끝난 것 ${endedCompared}건`;
+
+// ── 판정: 챌린지 수와 무관하게 항상 5건 ─────────────────────────────
 console.log("");
 
 check(
@@ -201,7 +224,7 @@ check(
 );
 
 check(
-  `RPC 세션 집합 == 참가자(joined|dropped) 기준 기대 집합 [챌린지 ${actives.length}건]`,
+  `RPC 세션 집합 == 참가자(joined|dropped) 기준 기대 집합 [${scope}]`,
   setMismatches.length === 0,
   setMismatches
     .map(
@@ -238,7 +261,7 @@ check(
 check(
   `이번 실행이 무언가는 대조했다 (기간 내 세션 ${comparedSessions}건)`,
   comparedSessions > 0,
-  "진행 중 챌린지가 없거나 전부 기간 내 세션 0건이다 — 집합 비교가 전부 공허해서" +
+  "진행 중·끝난 챌린지가 없거나 전부 기간 내 세션 0건이다 — 집합 비교가 전부 공허해서" +
     " 이 실행은 집계 정합성의 근거가 되지 못한다.",
 );
 
