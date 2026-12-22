@@ -1004,6 +1004,33 @@ export async function getMySessionStatus(
   return (data as { status: string }).status;
 }
 
+/**
+ * 이 크루원이 **지금 하고 있는 운동** — 내가 아직 응원하지 않았을 때만 (2026-12-22).
+ *
+ * 지난 게시물에 ❤️를 누른 사람에게 "지금 운동 중이에요"를 물어볼 때 쓴다. 하트를
+ * 누른 순간에만 부르므로 피드 첫 조회는 늘지 않는다. 덤이라 실패하면 조용히 null.
+ */
+export async function getUncheeredLiveSession(
+  myUserId: string,
+  authorId: string,
+): Promise<ActiveCrewSession | null> {
+  try {
+    const live = (await getActiveCrewSessions(myUserId)).find(
+      (s) => s.userId === authorId,
+    );
+    if (!live) return null;
+    const { data, error } = await getSupabaseBrowserClient()
+      .from("cheers")
+      .select("id")
+      .eq("session_id", live.sessionId)
+      .eq("sender_id", myUserId)
+      .limit(1);
+    return error || (data ?? []).length > 0 ? null : live;
+  } catch {
+    return null;
+  }
+}
+
 // ── 응원·찌르기 RPC ──────────────────────────────────────────
 
 /**

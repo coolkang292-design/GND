@@ -4,17 +4,23 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { playRestCountdownBeep, prepareRestCountdownAudio } from "@/lib/rest-countdown-audio";
+import {
+  playRestCountdownBeep,
+  rearmRestCountdownAudio,
+  recoverRestCountdownAudio,
+} from "@/lib/rest-countdown-audio";
 
 import { useRestCountdown } from "./use-rest-countdown";
 
 vi.mock("@/lib/rest-countdown-audio", () => ({
   playRestCountdownBeep: vi.fn(),
-  prepareRestCountdownAudio: vi.fn(),
+  rearmRestCountdownAudio: vi.fn(),
+  recoverRestCountdownAudio: vi.fn(),
 }));
 
 const playBeep = vi.mocked(playRestCountdownBeep);
-const prepareAudio = vi.mocked(prepareRestCountdownAudio);
+const recoverAudio = vi.mocked(recoverRestCountdownAudio);
+const rearmAudio = vi.mocked(rearmRestCountdownAudio);
 
 function advanceSeconds(seconds: number) {
   for (let second = 0; second < seconds; second += 1) {
@@ -52,7 +58,7 @@ describe("useRestCountdown", () => {
     act(() => result.current.startRest("squat:set-1", 5));
     advanceSeconds(5);
 
-    expect(prepareAudio).not.toHaveBeenCalled();
+    expect(recoverAudio).not.toHaveBeenCalled();
     expect(playBeep).toHaveBeenNthCalledWith(1, { durationSeconds: 0.12 });
     expect(playBeep).toHaveBeenNthCalledWith(2, { durationSeconds: 0.12 });
     expect(playBeep).toHaveBeenNthCalledWith(3, { durationSeconds: 0.12 });
@@ -93,7 +99,7 @@ describe("useRestCountdown", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
 
-    expect(prepareAudio).toHaveBeenCalledOnce();
+    expect(recoverAudio).toHaveBeenCalledOnce();
     expect(playBeep).toHaveBeenCalledOnce();
     expect(playBeep).toHaveBeenCalledWith({ durationSeconds: 0.35 });
     expect(onRestComplete).toHaveBeenCalledOnce();
@@ -214,5 +220,23 @@ describe("useRestCountdown", () => {
 
     expect(playBeep).toHaveBeenCalledOnce();
     expect(playBeep).toHaveBeenCalledWith({ durationSeconds: 0.12 });
+  });
+
+  it("휴식 중이 아니어도 운동 중에 돌아오면 소리를 되살린다", () => {
+    renderHook(() => useRestCountdown(true, vi.fn()));
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(recoverAudio).toHaveBeenCalledOnce();
+  });
+
+  it.each(["touchend", "click"])("운동 중 아무 데나 만지면(%s) 소리를 다시 켠다", (type) => {
+    const { rerender } = renderHook(({ on }) => useRestCountdown(on, vi.fn()), {
+      initialProps: { on: true },
+    });
+    document.body.dispatchEvent(new Event(type, { bubbles: true }));
+    expect(rearmAudio).toHaveBeenCalledOnce();
+
+    rerender({ on: false });
+    document.body.dispatchEvent(new Event(type, { bubbles: true }));
+    expect(rearmAudio).toHaveBeenCalledOnce();
   });
 });

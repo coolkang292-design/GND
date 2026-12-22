@@ -7,7 +7,8 @@ import { useRestCountdown } from "./use-rest-countdown";
 // jsdom에 AudioContext가 없다. 비프는 이 테스트의 관심사가 아니다.
 vi.mock("@/lib/rest-countdown-audio", () => ({
   playRestCountdownBeep: vi.fn(),
-  prepareRestCountdownAudio: vi.fn(),
+  rearmRestCountdownAudio: vi.fn(),
+  recoverRestCountdownAudio: vi.fn(),
 }));
 
 beforeEach(() => {

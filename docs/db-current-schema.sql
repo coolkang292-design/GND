@@ -3910,19 +3910,28 @@ CREATE OR REPLACE FUNCTION public.notify_reaction()
 AS $function$
 declare
   v_owner uuid;
+  v_done timestamptz;
   v_nick text;
+  v_workout text;
 begin
   -- 0153: 응원에서 바뀐 좋아요는 알리지 않는다. 그 사람은 이미 응원 알림을 받았다.
   if new.source = 'cheer' then
     return new;
   end if;
 
-  select user_id into v_owner from workout_sessions where id = new.session_id;
+  select user_id, completed_at into v_owner, v_done
+    from workout_sessions where id = new.session_id;
   if v_owner is not null and v_owner <> new.user_id then
     select nickname into v_nick from profiles where id = new.user_id;
+    -- 0163: 완료 시각이 없으면(정책상 없어야 한다) 날짜 없이 예전 말로 떨어진다
+    v_workout := coalesce(
+      to_char(v_done at time zone 'Asia/Seoul', 'FMMM"월 "FMDD"일 운동"'),
+      '내 운동'
+    );
     perform notify(
       v_owner, new.user_id, 'reaction_received', new.session_id,
-      coalesce(v_nick, '크루원') || '님이 내 운동에 반응했어요',
+      coalesce(v_nick, '크루원') || '님이 ' || v_workout ||
+        case when new.reaction_type = 'like' then '을 좋아해요' else '에 반응했어요' end,
       new.reaction_type
     );
   end if;

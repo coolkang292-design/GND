@@ -9,11 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   toggleReaction: vi.fn(),
   clearMyReactions: vi.fn(),
+  getUncheeredLiveSession: vi.fn(),
+  sendCheer: vi.fn(),
 }));
 vi.mock("@/lib/social", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/social")>()),
   toggleReaction: mocks.toggleReaction,
   clearMyReactions: mocks.clearMyReactions,
+  getUncheeredLiveSession: mocks.getUncheeredLiveSession,
+  sendCheer: mocks.sendCheer,
 }));
 import type { BreakdownExercise } from "@/components/workout/set-breakdown";
 import { EMPTY_SESSION_THREAD } from "@/lib/domain/session-comments";
@@ -918,5 +922,70 @@ describe("FeedItemCard — 접기", () => {
     fireEvent.click(screen.getByRole("button", { name: /운동 상세/ }));
     expect(screen.queryByText("60kg 8회")).toBeNull();
     expect(screen.queryByText("접기")).toBeNull();
+  });
+});
+
+/**
+ * 2026-12-22 — 운동 중인 사람의 **지난** 게시물에 누른 하트. 오늘 운동은 좋아요 0개로
+ * 끝나고, 받는 사람은 "분명 응원을 받았는데 없다"고 느꼈다.
+ */
+describe("운동 중인 크루의 지난 게시물에 하트를 누르면", () => {
+  const live = {
+    sessionId: "live-1",
+    userId: "friend-1",
+    nickname: "오빙크",
+    avatarUrl: null,
+    startedAt: new Date(Date.now() - 43 * 60_000),
+    exerciseNames: [],
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.toggleReaction.mockResolvedValue(undefined);
+    mocks.clearMyReactions.mockResolvedValue(undefined);
+    mocks.getUncheeredLiveSession.mockResolvedValue(live);
+    mocks.sendCheer.mockResolvedValue({ pointsAwarded: 0 });
+  });
+  const tapHeart = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^좋아요 \d+$/ }));
+    });
+  };
+  const card = (item: FeedItem, userId = "me") =>
+    render(<FeedItemCard item={item} userId={userId} onProfileClick={vi.fn()} />);
+
+  it("하트는 지난 글에 두고, 응원은 지금 운동으로 보낸다", async () => {
+    card(feedItem(null));
+    await tapHeart();
+    expect(mocks.toggleReaction).toHaveBeenCalledWith("session-1", "me", "like", true);
+    expect(screen.getByText(/지금 운동 중/)).toBeTruthy();
+    expect(mocks.sendCheer).not.toHaveBeenCalled(); // 묻기만 한다
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /불태워/ }));
+    });
+    expect(mocks.sendCheer).toHaveBeenCalledWith("live-1", "fire", undefined);
+  });
+
+  it("운동 중이 아니면(또는 이미 응원했으면) 묻지 않는다", async () => {
+    mocks.getUncheeredLiveSession.mockResolvedValue(null);
+    card(feedItem(null));
+    await tapHeart();
+    expect(screen.queryByText(/지금 운동 중/)).toBeNull();
+  });
+
+  it("하트 저장에 실패하면 묻지 않는다", async () => {
+    mocks.toggleReaction.mockRejectedValue(new Error("x"));
+    card(feedItem(null));
+    await tapHeart();
+    expect(mocks.getUncheeredLiveSession).not.toHaveBeenCalled();
+  });
+
+  it("내 글이거나 하트를 끌 때는 묻지 않는다", async () => {
+    card(feedItem(null), "friend-1");
+    await tapHeart();
+    cleanup();
+    card({ ...feedItem(null), likers: ["me"] });
+    await tapHeart();
+    expect(mocks.getUncheeredLiveSession).not.toHaveBeenCalled();
   });
 });

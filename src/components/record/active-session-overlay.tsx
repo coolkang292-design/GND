@@ -1,5 +1,6 @@
 "use client";
 
+import { RestSoundNotice } from "@/components/record/rest-sound-notice";
 import { useState, type ReactNode } from "react";
 import { UiIcon } from "@/components/ui-icon";
 import { Icon } from "@/components/ui/icon";
@@ -956,6 +957,7 @@ export function ActiveSessionOverlay({
                     +10초
                   </button>
                 </div>
+                <RestSoundNotice />
               </div>
 
               <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">

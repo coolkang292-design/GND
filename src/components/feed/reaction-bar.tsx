@@ -31,6 +31,8 @@ type Props = {
    *    두 번 친 사람이 자기 좋아요를 지우게 된다.
    */
   likeTrigger?: number;
+  /** 하트가 **저장된 뒤**에 부른다 — 켰으면 true, 껐으면 false (2026-12-22) */
+  onSaved?: (on: boolean) => void;
 };
 
 /**
@@ -62,6 +64,7 @@ export function ReactionBar({
   likers,
   onLikersChange,
   likeTrigger,
+  onSaved,
 }: Props) {
   const [own, setOwn] = useState(likers);
   const current = onLikersChange ? likers : own;
@@ -79,6 +82,7 @@ export function ReactionBar({
     try {
       if (on) await toggleReaction(sessionId, userId, "like", true);
       else await clearMyReactions(sessionIds, userId);
+      onSaved?.(on);
     } catch {
       setLikers(previous); // 롤백
     } finally {

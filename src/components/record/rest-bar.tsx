@@ -1,5 +1,6 @@
 "use client";
 
+import { RestSoundNotice } from "@/components/record/rest-sound-notice";
 import { bottomOffset, REST_BAR } from "@/lib/domain/floating-bars";
 
 /**
@@ -89,6 +90,7 @@ export function RestBar({
         건너뛰기
       </button>
       </div>
+      <RestSoundNotice />
     </div>
   );
 }

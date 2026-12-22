@@ -7,7 +7,8 @@ import {
 } from "@/lib/domain/rest-countdown";
 import {
   playRestCountdownBeep,
-  prepareRestCountdownAudio,
+  rearmRestCountdownAudio,
+  recoverRestCountdownAudio,
 } from "@/lib/rest-countdown-audio";
 
 /**
@@ -181,8 +182,8 @@ export function useRestCountdown(
 
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "visible") return;
-      if (!restRef.current) return;
-      prepareRestCountdownAudio();
+      // 휴식 중이 아니어도 되살린다 — 끊긴 채 다음 휴식을 맞으면 그때는 늦다 (2026-12-22)
+      recoverRestCountdownAudio();
       syncRest();
     };
 
@@ -190,6 +191,27 @@ export function useRestCountdown(
     return () =>
       document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, [active, syncRest]);
+
+  /*
+    돌아온 뒤 **첫 터치**에서 소리를 다시 켠다 (2026-12-22 사장님 신고).
+
+    아이폰은 손가락이 닿은 순간에만 소리 장치를 켜게 해 준다. 예전엔 세트 완료를
+    누를 때만 켰기 때문에, 휴식 중에 다른 앱을 다녀오면 다음 세트까지 조용했다.
+    복구할 것이 없으면 아무 일도 안 하므로 모든 터치에 걸어도 된다.
+
+    ⚠️ `touchend`와 `click` 둘 다 필요하다. 아이폰은 버튼이 아닌 곳을 만지면 click을
+    안 보내고, 마우스는 touchend가 없다.
+  */
+  useEffect(() => {
+    if (!active || typeof document === "undefined") return;
+    const options = { capture: true, passive: true } as const;
+    document.addEventListener("touchend", rearmRestCountdownAudio, options);
+    document.addEventListener("click", rearmRestCountdownAudio, options);
+    return () => {
+      document.removeEventListener("touchend", rearmRestCountdownAudio, options);
+      document.removeEventListener("click", rearmRestCountdownAudio, options);
+    };
+  }, [active]);
 
   useEffect(() => {
     const current = restRef.current;

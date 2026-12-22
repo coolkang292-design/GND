@@ -11,6 +11,7 @@ import {
   type CommentAuthor,
 } from "@/components/feed/comment-thread";
 import { LikersSheet } from "@/components/feed/likers-sheet";
+import { LiveCheerHint } from "@/components/feed/live-cheer-hint";
 import { ReactionBar } from "@/components/feed/reaction-bar";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { PhotoCarousel } from "@/components/feed/photo-carousel";
@@ -23,7 +24,7 @@ import {
   totalCommentCount,
   type SessionThread,
 } from "@/lib/domain/session-comments";
-import type { FeedItem, FeedPreview } from "@/lib/social";
+import { getUncheeredLiveSession, type ActiveCrewSession, type FeedItem, type FeedPreview } from "@/lib/social";
 import { timeAgo } from "@/lib/time-ago";
 
 /** `지훈님, 서연님 외 3명이 응원했어요` — 이름은 피드가 들고 있는 `people`에서만 꺼낸다 */
@@ -351,6 +352,13 @@ function CardFooter({
 }) {
   const [showComments, setShowComments] = useState(openComments ?? false);
   const [showLikers, setShowLikers] = useState(false);
+  /** 하트를 누른 상대가 지금 운동 중이면 그 운동 (2026-12-22) */
+  const [liveSession, setLiveSession] = useState<ActiveCrewSession | null>(null);
+
+  async function offerLiveCheer(liked: boolean) {
+    if (!liked || item.userId === userId) return setLiveSession(null);
+    setLiveSession(await getUncheeredLiveSession(userId, item.userId));
+  }
   // 답글까지 센다 — 스레드에 5줄이 있는데 💬 2로 뜨면 안 맞는다
   const commentCount = totalCommentCount(item.thread);
   const liveCheer = latestWorkoutCheer(item.thread);
@@ -378,6 +386,7 @@ function CardFooter({
             onItemChange ? (likers) => onItemChange({ ...item, likers }) : undefined
           }
           likeTrigger={likeTrigger}
+          onSaved={(on) => void offerLiveCheer(on)}
         />
         <button
           type="button"
@@ -394,6 +403,10 @@ function CardFooter({
           )}
         </button>
       </div>
+
+      {liveSession && (
+        <LiveCheerHint session={liveSession} onClose={() => setLiveSession(null)} />
+      )}
 
       {/* 좋아요 명단 — 새 조회가 없다. 피드가 이미 들고 있는 것을 펼칠 뿐이다 */}
       {/* 시안의 `지훈님, 서연님 외 30명이 응원했어요 ›` (2026-10-05).
