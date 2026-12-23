@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { useUrlParam } from "@/lib/url-state";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
 import type { CommentAuthor } from "@/components/feed/comment-thread";
@@ -363,7 +364,9 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
       <FeedTabs value={tab} onChange={setTab} recruitCount={recruits.length} />
 
-      {tab === "recruit" ? (
+      {configured && !loading && !userId ? (
+        <AuthFailureNotice />
+      ) : tab === "recruit" ? (
         <DiscoverableChallengeList items={recruits} setItems={setRecruits} />
       ) : (
         <>

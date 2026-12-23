@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { APP_LANDING_PATH } from "@/lib/domain/landing";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { type CharacterVariant } from "@/lib/character-variant";
 import { Icon } from "@/components/ui/icon";
@@ -414,7 +415,11 @@ export default function OnboardingPage() {
   if (loading || !userId) {
     return (
       <Shell>
-        <p className="text-sm text-muted">신원 확인 중…</p>
+        {loading ? (
+          <p className="text-sm text-muted">신원 확인 중…</p>
+        ) : (
+          <AuthFailureNotice />
+        )}
       </Shell>
     );
   }

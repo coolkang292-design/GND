@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { ProgramFlow } from "@/components/programs/program-flow";
 import { OFFICIAL_PROGRAMS } from "@/lib/domain/official-programs";
@@ -61,7 +62,7 @@ function firstPlanSummary(
 }
 
 export default function ProgramsPage() {
-  const { userId, loading, configured, error } = useAuth();
+  const { userId, loading, configured } = useAuth();
   const [pageRef] = useState<PageReference>(() => {
     const timeZone =
       resolveTimeZone();
@@ -102,15 +103,16 @@ export default function ProgramsPage() {
   if (!configured) {
     return <p className="pt-10 text-center text-sm text-muted">Supabase 설정(.env.local)이 필요해요.</p>;
   }
-  if (loading || !ready) {
-    return <p className="pt-10 text-center text-sm text-muted">프로그램을 불러오는 중…</p>;
-  }
-  if (!userId) {
+  // `ready`보다 먼저 본다 — 계정이 없으면 조회를 시작하지 않아 `ready`가 영영 안 켜진다.
+  if (!loading && !userId) {
     return (
-      <p className="pt-10 text-center text-sm text-warn">
-        익명 인증에 실패했어요{error ? ` — ${error}` : ""}.
-      </p>
+      <div className="pt-10">
+        <AuthFailureNotice />
+      </div>
     );
+  }
+  if (loading || !ready || !userId) {
+    return <p className="pt-10 text-center text-sm text-muted">프로그램을 불러오는 중…</p>;
   }
   if (loadError) {
     return <p role="alert" className="rounded-card border border-line bg-surface p-4 text-sm text-warn">{loadError}</p>;

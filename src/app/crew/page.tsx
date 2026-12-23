@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { CrewList } from "@/components/crew/crew-list";
 import { CrewSearchResult } from "@/components/crew/crew-search-result";
@@ -188,6 +189,8 @@ export default function CrewPage() {
           닫기
         </Link>
       </header>
+
+      <AuthFailureNotice />
 
       <section className="flex flex-col gap-2">
         <div className="flex gap-2">

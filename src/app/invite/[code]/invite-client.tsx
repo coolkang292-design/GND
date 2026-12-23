@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { authFailureMessage } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { ScreenError } from "@/components/screen-error";
 import { normalizeInviteCode } from "@/lib/domain/invite-code";
@@ -23,22 +24,22 @@ import { getMyProfile, redeemInviteCode, savePendingInvite } from "@/lib/crew";
  */
 export function InviteClient({ code: rawCode }: { code: string }) {
   const router = useRouter();
-  const { userId, loading, configured } = useAuth();
+  const { userId, loading, configured, error: authError, retry } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
 
   useEffect(() => {
-    if (loading || !configured || started.current) return;
+    // ⚠️⚠️ **계정이 생기기 전에 `started`를 잠그지 마라** (2026-12-23). 옛 코드는 계정이
+    //    아직 없는 순간에 잠그고 실패를 그려서, 곧바로 계정이 생겨도 다시 돌지 않았다 —
+    //    초대로 처음 온 사람이 새로고침할 때까지 이 화면에 멈춰 있었다.
+    if (loading || !configured || !userId || started.current) return;
     started.current = true;
+    const me = userId;
 
     async function run() {
       const code = normalizeInviteCode(decodeURIComponent(rawCode));
       if (!code) {
         setError("잘못된 초대 링크예요");
-        return;
-      }
-      if (!userId) {
-        setError("익명 인증에 실패했어요. 새로고침해 보세요.");
         return;
       }
       // ⚠️⚠️ **이 조회를 try 밖에 두지 마라** (D6, 2026-08-09에 고쳤다).
@@ -48,7 +49,7 @@ export function InviteClient({ code: rawCode }: { code: string }) {
       //    없다. 실패를 "안 보이는 멈춤"으로 바꾸는 것이 가장 나쁜 실패다.
       let profile;
       try {
-        profile = await getMyProfile(userId);
+        profile = await getMyProfile(me);
       } catch {
         setError(
           "지금 연결이 불안정해요. 잠시 뒤 링크를 다시 눌러 주세요.",
@@ -88,6 +89,19 @@ export function InviteClient({ code: rawCode }: { code: string }) {
         message={error}
         exitHref="/home"
         exitLabel="홈으로 가기"
+      />
+    );
+  }
+
+  // 계정 확인 실패는 저장하지 않고 **그때그때 읽어서** 그린다 — 회복하면 저절로 사라진다.
+  if (configured && !loading && !userId) {
+    return (
+      <ScreenError
+        icon="👥"
+        message={authFailureMessage(authError)}
+        exitHref="/home"
+        exitLabel="홈으로 가기"
+        onRetry={authError ? retry : undefined}
       />
     );
   }

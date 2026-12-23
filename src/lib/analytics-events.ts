@@ -17,6 +17,7 @@
  */
 
 import { readAcquisition } from "@/lib/acquisition";
+import { clearAuthFailure, readAuthFailure } from "@/lib/auth-failure";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 /** 0093의 `check` 제약과 **정확히 같아야 한다.** 다르면 DB가 거부한다. */
@@ -38,6 +39,9 @@ export const FUNNEL_EVENTS = [
   // 프로필을 만든 사람(profiles) 사이가 통째로 비어서, 첫 화면에서 나갔는지 닉네임 화면에서 나갔는지 몰랐다.
   "onboarding_cta_clicked", // 첫 화면 연두 버튼을 눌렀다 = 닉네임 화면을 봤다
   "nickname_submit_blocked", // 「다음」을 눌렀는데 못 넘어갔다. 이유는 error_code (아래 NicknameBlockReason)
+  // 0164 — 계정 확인에 실패한 적이 있다 (2026-12-23). 실패한 순간에는 보낼 수 없어서
+  // 기기에 적어 뒀다가 계정이 확인된 뒤 보낸다. error_code = `이유:화면@UTC시각`.
+  "auth_check_failed",
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
@@ -140,5 +144,29 @@ export async function recordFunnelEvent(
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * 기기에 적어 둔 계정 확인 실패를 보낸다. 적힌 것이 없으면 아무 요청도 하지 않는다.
+ *
+ * ⚠️ `unique (user_id, event_name)`이라 사람당 **처음 한 번**만 남는다. 두 번째부터는
+ *    DB가 중복(23505)으로 답하고, 그때도 메모는 지운다 — 안 지우면 열 때마다 보낸다.
+ * ⚠️ 그 밖의 실패(연결 끊김 등)에는 메모를 남겨 둔다. 다음에 다시 보낸다.
+ */
+export async function flushAuthFailure(userId: string | null): Promise<void> {
+  try {
+    const memo = readAuthFailure();
+    if (!memo || !userId || !isSupabaseConfigured()) return;
+    const { error } = await getSupabaseBrowserClient()
+      .from("analytics_events")
+      .insert({
+        user_id: userId,
+        event_name: "auth_check_failed" satisfies FunnelEvent,
+        error_code: memo.slice(0, 64),
+      });
+    if (!error || error.code === "23505") clearAuthFailure();
+  } catch {
+    // 계측은 앱을 멈추지 않는다
   }
 }

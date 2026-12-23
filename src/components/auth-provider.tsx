@@ -2,8 +2,11 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,22 +15,50 @@ import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import {
+  classifyAuthError,
+  rememberAuthFailure,
+  type AuthFailureReason,
+} from "@/lib/auth-failure";
+import { noteTrail } from "@/lib/domain/bug-trail";
 import { isStandaloneDisplay } from "@/lib/domain/install-prompt";
 
 type AuthState = {
   /** Supabase env 미설정이면 false — 인증 시도 안 함 */
   configured: boolean;
+  /** 계정 확인이 **아직 안 끝났다**. 끝나기 전에는 실패라고 말하지 않는다 */
   loading: boolean;
   userId: string | null;
-  /** 인증 실패 사유 (성공 시 null) — 화면에 노출해 원인 파악 가능하게 */
-  error: string | null;
+  /**
+   * 확인이 실패로 끝난 이유. `userId`가 null인데 이것도 null이면 "로그인이 풀린 것"이다.
+   * 문구는 `AuthFailureNotice`가 정한다 — 원문 오류는 콘솔에만 남긴다.
+   */
+  error: AuthFailureReason | null;
+  /** 실패 뒤 다시 확인한다 */
+  retry: () => void;
 };
+
+type InnerState = {
+  userId: string | null;
+  error: AuthFailureReason | null;
+  /**
+   * 어느 확인이 끝났는가. 지금 확인의 이름(`runKey`)과 다르면 아직 진행 중이다.
+   * boolean으로 두면 화면을 옮기거나 다시 시도한 **첫 렌더**에 지난 확인의 실패가 비친다.
+   */
+  settledKey: string | null;
+};
+
+/** 이만큼 지나도 안 끝나면 "연결이 불안정해요"를 보여준다. 확인은 뒤에서 계속된다. */
+const SLOW_AFTER_MS = 12_000;
+/** 다시 시도가 눌렸다는 것을 알아볼 만큼은 "불러오는 중"을 보여준다 */
+const RETRY_MIN_MS = 700;
 
 const AuthContext = createContext<AuthState>({
   configured: false,
   loading: true,
   userId: null,
   error: null,
+  retry: () => {},
 });
 
 export function useAuth(): AuthState {
@@ -70,6 +101,12 @@ const NO_ANON_ROUTES = ["/login", "/auth/callback", "/privacy"];
  */
 const STANDALONE_ANON_OK_ROUTES = ["/onboarding"];
 
+function requestAnonymousAccount(
+  supabase: ReturnType<typeof getSupabaseBrowserClient>,
+) {
+  return supabase.auth.signInAnonymously();
+}
+
 /**
  * 앱 첫 진입 시 자동 익명 신원 발급 (§3).
  * 세션이 이미 있으면 재사용, 없으면 signInAnonymously().
@@ -79,23 +116,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isNoAnonRoute = NO_ANON_ROUTES.includes(pathname);
   const isStandaloneAnonOk = STANDALONE_ANON_OK_ROUTES.includes(pathname);
-  const [state, setState] = useState<AuthState>({
-    configured,
-    loading: configured,
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<InnerState>({
     userId: null,
     error: null,
+    settledKey: null,
   });
+  const runKey = `${attempt}|${isNoAnonRoute}|${isStandaloneAnonOk}`;
+
+  // 진행 중인 가입 요청. 다시 시도·화면 이동으로 effect가 또 돌아도 **같은 요청을 기다린다** —
+  // 새로 보내면 한 사람에게 계정이 두 개 생긴다.
+  const signup = useRef<ReturnType<typeof requestAnonymousAccount> | null>(null);
+  // 저장된 로그인을 아직 못 읽었는가(갱신 중이거나 갱신이 실패했다). supabase-js는 갱신을
+  // 점점 길게(최대 13초) 쉬며 되풀이하고, 실패하면 60초 동안 **요청 없이** 같은 실패를
+  // 돌려준다. 그래서 이때의 "다시 시도"는 페이지를 새로 여는 것이어야 바로 풀린다.
+  const sessionUnread = useRef(false);
+  const pathRef = useRef(pathname);
+  useEffect(() => {
+    pathRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     if (!configured) return;
 
     const supabase = getSupabaseBrowserClient();
     let cancelled = false;
+    // 아래 확인이 끝났는가. 끝나기 전에 오는 "세션 없음" 이벤트는 **결과가 아니라 과정**이다.
+    let settled = false;
+    // 이벤트로 계정을 먼저 받았는가. `settled`와 합치면 안 된다 — 유령 세션은
+    // INITIAL_SESSION(계정 있음) → 서버 확인 → SIGNED_OUT 순서로 와서 실패로 비친다.
+    let sawUser = false;
+    const startedAt = Date.now();
+
+    function settle(userId: string | null, error: AuthFailureReason | null = null) {
+      if (cancelled) return;
+      settled = true;
+      setState({ userId, error, settledKey: runKey });
+    }
+
+    function fail(reason: AuthFailureReason) {
+      if (cancelled) return;
+      noteTrail("fail", "auth", reason);
+      rememberAuthFailure(reason, pathRef.current);
+      // 끊긴 채 다시 시도하면 몇 ms 만에 또 실패해 "안 눌린 것"처럼 보인다. 잠깐은 확인 중을 보여준다.
+      const rest = attempt > 0 ? RETRY_MIN_MS - (Date.now() - startedAt) : 0;
+      if (rest > 0) setTimeout(() => settle(null, reason), rest);
+      else settle(null, reason);
+    }
 
     async function ensureAnonymousSession() {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      sessionUnread.current = true;
+      let read = await supabase.auth.getSession();
+      if (read.error?.name === "AuthRefreshDiscardedError") {
+        // 다른 탭이 먼저 갱신해 저장된 로그인이 바뀐 것 — 고장이 아니다. 바뀐 값을 다시 읽는다.
+        read = await supabase.auth.getSession();
+      }
+      if (cancelled) return;
+      const sessionError = read.error;
+      const session = read.data.session;
+
+      // ⚠️⚠️ **세션이 "없는" 것과 "못 읽은" 것은 다르다** (2026-12-23).
+      //    저장된 토큰이 만료돼 갱신하려는데 인터넷이 끊기면 supabase-js는
+      //    `session: null` + 오류를 준다. 저장된 로그인은 **그대로 남아 있다.**
+      //    여기서 null만 보고 익명 계정을 발급하면 연결이 돌아오는 순간 그 새 계정이
+      //    기존 회원의 저장된 로그인을 **덮어쓴다.** 설치본에서 /login으로 내보내도 안 된다.
+      if (sessionError && !session) {
+        const reason = classifyAuthError(sessionError);
+        if (reason !== "unknown") {
+          console.error("세션 갱신 실패:", sessionError.message);
+          fail(reason);
+          return;
+        }
+        // 그 밖은 서버가 토큰을 거절한 것 — supabase-js가 세션을 이미 지웠다. 아래로 간다.
+      }
+      sessionUnread.current = false;
 
       if (session) {
         // 로컬 세션은 서버에서 계정이 삭제돼도 토큰 만료 전까지 살아 있다
@@ -109,14 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           (userError.status === 401 || userError.status === 403);
 
         if (!isGhostSession) {
-          if (!cancelled) {
-            setState({
-              configured: true,
-              loading: false,
-              userId: session.user.id,
-              error: null,
-            });
-          }
+          settle(session.user.id);
           return;
         }
 
@@ -127,12 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // "계정 없음"이 정상 상태인 화면들(NO_ANON_ROUTES)에서는 발급하지 않는다.
       // 화면만 그리고 끝낸다 — 세션은 그 화면이 스스로 만들거나 되찾는다.
       if (isNoAnonRoute) {
-        setState({
-          configured: true,
-          loading: false,
-          userId: null,
-          error: null,
-        });
+        settle(null);
         return;
       }
 
@@ -162,57 +244,111 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const { data, error } = await supabase.auth.signInAnonymously();
-      if (cancelled) return;
-      if (error) {
-        console.error("익명 인증 실패:", error.message);
-        setState({
-          configured: true,
-          loading: false,
-          userId: null,
-          error: error.message,
-        });
-        return;
+      signup.current ??= requestAnonymousAccount(supabase);
+      const pending = signup.current;
+      try {
+        const { data, error } = await pending;
+        if (cancelled) return;
+        if (error) {
+          console.error("익명 인증 실패:", error.message);
+          fail(classifyAuthError(error));
+          return;
+        }
+        settle(data.user?.id ?? null);
+      } finally {
+        if (signup.current === pending) signup.current = null;
       }
-      setState({
-        configured: true,
-        loading: false,
-        userId: data.user?.id ?? null,
-        error: null,
-      });
     }
 
     // 예외로 죽으면 loading이 영원히 안 끝난다 — 반드시 여기서 회수
     ensureAnonymousSession().catch((e: unknown) => {
       if (cancelled) return;
-      const msg = e instanceof Error ? e.message : String(e);
       console.error("익명 인증 예외:", e);
-      setState({ configured: true, loading: false, userId: null, error: msg });
+      fail(classifyAuthError(e));
     });
+
+    // 느린 연결에서 "불러오는 중…"만 수십 초 보여주지 않는다. 확인은 멈추지 않으므로
+    // 뒤늦게 끝나면 settle()이 이 실패를 덮어 저절로 회복한다.
+    const slowTimer = setTimeout(() => {
+      if (!settled && !sawUser) fail("network");
+    }, SLOW_AFTER_MS);
+
     // 로그인·로그아웃으로 계정이 바뀌면 여기서 userId를 갱신한다.
     // 이게 없으면 /login에서 로그인해도 provider가 **이전 익명 userId**를 계속
     // 들고 있어, 화면은 남의 빈 계정을 조회하고 온보딩으로 튕긴다.
-    // 익명 세션 발급은 위 ensureAnonymousSession이 이미 처리하므로
-    // 여기서는 세션이 생겼을 때만 반영한다(없어졌다고 새로 발급하지 않는다).
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (cancelled) return;
       const nextId = session?.user?.id ?? null;
+      if (nextId === null) {
+        // ⚠️⚠️ `INITIAL_SESSION`은 구독하자마자 오고, 처음 온 사람은 그 값이 null이다.
+        //    그걸 결과로 읽으면 **가입이 진행되는 동안** "인증에 실패했어요"가 뜬다.
+        //    초대 화면은 그 순간에 잠겨 영영 멈췄다. 유령 세션을 지울 때의 SIGNED_OUT도
+        //    같은 과정이다. 결과는 위 ensureAnonymousSession만 정한다.
+        if (!settled || event === "INITIAL_SESSION") return;
+        // 이미 알린 실패는 덮지 않는다
+        setState((prev) => (prev.userId === null ? prev : { ...prev, userId: null }));
+        return;
+      }
+      sawUser = true;
+      sessionUnread.current = false;
       setState((prev) =>
-        prev.userId === nextId && !prev.loading
+        prev.userId === nextId && prev.settledKey === runKey
           ? prev
-          : { configured: true, loading: false, userId: nextId, error: null },
+          : { userId: nextId, error: null, settledKey: runKey },
       );
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(slowTimer);
       subscription.unsubscribe();
     };
     // isNoAnonRoute는 /login·/auth/callback에 들어가고 나올 때만 뒤집힌다 —
     // 매 이동마다 재실행되지 않는다.
-  }, [configured, isNoAnonRoute, isStandaloneAnonOk]);
+  }, [configured, isNoAnonRoute, isStandaloneAnonOk, runKey, attempt]);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  const retry = useCallback(() => {
+    if (!sessionUnread.current) {
+      setAttempt((n) => n + 1);
+      return;
+    }
+    // 끊긴 채로 새로 열면 설치본이 브라우저 오류 화면에 갇힌다. 닿는지 먼저 본다.
+    void fetch("/api/version", { cache: "no-store" })
+      .then((res) => {
+        if (res.ok) window.location.reload();
+      })
+      .catch(() => {});
+  }, []);
+
+  // 연결이 돌아오거나 앱으로 돌아오면 누르지 않아도 한 번 더 해 본다.
+  const waitingForNetwork = state.error === "network" && state.settledKey === runKey;
+  useEffect(() => {
+    if (!waitingForNetwork) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retry();
+    };
+    window.addEventListener("online", retry);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", retry);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [waitingForNetwork, retry]);
+
+  const loading =
+    configured && state.userId === null && state.settledKey !== runKey;
+  const value = useMemo<AuthState>(
+    () => ({
+      configured,
+      loading,
+      userId: state.userId,
+      error: loading ? null : state.error,
+      retry,
+    }),
+    [configured, loading, state.userId, state.error, retry],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

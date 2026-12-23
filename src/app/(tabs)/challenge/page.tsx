@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { goUrl, useUrlParam } from "@/lib/url-state";
 import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
@@ -109,7 +110,7 @@ function detailUrl(id: string, goal?: "1" | "joined"): string {
 }
 
 export default function ChallengePage() {
-  const { userId, loading, configured, error } = useAuth();
+  const { userId, loading, configured } = useAuth();
 
   if (!configured) {
     return (
@@ -123,10 +124,9 @@ export default function ChallengePage() {
   }
   if (!userId) {
     return (
-      <p className="pt-10 text-center text-sm text-warn">
-        익명 인증에 실패했어요{error ? ` — ${error}` : ""}. 홈 탭에서 상태를
-        확인해 주세요.
-      </p>
+      <div className="pt-10">
+        <AuthFailureNotice />
+      </div>
     );
   }
   return <ChallengeScreen userId={userId} />;

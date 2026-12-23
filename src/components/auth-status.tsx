@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 
 /**
@@ -22,7 +23,7 @@ import { useAuth } from "@/components/auth-provider";
  *    `home-client.order.test.ts`가 `<AuthStatus`가 남아 있는지 단언한다.
  */
 export function AuthStatus() {
-  const { configured, loading, userId, error } = useAuth();
+  const { configured, loading, userId } = useAuth();
 
   if (!configured) {
     return (
@@ -39,15 +40,7 @@ export function AuthStatus() {
   // (예전 문구 "익명 신원 발급 중…"도 정식 계정에게 틀린 말이었다.)
   if (loading) return null;
 
-  if (!userId) {
-    return (
-      <div className="rounded-card-sm border border-line bg-surface p-3 text-xs text-warn">
-        인증 실패{error ? ` — ${error}` : ""}
-        {!error &&
-          " — 로그인이 풀렸을 수 있어요. 새로고침해도 그대로면 다시 로그인해 주세요."}
-      </div>
-    );
-  }
+  if (!userId) return <AuthFailureNotice />;
 
   // 정상 — 아무것도 그리지 않는다. 위 주석의 ①②③이 이유다.
   return null;

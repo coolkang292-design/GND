@@ -23,6 +23,7 @@ import {
 import { useRouter } from "next/navigation";
 import { AFTER_WORKOUT_PATH } from "@/lib/domain/landing";
 import { ProtectRecordsCard } from "@/components/record/protect-records-card";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { CalendarView } from "@/components/record/calendar-view";
 import { CoachCard } from "@/components/record/coach-card";
@@ -494,7 +495,7 @@ type LoadableRoutine = {
 };
 
 export default function RecordPage() {
-  const { userId, loading, configured, error } = useAuth();
+  const { userId, loading, configured } = useAuth();
 
   if (!configured) {
     return (
@@ -508,10 +509,9 @@ export default function RecordPage() {
   }
   if (!userId) {
     return (
-      <p className="pt-10 text-center text-sm text-warn">
-        익명 인증에 실패했어요{error ? ` — ${error}` : ""}. 홈 탭에서 상태를
-        확인해 주세요.
-      </p>
+      <div className="pt-10">
+        <AuthFailureNotice />
+      </div>
     );
   }
   return <WorkoutScreen userId={userId} />;

@@ -323,3 +323,264 @@ describe("AuthProvider — 설치본 첫 실행", () => {
     expect(result.current.userId).toBe("fresh-anon-id");
   });
 });
+
+/**
+ * **"아직"과 "실패"를 섞지 않는다** (2026-12-23, "익명 인증에 실패했어요" 신고).
+ *
+ * 진짜 supabase-js는 구독하는 순간 `INITIAL_SESSION`을 쏘고, 세션이 없으면(또는 갱신에
+ * 실패하면) 그 값이 **null**이다. 옛 코드는 그 null을 "발급이 끝났는데 계정이 없다"로 읽어
+ * 가입이 진행되는 동안 실패 문구를 그렸다. 위쪽 테스트들의 가짜 구독은 아무것도 안 쏴서
+ * 이걸 다섯 달 동안 못 잡았다 — 여기서는 진짜처럼 쏜다.
+ */
+describe("AuthProvider — 확인이 끝나기 전에는 실패라고 말하지 않는다", () => {
+  const retryable = {
+    name: "AuthRetryableFetchError",
+    status: 0,
+    message: "Failed to fetch",
+  };
+
+  function emitsInitialNull() {
+    return vi.fn((handler: AuthChangeHandler) => {
+      emitAuthChange = handler;
+      queueMicrotask(() => handler("INITIAL_SESSION", null));
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    });
+  }
+
+  /** 화면이 실제로 받은 상태를 전부 모은다 — 잠깐 스친 실패도 잡으려고 */
+  function renderRecording() {
+    const seen: { loading: boolean; userId: string | null }[] = [];
+    const hook = renderHook(
+      () => {
+        const auth = useAuth();
+        seen.push({ loading: auth.loading, userId: auth.userId });
+        return auth;
+      },
+      { wrapper },
+    );
+    const sawFailure = () => seen.some((s) => !s.loading && s.userId === null);
+    return { ...hook, sawFailure };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    nav.pathname = "/record";
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("⚠️ 가입이 끝나기 전에 온 INITIAL_SESSION(null)은 실패가 아니다", async () => {
+    let finish: (v: unknown) => void = () => {};
+    stubSupabase({
+      onAuthStateChange: emitsInitialNull(),
+      signInAnonymously: vi.fn(() => new Promise((r) => (finish = r))),
+    });
+    const { result, sawFailure } = renderRecording();
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => finish({ data: { user: { id: "new-id" } }, error: null }));
+    await waitFor(() => expect(result.current.userId).toBe("new-id"));
+    expect(sawFailure()).toBe(false);
+  });
+
+  it("⚠️ 유령 세션을 지울 때 오는 SIGNED_OUT도 실패로 비치지 않는다", async () => {
+    stubSupabase({
+      // 진짜 순서대로: 저장된 (죽은) 계정이 먼저 이벤트로 온다
+      onAuthStateChange: vi.fn((handler: AuthChangeHandler) => {
+        emitAuthChange = handler;
+        handler("INITIAL_SESSION", { user: { id: "deleted-id" } });
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      }),
+      getSession: vi.fn(async () => ({
+        data: { session: { user: { id: "deleted-id" } } },
+      })),
+      getUser: vi.fn(async () => ({
+        data: { user: null },
+        error: { status: 403, message: "gone" },
+      })),
+      signOut: vi.fn(async () => {
+        emitAuthChange("SIGNED_OUT", null);
+        return { error: null };
+      }),
+    });
+    const { result, sawFailure } = renderRecording();
+    await waitFor(() => expect(result.current.userId).toBe("fresh-anon-id"));
+    expect(sawFailure()).toBe(false);
+  });
+
+  // 이게 가장 중요하다 — 발급했다면 기존 회원의 저장된 계정이 빈 계정으로 덮인다.
+  it("⚠️⚠️ 갱신이 연결 문제로 실패하면 새 계정을 만들지 않는다", async () => {
+    const auth = stubSupabase({
+      onAuthStateChange: emitsInitialNull(),
+      getSession: vi.fn(async () => ({ data: { session: null }, error: retryable })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(result.current.userId).toBeNull();
+    expect(result.current.error).toBe("network");
+  });
+
+  it("다른 탭과 갱신이 겹치면 바뀐 로그인을 다시 읽는다 — 새 계정을 만들지 않는다", async () => {
+    const auth = stubSupabase({
+      getSession: vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: { session: null },
+          error: { name: "AuthRefreshDiscardedError", message: "discarded" },
+        })
+        .mockResolvedValue({
+          data: { session: { user: { id: "member-id" } } },
+          error: null,
+        }),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.userId).toBe("member-id"));
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("연결이 돌아와 토큰이 갱신되면 원래 계정으로 회복한다", async () => {
+    const auth = stubSupabase({
+      getSession: vi.fn(async () => ({ data: { session: null }, error: retryable })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("network"));
+
+    act(() => emitAuthChange("TOKEN_REFRESHED", { user: { id: "member-id" } }));
+    expect(result.current.userId).toBe("member-id");
+    expect(result.current.error).toBeNull();
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("가입 요청이 실패하면 분류된 이유를 주고, 다시 시도하면 회복한다", async () => {
+    const signInAnonymously = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { user: null }, error: retryable })
+      .mockResolvedValueOnce({ data: { user: { id: "second-try" } }, error: null });
+    stubSupabase({ signInAnonymously });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("network"));
+
+    act(() => result.current.retry());
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.userId).toBe("second-try"));
+    expect(signInAnonymously).toHaveBeenCalledTimes(2);
+  });
+
+  it("가입 제한(429)은 따로 분류한다", async () => {
+    stubSupabase({
+      signInAnonymously: vi.fn(async () => ({
+        data: { user: null },
+        error: { name: "AuthApiError", status: 429, message: "rate" },
+      })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("rate_limited"));
+  });
+
+  it("너무 오래 걸리면 알려 주되, 다시 시도해도 계정을 두 개 만들지 않는다", async () => {
+    vi.useFakeTimers();
+    let finish: (v: unknown) => void = () => {};
+    const signInAnonymously = vi.fn(() => new Promise((r) => (finish = r)));
+    stubSupabase({ signInAnonymously });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    expect(result.current.loading).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(result.current.error).toBe("network");
+
+    act(() => result.current.retry());
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(signInAnonymously).toHaveBeenCalledOnce();
+
+    await act(async () => finish({ data: { user: { id: "late-id" } }, error: null }));
+    expect(result.current.userId).toBe("late-id");
+    expect(result.current.error).toBeNull();
+  });
+
+  it("확인이 끝난 뒤의 SIGNED_OUT은 로그인 풀림으로 반영한다", async () => {
+    stubSupabase();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.userId).toBe("fresh-anon-id"));
+    act(() => emitAuthChange("SIGNED_OUT", null));
+    expect(result.current.userId).toBeNull();
+    expect(result.current.loading).toBe(false);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("실패를 기기에 적어 둔다 — 화면 첫 칸만, 초대 코드는 안 남긴다", async () => {
+    nav.pathname = "/invite/GND-SECRET";
+    stubSupabase({
+      signInAnonymously: vi.fn(async () => ({
+        data: { user: null },
+        error: retryable,
+      })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("network"));
+    const saved = localStorage.getItem("gnd:auth-failure") ?? "";
+    expect(saved).toMatch(/^network:invite@\d{4}-\d\d-\d\dT\d\d:\d\dZ$/);
+    expect(saved).not.toContain("SECRET");
+  });
+});
+
+describe("AuthProvider — 저장된 로그인을 못 읽었을 때의 다시 시도", () => {
+  let realLocation: Location;
+  const reload = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    nav.pathname = "/record";
+    realLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { pathname: "/record", search: "", reload },
+    });
+    stubSupabase({
+      getSession: vi.fn(async () => ({
+        data: { session: null },
+        error: { name: "AuthRetryableFetchError", status: 0, message: "x" },
+      })),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: realLocation,
+    });
+  });
+
+  it("서버에 닿으면 페이지를 새로 연다 — 같은 페이지에서는 60초간 옛 실패만 돌아온다", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("network"));
+    act(() => result.current.retry());
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  });
+
+  it("⚠️ 아직 끊겨 있으면 새로 열지 않는다 — 설치본이 브라우저 오류 화면에 갇힌다", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.error).toBe("network"));
+    act(() => result.current.retry());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(reload).not.toHaveBeenCalled();
+    expect(result.current.error).toBe("network");
+  });
+});

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { RetryButton } from "@/components/auth-failure-notice";
+
 /**
  * 오류 화면의 공용 껍데기 — **문구와 함께 반드시 나갈 문을 그린다.**
  *
@@ -24,6 +26,7 @@ export function ScreenError({
   message,
   exitHref,
   exitLabel,
+  onRetry,
 }: {
   /** 화면 위쪽 큰 이모지 — 어느 흐름에서 멈췄는지 알아보게 한다 */
   icon: string;
@@ -31,6 +34,8 @@ export function ScreenError({
   /** 나갈 곳. 아직 정해지지 않았으면 `null` (조회 중 등) */
   exitHref: string | null;
   exitLabel: string;
+  /** 다시 해 보면 풀릴 수 있는 오류에만 준다 */
+  onRetry?: () => void;
 }) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
@@ -38,6 +43,7 @@ export function ScreenError({
       <p className="text-sm leading-relaxed font-semibold text-warn">
         {message}
       </p>
+      {onRetry && <RetryButton onRetry={onRetry} />}
       {exitHref && (
         <Link
           href={exitHref}

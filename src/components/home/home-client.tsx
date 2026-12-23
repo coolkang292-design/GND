@@ -370,6 +370,11 @@ export function HomeClient() {
           </Link>
         </div>
       </header>
+
+      {/* 맨 위에 둔다 (2026-12-23) — 계정을 확인 못 하면 아래 카드가 전부 회색 칸으로 멈추는데,
+          안내와 「다시 시도」가 크루 카드 밑에 있으면 내려 보기 전에는 이유를 알 수 없다.
+          정상일 때는 아무것도 그리지 않는다. */}
+      <AuthStatus />
       {/* 시안의 `BETTER PEOPLE STRONGER TOGETHER` — 헤더 사진 위 장식. 읽을 거리가 아니다 */}
       <Image
         aria-hidden
@@ -448,8 +453,6 @@ export function HomeClient() {
       <PushEnableCard />
 
       <CrewCard />
-
-      <AuthStatus />
 
       {/* ⚠️ **크루 행이 여는 것과 같은 시트다** (2026-08-21 사용자 지시).
           `get_crew_member_profile`은 본인을 허용한다 — `p_target_id <> auth.uid()`일

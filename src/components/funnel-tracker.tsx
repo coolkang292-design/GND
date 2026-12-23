@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { recordFunnelEvent } from "@/lib/analytics-events";
+import { flushAuthFailure, recordFunnelEvent } from "@/lib/analytics-events";
 
 /**
  * 유입(`landing_opened`)을 한 번 기록한다. 루트 레이아웃에 한 번만 둔다.
@@ -28,6 +28,8 @@ export function FunnelTracker() {
   useEffect(() => {
     if (!userId) return;
     void recordFunnelEvent("landing_opened", userId);
+    // 이 기기에서 계정 확인에 실패한 적이 있으면 이제 보낸다
+    void flushAuthFailure(userId);
   }, [userId]);
 
   return null;

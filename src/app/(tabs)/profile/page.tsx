@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { BugReportSheet } from "@/components/bug-report-sheet";
 import { GrowthHub } from "@/components/profile/growth-hub";
@@ -125,6 +126,8 @@ export default function ProfilePage() {
           <Icon name={showSettings ? "close" : "settings"} size={20} />
         </button>
       </header>
+
+      <AuthFailureNotice />
 
       {/* 톱니는 성장 화면 위에 설정을 얹는 게 아니라 **갈아 끼운다** (사용자 지시
           2026-08-01). 섞어 두면 계정·신고 같은 설정 항목이 "내 정보에 새로 생긴

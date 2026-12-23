@@ -8,6 +8,12 @@ const mocks = vi.hoisted(() => ({
   getMyProfile: vi.fn(),
   redeemInviteCode: vi.fn(),
   savePendingInvite: vi.fn(),
+  retry: vi.fn(),
+  auth: {
+    userId: "me" as string | null,
+    loading: false,
+    error: null as string | null,
+  },
 }));
 
 vi.mock("next/navigation", () => ({
@@ -15,11 +21,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/auth-provider", () => ({
-  useAuth: () => ({
-    userId: "me",
-    loading: false,
-    configured: true,
-  }),
+  useAuth: () => ({ ...mocks.auth, configured: true, retry: mocks.retry }),
 }));
 
 vi.mock("@/lib/crew", () => ({
@@ -46,6 +48,7 @@ function renderInvite(code: string) {
 describe("/invite/[code]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.auth = { userId: "me", loading: false, error: null };
     mocks.getMyProfile.mockResolvedValue({ id: "me", nickname: "나" });
     mocks.redeemInviteCode.mockResolvedValue({
       kind: "friend",
@@ -134,5 +137,32 @@ describe("/invite/[code]", () => {
 
     const link = await screen.findByRole("link", { name: "홈으로 가기" });
     expect(link.getAttribute("href")).toBe("/home");
+  });
+
+  /**
+   * ⚠️⚠️ 2026-12-23. 계정이 잠깐 null로 비치면 옛 코드는 "익명 인증에 실패했어요"를
+   * 그린 뒤 `started`가 잠겨 **계정이 생겨도 영원히 멈췄다** — 초대로 처음 온 사람 전원.
+   */
+  it("계정이 늦게 생겨도 이어서 진행한다", async () => {
+    mocks.auth = { userId: null, loading: false, error: "network" };
+    mocks.getMyProfile.mockResolvedValue(null);
+    const view = renderInvite("gnd-7fdvc");
+    await screen.findByText(/연결이 불안정해요/);
+
+    mocks.auth = { userId: "new-id", loading: false, error: null };
+    view.rerender(<InviteClient code="gnd-7fdvc" />);
+
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/onboarding"),
+    );
+    expect(screen.queryByText(/연결이 불안정해요/)).toBeNull();
+  });
+
+  it("계정 확인에 실패하면 다시 시도 버튼과 나갈 문을 준다", async () => {
+    mocks.auth = { userId: null, loading: false, error: "network" };
+    renderInvite("GND-7FDVC");
+    (await screen.findByRole("button", { name: "다시 시도" })).click();
+    expect(mocks.retry).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "홈으로 가기" })).toBeTruthy();
   });
 });
