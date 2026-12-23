@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 134개 · 정책 96개 · 인덱스 126개
+-- 함수 135개 · 정책 96개 · 인덱스 126개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -1987,6 +1987,32 @@ begin
   update challenge_participants
      set team_id = v_red
    where challenge_id = c.id and user_id = v_me;
+
+  return c;
+end;
+$function$;
+
+-- ── create_together_challenge_room ──
+CREATE OR REPLACE FUNCTION public.create_together_challenge_room(p_name text, p_start_date date, p_end_date date, p_goal_km numeric, p_photo_required boolean DEFAULT true)
+ RETURNS challenges
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  c challenges;
+begin
+  if p_goal_km is null or p_goal_km < 1 or p_goal_km > 100000 then
+    raise exception 'invalid_goal_km';
+  end if;
+
+  c := public.create_challenge_room(p_name, p_start_date, p_end_date, coalesce(p_photo_required, true));
+
+  update challenges
+     set goal_style = 'together',
+         community_goal_km = p_goal_km
+   where id = c.id
+  returning * into c;
 
   return c;
 end;

@@ -26,7 +26,7 @@ export function CreatorDonationExport({
 }: {
   challenge: Pick<
     Challenge,
-    "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note"
+    "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note" | "goal_style" | "donation_enabled"
   >;
   summary: DonationSummary;
   rows: readonly DonationExportRow[];
@@ -74,7 +74,7 @@ export function CreatorDonationExport({
 
       <section className="grid grid-cols-2 gap-1.5" aria-label="기부 합계">
         <KpiCard icon="shoe" label="전체 누적 거리" value={formatKm(summary.totalKm)} unit="km" />
-        <KpiCard icon="heart" label="예상 기부금" value={formatWon(summary.estimatedWon)} />
+        <KpiCard icon="heart" label="예상 기부금" value={formatWon(summary.estimatedWon ?? 0)} />
         <KpiCard icon="users" label="참가자 (방장 제외)" value={summary.participantCount} unit="명" />
         <KpiCard icon="target" label="공동 목표 달성률" value={summary.goalRatePct} unit="%" />
       </section>

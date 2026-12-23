@@ -22,7 +22,7 @@ export type CreatorHomeActivity = {
 type HomeChallenge = Pick<
   Challenge,
   "id" | "name" | "status" | "start_date" | "end_date" | "invite_code" | "recruit_image_url" | "recruit_note"
-  | "donation_enabled"
+  | "goal_style" | "donation_enabled"
 >;
 
 function countDelta(n: number | null, unit: string): KpiDelta | null {

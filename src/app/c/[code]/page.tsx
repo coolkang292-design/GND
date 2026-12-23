@@ -116,7 +116,7 @@ export default async function ChallengeSharePage({
     <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={detailArtFor(challenge?.imageUrl)}
+        src={detailArtFor(challenge?.imageUrl, challenge?.together)}
         alt=""
         className="aspect-[16/9] w-full max-w-[320px] rounded-card object-cover"
       />

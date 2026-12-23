@@ -636,6 +636,23 @@ export async function createChallengeRoom(input: {
   return data as Challenge;
 }
 
+/** 공동 목표 방 만들기 (0166) — 방식과 거리가 방과 **같은 트랜잭션**에서 저장된다 */
+export async function createTogetherChallengeRoom(input: {
+  name: string;
+  startDate: string;
+  endDate: string;
+  goalKm: number;
+}): Promise<Challenge> {
+  const { data, error } = await getSupabaseBrowserClient().rpc("create_together_challenge_room", {
+    p_name: input.name.trim(),
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_goal_km: input.goalKm,
+  });
+  if (error) throw error;
+  return data as Challenge;
+}
+
 /** 초대 — host만, setup 단계만 (서버가 강제한다) */
 export async function inviteToChallenge(
   challengeId: string,

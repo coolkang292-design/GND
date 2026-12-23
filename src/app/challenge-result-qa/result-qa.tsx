@@ -152,7 +152,7 @@ export function ResultQA({
             name={challenge.name}
             startDate={challenge.start_date}
             endDate={challenge.end_date}
-            recruitImageUrl={null}
+            recruitImageUrl={null} together={false}
             status="active"
             dday={10}
             members={members}

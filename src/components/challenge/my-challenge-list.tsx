@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import type { MyChallenge } from "@/lib/challenge";
 import { cardArtFor } from "@/lib/domain/challenge-art";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { BattleThumb } from "@/components/challenge/battle/battle-thumb";
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import {
@@ -98,6 +99,7 @@ function ChallengeCard({
   onSetGoal: (id: string) => void;
 }) {
   const endedByDate = c.end_date < todayKey;
+  const together = isTogetherChallenge(c);
   const action = primaryActionOf({ ...c, hasMyGoals, endedByDate }, "card");
   const progress = challengeDayProgress(todayKey, c.start_date, c.end_date);
   const pct = Math.round(progress.ratio * 100);
@@ -135,7 +137,7 @@ function ChallengeCard({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={cardArtFor(c.id, c.recruit_image_url)}
+            src={cardArtFor(c.id, c.recruit_image_url, together)}
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-right"
           />
@@ -194,24 +196,14 @@ function ChallengeCard({
           >
             <Icon name="trophy" size={24} />
           </span>
-        ) : (section === "setup" || section === "invited") &&
-          !c.recruit_image_url &&
-          c.donation_enabled ? (
-          // 기부 방은 겨루는 방이 아니다 — VS 대신 기부 카드와 같은 하트 (0165)
-          <span
-            aria-hidden
-            data-testid="donation-thumb"
-            className="grid h-14 w-14 place-items-center rounded-[12px] border border-accent/50 bg-accent-weak text-accent"
-          >
-            <Icon name="heart" size={24} />
-          </span>
-        ) : (section === "setup" || section === "invited") && !c.recruit_image_url ? (
+        ) : (section === "setup" || section === "invited") && !c.recruit_image_url && !together ? (
           // 준비 중은 대결을 앞둔 방이다 — 운동 사진 대신 배틀 그림 (사용자 요청 2026-12-07)
+          // 함께 모으는 방은 겨루지 않으니 아래 그림(`TOGETHER_ART`)으로 간다 (0166)
           <BattleThumb team={c.competition_mode === "team"} />
         ) : (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={cardArtFor(c.id, c.recruit_image_url)}
+            src={cardArtFor(c.id, c.recruit_image_url, together)}
             alt=""
             loading="lazy"
             className="h-14 w-14 rounded-[12px] object-cover"

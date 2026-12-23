@@ -11,6 +11,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MyChallenge } from "@/lib/challenge";
+import { TOGETHER_ART } from "@/lib/domain/challenge-art";
 import { MyChallengeList } from "./my-challenge-list";
 
 afterEach(cleanup);
@@ -67,17 +68,20 @@ describe("MyChallengeList", () => {
     expect(screen.getAllByRole("article")).toHaveLength(5);
   });
 
-  it("준비 중 그림: 일반 방은 VS, 기부 방은 하트, 사진을 넣은 방은 사진 (0165)", () => {
+  it("준비 중 그림: 경쟁 방은 VS, 함께 모으는 방은 VS가 아니다, 사진을 넣은 방은 사진 (0165·0166)", () => {
     renderList([
       ch({ id: "n", name: "일반" }),
       ch({ id: "d", name: "기부", donation_enabled: true }),
+      ch({ id: "t", name: "뭉치기", goal_style: "together" }),
       ch({ id: "p", name: "사진", donation_enabled: true, recruit_image_url: "/x.png" }),
     ]);
     expect(within(screen.getByRole("button", { name: "일반 열기" })).getByTestId("battle-thumb")).toBeTruthy();
-    const donation = within(screen.getByRole("button", { name: "기부 열기" }));
-    expect(donation.getByTestId("donation-thumb")).toBeTruthy();
-    expect(donation.queryByTestId("battle-thumb")).toBeNull();
-    expect(screen.getByRole("button", { name: "사진 열기" }).querySelector("img")).toBeTruthy();
+    for (const name of ["기부 열기", "뭉치기 열기"]) {
+      const card = screen.getByRole("button", { name });
+      expect(card.querySelector("img")?.getAttribute("src")).toBe(TOGETHER_ART);
+      expect(within(card).queryByTestId("battle-thumb")).toBeNull();
+    }
+    expect(screen.getByRole("button", { name: "사진 열기" }).querySelector("img")?.getAttribute("src")).toBe("/x.png");
   });
 
   it("진행 중 카드: DAY 7 / 28, 대표 버튼은 기록 화면으로 가는 링크", () => {

@@ -20,6 +20,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createChallengeRoom: vi.fn(),
+  createTogetherChallengeRoom: vi.fn(),
+  setChallengeLiveRanking: vi.fn(),
   inviteToChallenge: vi.fn(),
   setChallengeDiscoverable: vi.fn(),
   setChallengeRecruitImage: vi.fn(),
@@ -33,6 +35,8 @@ vi.mock("@/lib/challenge", async (importOriginal) => {
   return {
     ...actual,
     createChallengeRoom: mocks.createChallengeRoom,
+    createTogetherChallengeRoom: mocks.createTogetherChallengeRoom,
+    setChallengeLiveRanking: mocks.setChallengeLiveRanking,
     inviteToChallenge: mocks.inviteToChallenge,
     setChallengeDiscoverable: mocks.setChallengeDiscoverable,
     setChallengeRecruitImage: mocks.setChallengeRecruitImage,
@@ -97,7 +101,49 @@ function fillName(v = "30일 아침 운동") {
   fireEvent.change(nameInput(), { target: { value: v } });
 }
 
-describe("입력 — 이름 · 기간 · 누구와, 셋뿐이다", () => {
+describe("방식 — 한판 붙자(경쟁) / 한번 뭉치자(공동 목표) (0166)", () => {
+  const together = () => screen.getByRole("radio", { name: /한번 뭉치자/ });
+
+  it("기본은 경쟁이고, 예전과 같은 함수로 만든다", async () => {
+    renderFlow();
+    expect(screen.getByRole("radio", { name: /한판 붙자/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByLabelText("다 같이 모을 거리")).toBeNull();
+    expect(screen.getByRole("switch", { name: /실시간 랭킹 공개/ })).toBeTruthy();
+    fillName();
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.createChallengeRoom).toHaveBeenCalledTimes(1);
+    expect(mocks.createTogetherChallengeRoom).not.toHaveBeenCalled();
+  });
+
+  it("공동 목표 — 적은 거리로 만들고, 켜 뒀던 랭킹 공개는 저장하지 않는다", async () => {
+    mocks.createTogetherChallengeRoom.mockResolvedValue({ ...ROOM, goal_style: "together", community_goal_km: 250 });
+    renderFlow();
+    fillName();
+    fireEvent.click(screen.getByRole("switch", { name: /실시간 랭킹 공개/ }));
+    fireEvent.click(together());
+    expect(screen.queryByRole("switch", { name: /실시간 랭킹 공개/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("다 같이 모을 거리"), { target: { value: "2a50" } });
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.createTogetherChallengeRoom).toHaveBeenCalledWith({
+      name: "30일 아침 운동", startDate: "2026-09-21", endDate: "2026-10-18", goalKm: 250,
+    });
+    expect(mocks.createChallengeRoom).not.toHaveBeenCalled();
+    expect(mocks.setChallengeLiveRanking).not.toHaveBeenCalled();
+    expect(screen.getByText("한번 뭉치자 · 다 같이 250km")).toBeTruthy();
+  });
+
+  it.each(["", "0", "100001"])("거리가 %j이면 이유를 말하고 만들지 않는다", async (value) => {
+    renderFlow();
+    fillName();
+    fireEvent.click(together());
+    fireEvent.change(screen.getByLabelText("다 같이 모을 거리"), { target: { value } });
+    await act(async () => fireEvent.click(createButton()));
+    expect(screen.getByRole("alert").textContent).toContain("1~100,000km");
+    expect(mocks.createTogetherChallengeRoom).not.toHaveBeenCalled();
+  });
+});
+
+describe("입력 — 이름 · 기간 · 방식 · 누구와", () => {
   it("이름칸은 비어 있고 바로 포커스된다", () => {
     renderFlow();
     expect(nameInput().value).toBe("");

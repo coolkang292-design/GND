@@ -138,7 +138,7 @@ function DailyRateChart({ days }: { days: readonly DailyProofRate[] }) {
 export function CreatorReport({
   challenge, snapshot, daily,
 }: {
-  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note">;
+  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note" | "goal_style" | "donation_enabled">;
   snapshot: CreatorSnapshot;
   daily: readonly DailyProofRate[];
 }) {

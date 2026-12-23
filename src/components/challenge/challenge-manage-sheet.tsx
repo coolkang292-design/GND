@@ -1,5 +1,6 @@
 "use client";
 
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { isTeamChallenge } from "@/lib/team-challenge";
 import { BottomSheet, SheetHeader } from "@/components/challenge/bottom-sheet";
 import { InviteSheet } from "@/components/challenge/invite-sheet";
@@ -83,6 +84,8 @@ export function ChallengeManageSheet({
         recruitAllowed={!isTeamChallenge(challenge)}
       />
 
+      {/* 함께 모으는 방은 순위를 겨루지 않는다 — 켤 것이 없다 (0166) */}
+      {!isTogetherChallenge(challenge) && (
       <section className="mt-3 rounded-card border border-line bg-surface p-4">
         <button
           type="button"
@@ -116,6 +119,7 @@ export function ChallengeManageSheet({
         </button>
         {liveError && <p className="mt-2 text-[11.5px] font-bold text-danger">{liveError}</p>}
       </section>
+      )}
 
       {cancellable && (
         <section className="mt-3 rounded-card border border-line bg-surface p-4">

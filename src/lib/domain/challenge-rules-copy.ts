@@ -248,7 +248,7 @@ export function mustKnow(input: {
   photoRequired: boolean;
   startDate: string;
   scoringVersion?: number;
-  /** 목표 1개로도 참가할 수 있는 방(기부 챌린지) — "3개 이상" 줄을 빼야 거짓말이 안 된다 */
+  /** 목표 1개로도 참가할 수 있는 방(공동 목표·기부) — "3개 이상" 줄을 빼야 거짓말이 안 된다 */
   singleGoalOk?: boolean;
 }): string[] {
   const lines: string[] = [];

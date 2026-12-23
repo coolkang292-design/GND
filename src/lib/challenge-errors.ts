@@ -30,6 +30,7 @@ export function errorMessage(e: unknown): string {
   //    그 문자열을 품고 있어서 순서가 바뀌면 "모집이 끝난 챌린지예요"로 잘못 읽힌다.
   const team = teamErrorMessage(msg);
   if (team) return team;
+  if (msg.includes("invalid_goal_km")) return "함께 모을 거리는 1~100,000km 사이로 정해 주세요";
   if (msg.includes("kpi_incomplete")) {
     return `아직 목표를 정하지 않은 참가자가 있어요 (${msg.split(":")[1] ?? ""})`;
   }

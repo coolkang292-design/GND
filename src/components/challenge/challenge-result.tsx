@@ -27,7 +27,8 @@ import {
 } from "@/lib/domain/challenge-metrics";
 import type { ParticipantInput } from "@/lib/domain/goal-score";
 import { rankForChallenge } from "@/lib/domain/challenge-ranking";
-import type { UserGoal } from "@/lib/types";
+import type { Challenge, UserGoal } from "@/lib/types";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { formatScoreV2, tieBreakShareLine } from "@/lib/domain/goal-score-v2";
 import { FinalRanking } from "./result/final-ranking";
 import { ScoreExplanation } from "./result/score-explanation";
@@ -67,6 +68,8 @@ export function ResultView({
     start_date: string;
     end_date: string;
     recruit_image_url: string | null;
+    goal_style?: Challenge["goal_style"];
+    donation_enabled?: boolean;
     /** 점수·동점 규칙 버전 (0122) — 없으면 1 */
     scoring_version?: number;
   };
@@ -243,6 +246,7 @@ export function ResultView({
         startDate={start}
         endDate={end}
         recruitImageUrl={challenge.recruit_image_url}
+        together={isTogetherChallenge(challenge)}
         status="ended"
         members={members}
       />

@@ -8,11 +8,13 @@ import {
   PrimaryButton,
   SheetHeader,
 } from "@/components/challenge/bottom-sheet";
+import { BattleThumb } from "@/components/challenge/battle/battle-thumb";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { uploadRecruitPhoto } from "@/lib/avatar";
 import { recordFunnelEvent } from "@/lib/analytics-events";
 import {
   createChallengeRoom,
+  createTogetherChallengeRoom,
   inviteToChallenge,
   setChallengeDiscoverable,
   setChallengeLiveRanking,
@@ -35,6 +37,7 @@ import {
   inviteShareMessage,
   startOffsetLabel,
 } from "@/lib/domain/challenge-invite";
+import { TOGETHER_ART } from "@/lib/domain/challenge-art";
 import { formatMonthDay, inclusiveDays } from "@/lib/domain/challenge-time";
 import type { Challenge } from "@/lib/types";
 
@@ -84,12 +87,23 @@ const MODES: readonly { key: CompetitionMode; icon: IconName; title: string; sub
   },
 ];
 
+/**
+ * 챌린지 방식 (0166, 사용자 요청 2026-12-23). 이름은 부르는 말이고, **무슨 방인지는 설명 줄이 말한다**.
+ * 만든 뒤에는 바꿀 수 없다.
+ */
+export type GoalStyle = "compete" | "together";
+const STYLES: readonly { key: GoalStyle; title: string; sub: string }[] = [
+  { key: "compete", title: "한판 붙자", sub: "경쟁 · 각자 목표로 겨뤄 순위를 매겨요" },
+  { key: "together", title: "한번 뭉치자", sub: "공동 목표 · 걷고 달린 거리를 다 같이 모아요" },
+];
+const GOAL_KM_MAX = 100_000;
+
 const TITLE_ID = "create-challenge-title";
 
 /**
  * 새 챌린지 만들기 (2026-09-18 개편).
  *
- * 묻는 것은 **이름 · 기간 · 누구와** 셋뿐이다. 목표는 여기서 묻지 않는다 —
+ * 묻는 것은 **이름 · 기간 · 방식(0166) · 누구와**다. 공동 목표면 함께 모을 거리도 묻는다. 목표는 여기서 묻지 않는다 —
  * 챌린지 생성과 개인 목표는 따로다. 완료 화면에서 "내 목표 정하기"로 이어진다.
  *
  * "누구와"는 새 상태를 만들지 않고 **기존 기능에 옮겨 담는다**:
@@ -149,7 +163,12 @@ export function CreateChallengeFlow({
   */
   const [teamAllowed, setTeamAllowed] = useState(false);
   const [mode, setMode] = useState<CompetitionMode>("individual");
-  const isTeam = teamAllowed && mode === "team";
+  const [style, setStyle] = useState<GoalStyle>("compete");
+  const isTogether = style === "together";
+  /** 함께 모을 거리(km) — 글자로 둔다. 지우는 중에 0이 되지 않게 */
+  const [goalKm, setGoalKm] = useState("100");
+  // 단체전은 팀끼리 겨루는 방이라 공동 목표와 함께 쓸 수 없다 (서버 제약 0166)
+  const isTeam = teamAllowed && mode === "team" && !isTogether;
   /*
     ⚠️ 단체전은 **공개 모집이 없다**(서버 트리거 `team_not_discoverable`). 모르는 사람이
        7번째로 들어오려다 막히는 흐름을 안 만들려고다. 그래서 단체전이면 `누구나 참여`를
@@ -251,9 +270,22 @@ export function CreateChallengeFlow({
       return;
     }
 
+    const km = Number(goalKm);
+    if (isTogether && !(Number.isInteger(km) && km >= 1 && km <= GOAL_KM_MAX)) {
+      setNotice("함께 모을 거리를 1~100,000km 사이 숫자로 적어 주세요");
+      return;
+    }
+
     setBusy(true);
     try {
-      const ch = isTeam
+      const ch = isTogether
+        ? await createTogetherChallengeRoom({
+            name: trimmed,
+            startDate: period.startDate,
+            endDate: period.endDate,
+            goalKm: km,
+          })
+        : isTeam
         ? await createTeamChallengeRoom({
             name: trimmed,
             startDate: period.startDate,
@@ -297,7 +329,7 @@ export function CreateChallengeFlow({
       // 실시간 랭킹 공개 (0115) — 방을 만든 뒤에 적는다. 실패해도 방은 되돌리지 않는다
       // (위 공개 모집과 같은 규칙). 실패하면 비공개(기본값)로 남고 방장이 ⋯에서 다시 켤 수 있다.
       let liveSaved = false;
-      if (liveRanking) {
+      if (liveRanking && !isTogether) {
         try {
           await setChallengeLiveRanking(ch.id, true);
           liveSaved = true;
@@ -396,6 +428,11 @@ export function CreateChallengeFlow({
           {created.team && (
             <p className="mt-2 rounded-full border border-accent/50 px-3 py-1 text-[12px] font-extrabold text-accent">
               단체전 {TEAM_SIZE}:{TEAM_SIZE} · 레드 vs 블루
+            </p>
+          )}
+          {ch.goal_style === "together" && (
+            <p className="mt-2 rounded-full border border-accent/50 px-3 py-1 text-[12px] font-extrabold text-accent">
+              한번 뭉치자 · 다 같이 {Number(ch.community_goal_km).toLocaleString("ko-KR")}km
             </p>
           )}
           <p className="mt-2 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-bold text-muted">
@@ -693,7 +730,59 @@ export function CreateChallengeFlow({
         )}
       </div>
 
-      {teamAllowed && (
+      <p className="mt-4 text-[13px] font-bold text-muted">어떤 챌린지로 할까요?</p>
+      <div className="mt-1.5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="어떤 챌린지로 할까요">
+        {STYLES.map((s) => {
+          const on = style === s.key;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setStyle(s.key)}
+              className={`flex flex-col items-start gap-1.5 rounded-card border px-3 py-3 text-left ${
+                on ? "border-accent bg-accent-weak" : "border-line bg-surface-2"
+              }`}
+            >
+              {s.key === "compete" ? (
+                <BattleThumb team={false} className="!h-[84px] !w-full" />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={TOGETHER_ART}
+                  alt=""
+                  className="h-[84px] w-full rounded-[12px] border border-accent/50 object-cover object-[70%_12%]"
+                />
+              )}
+              <span className="text-[16px] font-black italic">{s.title}</span>
+              <span className="text-[11.5px] leading-snug break-keep text-muted">{s.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+      {isTogether && (
+        <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2.5">
+          <label htmlFor="challenge-goal-km" className="text-[12.5px] font-bold">
+            다 같이 모을 거리
+          </label>
+          <div className="mt-1.5 flex items-center gap-2">
+            <input
+              id="challenge-goal-km"
+              inputMode="numeric"
+              value={goalKm}
+              onChange={(e) => setGoalKm(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
+              className="h-11 w-28 rounded-card-sm border border-line bg-surface px-3 text-right text-[16px] font-extrabold tabular-nums outline-none focus:border-accent"
+            />
+            <span className="text-[14px] font-bold">km</span>
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            5명이 20km씩이면 100km예요. 싸이클은 거리에 넣지 않아요. 만든 뒤에는 바꿀 수 없어요.
+          </p>
+        </div>
+      )}
+
+      {teamAllowed && !isTogether && (
         <>
           <p className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-muted">
             어떻게 겨룰까요?
@@ -773,6 +862,7 @@ export function CreateChallengeFlow({
 
       {/* 실시간 랭킹 공개 (0115, 2026-10-05 사용자 지시) — 기본은 꺼짐(옛 규칙: 진행 중엔
           내 진행률만, 종료일에 한꺼번에 공개). 켜면 진행 중에도 종합점수 TOP 3가 보인다. */}
+      {!isTogether && (
       <button
         type="button"
         role="switch"
@@ -804,6 +894,7 @@ export function CreateChallengeFlow({
           />
         </span>
       </button>
+      )}
 
       <p className="mt-3 flex items-center gap-1.5 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12px] font-bold">
         <Icon name="camera" size={15} className="text-accent" />이 챌린지는 사진 인증한 운동만 집계돼요

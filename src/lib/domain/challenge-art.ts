@@ -23,8 +23,20 @@ export const CARD_ART = [
   "/challenge-assets/challenge-walking.webp",
 ] as const;
 
-/** 상세 히어로용 16:9 */
+/** 상세 히어로용 16:9 — 방식을 모를 때(예: 못 찾은 초대 코드) */
 export const DETAIL_ART = "/challenge-assets/challenge-detail-sunrise.webp";
+
+/**
+ * 공동 목표(한번 뭉치자) 방의 대표 그림 (0166, 사용자 요청 2026-12-23). 상세·목록이 같이 쓴다.
+ * 사람이 화면 오른쪽에 모여 있고 왼쪽은 글씨 자리다 — 바꿀 때 구도를 지킨다.
+ */
+export const TOGETHER_ART = "/challenge-assets/challenge-together.webp";
+
+/**
+ * 경쟁(한판 붙자) 방의 대표 그림 (사용자 요청 2026-12-23). 상세 히어로와 `BattleThumb`의 바탕이다.
+ * 마주 보는 두 사람 사이가 비어 있고 거기에 VS가 얹힌다 — 바꿀 때 구도를 지킨다.
+ */
+export const COMPETE_ART = "/challenge-assets/challenge-compete.webp";
 
 /**
  * 문자열 → 0 이상의 정수. FNV-1a 32비트.
@@ -44,12 +56,16 @@ function hashOf(seed: string): number {
 export function cardArtFor(
   challengeId: string,
   imageUrl?: string | null,
+  together = false,
 ): string {
   if (imageUrl) return imageUrl;
+  if (together) return TOGETHER_ART;
   return CARD_ART[hashOf(challengeId) % CARD_ART.length];
 }
 
-/** 이 챌린지의 상세 히어로. `imageUrl`이 있으면 그것이 답이다 */
-export function detailArtFor(imageUrl?: string | null): string {
-  return imageUrl || DETAIL_ART;
+/** 이 챌린지의 상세 히어로. `imageUrl`이 있으면 그것이 답이다. `together`를 모르면 비워 둔다 */
+export function detailArtFor(imageUrl?: string | null, together?: boolean): string {
+  if (imageUrl) return imageUrl;
+  if (together === undefined) return DETAIL_ART;
+  return together ? TOGETHER_ART : COMPETE_ART;
 }

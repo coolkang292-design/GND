@@ -18,6 +18,14 @@
       "usage": "challenge detail hero fallback",
       "aspect": "16:9"
     },
+    "challenge-compete.webp": {
+      "usage": "head-to-head (goal_style=compete) rooms: detail hero, VS thumbnail background, create choice",
+      "aspect": "16:9"
+    },
+    "challenge-together.webp": {
+      "usage": "shared-goal (goal_style=together) and donation rooms: detail hero, list card, create choice",
+      "aspect": "16:9"
+    },
     "goal-basic-hero.webp": {
       "usage": "goal setup hero alternative",
       "aspect": "16:9"

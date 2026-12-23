@@ -35,7 +35,7 @@ function memberLine(m: CreatorMember, status: Challenge["status"]): string {
 export function CreatorMembers({
   challenge, snapshot, initialFilter,
 }: {
-  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note">;
+  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url" | "recruit_note" | "goal_style" | "donation_enabled">;
   snapshot: CreatorSnapshot;
   initialFilter: MemberFilter;
 }) {

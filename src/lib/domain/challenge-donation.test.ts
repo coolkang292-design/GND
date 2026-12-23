@@ -100,9 +100,9 @@ describe("buildDonationSummary", () => {
   });
 
   it("화면에 보이는 km와 금액이 맞아떨어진다", () => {
-    const s = summaryOf([run("a", "2027-01-05T03:00:00Z", 1284.46)]);
-    expect(formatKm(s.totalKm)).toBe("1,284.5");
-    expect(formatWon(s.estimatedWon)).toBe("128,450원");
+    const s = summaryOf([run("a", "2027-01-05T03:00:00Z", 1234.56)]);
+    expect(formatKm(s.totalKm)).toBe("1,234.6");
+    expect(formatWon(s.estimatedWon ?? 0)).toBe("123,460원");
   });
 
   it("0.1km를 여러 번 더해도 소수 오차가 없다", () => {
@@ -152,7 +152,7 @@ describe("기부 기여 순위", () => {
     const s = summaryOf(rows, { participants: people });
     expect(s.totalKm).toBe(32.5);
     expect(entries.reduce((n, e) => n + e.km, 0)).toBeCloseTo(s.totalKm);
-    expect(entries.reduce((n, e) => n + e.won, 0)).toBe(s.estimatedWon);
+    expect(entries.reduce((n, e) => n + (e.won ?? 0), 0)).toBe(s.estimatedWon);
     expect(entries.reduce((n, e) => n + e.sharePct, 0)).toBeCloseTo(100);
   });
 
@@ -167,6 +167,25 @@ describe("기부 기여 순위", () => {
   it("기록이 없으면 빈 순위, 꺼진 방이면 null", () => {
     expect(rank("a", [])).toEqual({ entries: [], idleCount: 5, mineKm: 0, gapKm: null });
     expect(buildDonationRanking({ challenge: { ...challenge, donation_enabled: false }, rows, participants: people, myUserId: "a" })).toBeNull();
+  });
+});
+
+describe("공동 목표 방 (0166) — 기부 없이 함께 모은다", () => {
+  const together = { goal_style: "together" as const, community_goal_km: 50, start_date: "2027-01-01", end_date: "2027-01-30" };
+  const rows = [run("host", "2027-01-05T03:00:00Z", 30), run("a", "2027-01-05T03:00:00Z", 10), run("a", "2027-01-06T03:00:00Z", 99, "싸이클")];
+
+  it("금액은 없고, 방장도 함께 달리는 사람이라 센다", () => {
+    expect(donationTerms(together)).toEqual({ perKm: null, goalKm: 50, sponsor: null });
+    expect(summaryOf(rows, { challenge: together })).toMatchObject({ totalKm: 40, estimatedWon: null, participantCount: 3, goalRatePct: 80, myKm: 10 });
+    const r = buildDonationRanking({ challenge: together, rows, participants, myUserId: "a" })!;
+    expect(r.entries.map((e) => [e.userId, e.rank, e.km, e.won])).toEqual([["host", 1, 30, null], ["a", 2, 10, null]]);
+    expect(r.gapKm).toBe(20);
+  });
+
+  it("경쟁 방은 아무것도 계산하지 않고, 기부를 켜면 방장을 뺀다", () => {
+    expect(donationTerms({ ...together, goal_style: "compete" })).toBeNull();
+    const s = summaryOf(rows, { challenge: { ...together, donation_enabled: true, donation_per_km: 100 } });
+    expect(s).toMatchObject({ totalKm: 10, estimatedWon: 1000, participantCount: 2 });
   });
 });
 

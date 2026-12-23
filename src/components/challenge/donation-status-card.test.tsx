@@ -9,6 +9,7 @@ vi.mock("@/lib/challenge-rewards", () => ({
   }),
 }));
 
+import { TOGETHER_ART } from "@/lib/domain/challenge-art";
 import { ChallengeDetail } from "./challenge-detail";
 
 type Props = Parameters<typeof ChallengeDetail>[0];
@@ -141,6 +142,32 @@ describe("기부 현황 카드", () => {
     show({ members, participants, sessionRows }, { donation_enabled: false });
     fireEvent.click(screen.getByRole("tab", { name: "개요" }));
     expect(screen.queryByRole("region", { name: "기부 기여 순위" })).toBeNull();
+  });
+
+  it("공동 목표 방 (0166) — 돈 이야기 없이 거리만, 방장도 함께 센다", () => {
+    const over = { donation_enabled: false, goal_style: "together" as const };
+    show({ members: [{ id: "host", nickname: "방장", avatar_url: null }] as unknown as Props["members"] }, over);
+    const box = within(screen.getByRole("region", { name: "공동 목표 현황" }));
+    const value = (label: string) => box.getByText(label).nextElementSibling?.textContent;
+    expect(value("전체 누적 거리")).toBe("139.0km");
+    expect(value("목표까지")).toBe("61.0km");
+    expect(value("함께하는 사람")).toBe("3명");
+    expect(box.getByText("69% 달성")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "기여 순위" })).getByRole("button", { name: "1위 방장 99.0km" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/기부|\d원/);
+    cleanup();
+    // 사진이 없으면 어느 상태에서나 함께 모으는 방의 그림이다
+    for (const status of ["setup", "active", "ended"]) {
+      show({}, { ...over, status });
+      expect(document.querySelector(`img[src="${TOGETHER_ART}"]`), status).toBeTruthy();
+      cleanup();
+    }
+    show({}, { ...over, community_goal_km: 139 });
+    expect(within(screen.getByRole("region", { name: "공동 목표 현황" })).getByText("달성!")).toBeTruthy();
+    cleanup();
+    show({}, { ...over, status: "setup" });
+    expect(screen.getByRole("region", { name: "공동 목표 현황" }).textContent).toContain("200km");
+    expect(document.body.textContent).not.toMatch(/기부|BATTLE/);
   });
 
   it("종료 — 결과 화면에도 최종 숫자가 남는다", () => {

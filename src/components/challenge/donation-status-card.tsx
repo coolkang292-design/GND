@@ -10,7 +10,8 @@ import {
 import { formatPeriod } from "@/lib/domain/challenge-report";
 
 /**
- * 기부 현황 카드 (0165, 2026-12-23). `donation_enabled`인 방에만 그린다.
+ * 기부 현황(0165) · 공동 목표 현황(0166) 카드. 함께 모으는 방(`isTogetherChallenge`)에만 그린다.
+ * 기부 방이 아니면 금액 대신 남은 거리를 보여 준다.
  *
  * ⚠️ 숫자는 `buildDonationSummary`에서만 온다 — 여기서 더하거나 곱하지 마라(방장 정산표와 갈라진다).
  * ⚠️ 자료가 다 오기 전이나 못 읽었을 때 0을 그리지 않는다. "0원"은 기록이 없다는 뜻이다.
@@ -40,7 +41,9 @@ export function DonationStatusCard({
   failed?: boolean;
   onRefresh?: () => void;
 }) {
-  const promise = (
+  const donation = terms.perKm !== null;
+  const topic = donation ? "기부 현황" : "공동 목표 현황";
+  const promise = terms.perKm !== null && (
     <p className="text-[13px] font-bold">
       1km마다 {formatWon(terms.perKm)}
       {terms.sponsor ? `, ${terms.sponsor}님이 기부해요` : "이 기부금으로 쌓여요"}
@@ -55,24 +58,26 @@ export function DonationStatusCard({
 
   return (
     <section
-      aria-label="기부 현황"
+      aria-label={topic}
       className="flex flex-col gap-3 rounded-card border border-accent/40 bg-surface p-4 shadow-card"
     >
       <div className="flex items-start gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-weak text-accent">
-          <Icon name="heart" size={18} />
+          <Icon name={donation ? "heart" : "handshake"} size={18} />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-black">{title}</h2>
           <p className="mt-0.5 text-[12px] text-muted">
-            우리의 한 걸음이 누군가에게 희망이 됩니다.
+            {donation
+              ? "우리의 한 걸음이 누군가에게 희망이 됩니다."
+              : "각자 걷고 달린 거리가 하나로 모여요."}
           </p>
         </div>
         {phase === "active" && onRefresh && (
           <button
             type="button"
             onClick={onRefresh}
-            aria-label="기부 현황 새로고침"
+            aria-label={`${topic} 새로고침`}
             className="tap-44 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted"
           >
             <Icon name="repeat" size={17} />
@@ -91,7 +96,7 @@ export function DonationStatusCard({
         </>
       ) : !summary ? (
         <div role="status" className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
-          <span>{failed ? "기부 현황을 불러오지 못했어요" : "기부 현황을 불러오는 중…"}</span>
+          <span>{failed ? `${topic}을 불러오지 못했어요` : `${topic}을 불러오는 중…`}</span>
           {failed && onRefresh && (
             <button
               type="button"
@@ -110,15 +115,28 @@ export function DonationStatusCard({
               label={phase === "ended" ? "최종 누적 거리" : "전체 누적 거리"}
               value={`${formatKm(summary.totalKm)}km`}
             />
-            <Fact
-              big
-              accent
-              label={phase === "ended" ? "최종 예상 기부금" : "예상 기부금"}
-              value={formatWon(summary.estimatedWon)}
-            />
+            {summary.estimatedWon !== null ? (
+              <Fact
+                big
+                accent
+                label={phase === "ended" ? "최종 예상 기부금" : "예상 기부금"}
+                value={formatWon(summary.estimatedWon)}
+              />
+            ) : (
+              <Fact
+                big
+                accent
+                label="목표까지"
+                value={
+                  summary.totalKm >= summary.goalKm
+                    ? "달성!"
+                    : `${formatKm(summary.goalKm - summary.totalKm)}km`
+                }
+              />
+            )}
             <Fact
               wide={phase === "ended"}
-              label="참가자 (방장 제외)"
+              label={donation ? "참가자 (방장 제외)" : "함께하는 사람"}
               value={`${summary.participantCount}명`}
             />
             {phase === "active" && (

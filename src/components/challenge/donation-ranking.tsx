@@ -9,7 +9,7 @@ import { formatKm, formatWon, type DonationRanking } from "@/lib/domain/challeng
 const TOP = 3;
 
 /**
- * 기부 기여 순위 (사용자 요청 2026-12-23 "본인이 얼마나 기여하는지 순위별로").
+ * 기여 순위 (사용자 요청 2026-12-23 "본인이 얼마나 기여하는지 순위별로"). 기부 방이면 금액, 아니면 거리.
  *
  * ⚠️ 이긴 사람이 아니라 **보탠 만큼**을 보여 준다 — 왕관·시상대·VS를 쓰지 않는다.
  * ⚠️ 0km인 사람은 이름을 줄 세우지 않고 인원수만 말한다.
@@ -19,27 +19,31 @@ export function DonationRankingCard({
   ranking,
   members,
   myUserId,
+  donation,
   ended = false,
   onProfile,
 }: {
   ranking: DonationRanking;
   members: readonly ChallengeParticipantProfile[];
   myUserId: string;
+  /** 기부 방인가 — 아니면 금액 대신 거리를 크게 쓴다 */
+  donation: boolean;
   ended?: boolean;
   onProfile: (p: ChallengeParticipantProfile) => void;
 }) {
   const [open, setOpen] = useState(false);
   const { entries, idleCount, mineKm, gapKm } = ranking;
   const shown = open ? entries : entries.filter((e, i) => i < TOP || e.userId === myUserId);
+  const title = donation ? "기부 기여 순위" : "기여 순위";
   const profileOf = new Map(members.map((m) => [m.id, m]));
 
   return (
     <section
-      aria-label="기부 기여 순위"
+      aria-label={title}
       className="rounded-card border border-line-strong bg-surface p-4 shadow-card"
     >
       <h2 className="flex items-center gap-2 text-[15px] font-extrabold">
-        <Icon name="heart" size={17} className="text-accent" /> 기부 기여 순위
+        <Icon name={donation ? "heart" : "handshake"} size={17} className="text-accent" /> {title}
       </h2>
       {!ended && mineKm !== null && (
         <p className="mt-1 text-[12px] text-muted">
@@ -65,7 +69,7 @@ export function DonationRankingCard({
                 <button
                   type="button"
                   onClick={() => p && onProfile(p)}
-                  aria-label={`${e.rank}위 ${p?.nickname ?? "참가자"} ${formatKm(e.km)}km ${formatWon(e.won)}`}
+                  aria-label={`${e.rank}위 ${p?.nickname ?? "참가자"} ${formatKm(e.km)}km${e.won !== null ? ` ${formatWon(e.won)}` : ""}`}
                   className={`flex w-full items-center gap-2.5 rounded-card-sm px-2.5 py-2 text-left ${
                     mine ? "bg-accent-weak ring-1 ring-accent/50" : "bg-surface-2"
                   }`}
@@ -85,7 +89,7 @@ export function DonationRankingCard({
                         {mine && <span className="ml-1 text-muted">(나)</span>}
                       </span>
                       <span className="shrink-0 text-[13.5px] font-black text-accent tabular-nums">
-                        {formatWon(e.won)}
+                        {e.won !== null ? formatWon(e.won) : `${formatKm(e.km)}km`}
                       </span>
                     </span>
                     <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3">
@@ -95,7 +99,7 @@ export function DonationRankingCard({
                       />
                     </span>
                     <span className="mt-1 block text-[11px] text-muted tabular-nums">
-                      {formatKm(e.km)}km · 전체의 {formatKm(e.sharePct)}%
+                      {e.won !== null && `${formatKm(e.km)}km · `}전체의 {formatKm(e.sharePct)}%
                     </span>
                   </span>
                 </button>

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import {
   CARD_ART,
+  COMPETE_ART,
   DETAIL_ART,
   cardArtFor,
   detailArtFor,
+  TOGETHER_ART,
 } from "./challenge-art";
 
 describe("cardArtFor — 사진 없는 챌린지의 카드 그림", () => {
@@ -40,8 +43,22 @@ describe("detailArtFor — 상세 히어로", () => {
     expect(detailArtFor("https://cdn/my.jpg")).toBe("https://cdn/my.jpg");
   });
 
-  it("없으면 16:9 대체 그림", () => {
+  it("경쟁 방은 전용 그림 — 그래도 사용자 사진이 이긴다", () => {
+    expect(detailArtFor(null, false)).toBe(COMPETE_ART);
+    expect(detailArtFor("https://cdn/my.jpg", false)).toBe("https://cdn/my.jpg");
+    expect(existsSync(`public${COMPETE_ART}`)).toBe(true);
+  });
+
+  it("방식을 모르면 16:9 대체 그림", () => {
     expect(detailArtFor(null)).toBe(DETAIL_ART);
     expect(detailArtFor()).toBe(DETAIL_ART);
+  });
+
+  it("함께 모으는 방은 전용 그림 — 그래도 사용자 사진이 이긴다 (0166)", () => {
+    expect(detailArtFor(null, true)).toBe(TOGETHER_ART);
+    expect(cardArtFor("c1", null, true)).toBe(TOGETHER_ART);
+    expect(detailArtFor("https://cdn/my.jpg", true)).toBe("https://cdn/my.jpg");
+    expect(cardArtFor("c1", "https://cdn/my.jpg", true)).toBe("https://cdn/my.jpg");
+    expect(existsSync(`public${TOGETHER_ART}`)).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { detailArtFor } from "@/lib/domain/challenge-art";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { formatPeriod } from "@/lib/domain/challenge-report";
 import { isDemoChallenge } from "@/lib/domain/creator-return";
 import { challengeStatusLabel, type CreatorBadge } from "@/lib/domain/creator-studio";
@@ -35,7 +36,8 @@ export function StatusBadge({ badge }: { badge: CreatorBadge }) {
 export function CreatorChallengeCard({
   challenge,
 }: {
-  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url"> & {
+  challenge: Pick<Challenge, "id" | "name" | "status" | "start_date" | "end_date" | "recruit_image_url"
+    | "goal_style" | "donation_enabled"> & {
     recruit_note?: string | null;
   };
 }) {
@@ -45,7 +47,7 @@ export function CreatorChallengeCard({
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- 같은 일러스트를 챌린지 상세 히어로도 <img>로 쓴다 */}
       <img
-        src={detailArtFor(challenge.recruit_image_url)}
+        src={detailArtFor(challenge.recruit_image_url, isTogetherChallenge(challenge))}
         alt=""
         className="h-[76px] w-[96px] shrink-0 rounded-card-sm object-cover"
       />

@@ -32,6 +32,11 @@ export type Challenge = {
   /** 단체전 팀당 인원(2~5, MVP는 3). 개인전은 null */
   team_size?: number | null;
   /**
+   * 챌린지 방식 (0166). 없으면 경쟁이다. together = 걷기·달리기 거리를 함께 모으는 방.
+   * `create_together_challenge_room`으로만 만들어지고, 만든 뒤 바꿀 수 없다(쓰기 권한 없음).
+   */
+  goal_style?: "compete" | "together";
+  /**
    * 기부형 챌린지 (0165). ⚠️ 옵셔널이다 — 옛 목에는 없다. `donation_enabled`가 참일 때만
    * 기부 화면이 나온다. 앱에서는 바꿀 수 없다(쓰기 권한 없음, SQL로만 켠다).
    */

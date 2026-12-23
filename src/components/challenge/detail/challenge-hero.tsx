@@ -15,6 +15,7 @@ export function ChallengeHero({
   startDate,
   endDate,
   recruitImageUrl,
+  together,
   status,
   dday,
   members,
@@ -23,6 +24,8 @@ export function ChallengeHero({
   startDate: string;
   endDate: string;
   recruitImageUrl: string | null;
+  /** 공동 목표 방인가 — 사진이 없을 때 방식에 맞는 그림을 쓴다 (0166) */
+  together: boolean;
   status: "active" | "ended";
   /** 진행 중일 때만 — 남은 날 */
   dday?: number;
@@ -35,7 +38,7 @@ export function ChallengeHero({
       <div className="relative h-[200px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={detailArtFor(recruitImageUrl)}
+          src={detailArtFor(recruitImageUrl, together)}
           alt=""
           className="absolute inset-0 h-full w-full object-cover object-right"
         />

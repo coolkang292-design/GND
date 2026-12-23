@@ -54,7 +54,7 @@ import {
   type PeriodSessionRow,
   type PeriodStats,
 } from "@/lib/challenge";
-import type { DonationParticipant } from "@/lib/domain/challenge-donation";
+import { isTogetherChallenge, type DonationParticipant } from "@/lib/domain/challenge-donation";
 import { errorMessage } from "@/lib/challenge-errors";
 import {
   consentErrorMessage,
@@ -472,14 +472,14 @@ function ChallengeScreen({ userId }: { userId: string }) {
         // 단체전이면 팀·배정도 같이 읽는다. ⚠️ 실패하면 아래 catch로 간다 — 빈 팀으로
         //    화면을 그려 "0점"을 보여 주지 않는다(설계 §4-3).
         const teamMode = isTeamChallenge(ch);
-        const donationLive = ch.donation_enabled && (ch.status === "active" || ch.status === "ended");
+        const togetherLive = isTogetherChallenge(ch) && (ch.status === "active" || ch.status === "ended");
         const [profiles, chGoals, appr, teams, assignments, donationPeople] = await Promise.all([
           getChallengeParticipantProfiles(ch.id),
           getChallengeGoals(ch.id),
           getChallengeApprovals(ch.id),
           teamMode ? getChallengeTeams(ch.id) : Promise.resolve(null),
           teamMode ? getChallengeTeamAssignments(ch.id) : Promise.resolve(null),
-          donationLive ? getChallengeParticipants(ch.id).catch(() => null) : Promise.resolve(null),
+          togetherLive ? getChallengeParticipants(ch.id).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setMembers(profiles);
@@ -1053,12 +1053,12 @@ function ChallengeScreen({ userId }: { userId: string }) {
           justJoined={goalSheet.justJoined}
           requireConsent={challenge.status === "setup"}
           scoringVersion={challenge.scoring_version}
-          singleGoalOk={challenge.donation_enabled}
+          singleGoalOk={isTogetherChallenge(challenge)}
           minDetailGoals={
-            // 기부 방은 처음 오는 러너가 많아 목표 1개로도 참가한다 (사용자 결정 2026-12-23)
+            // 함께 모으는 방(공동 목표·기부)은 겨루지 않으니 목표 1개로도 참가한다 (사용자 결정 2026-12-23)
             challenge.scoring_version === 2 &&
             challenge.status === "setup" &&
-            !challenge.donation_enabled
+            !isTogetherChallenge(challenge)
               ? 2
               : 0
           }

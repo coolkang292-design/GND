@@ -44,6 +44,7 @@ import {
   buildDonationRanking,
   buildDonationSummary,
   donationTerms,
+  isTogetherChallenge,
   type DonationParticipant,
 } from "@/lib/domain/challenge-donation";
 import { detailArtFor } from "@/lib/domain/challenge-art";
@@ -258,9 +259,9 @@ export function ChallengeDetail({
   /** 목표 올리기 시트 (0090) */
   const [raisingGoals, setRaisingGoals] = useState(false);
   /** 진행 중 상세 탭 — 최종 시안(2026-10-07)은 `랭킹`이 첫 화면이다.
-   *  기부 방은 함께 모으는 방이라 `개요`부터 연다 (사용자 지적 2026-12-23) */
+   *  공동 목표·기부 방은 함께 모으는 방이라 `개요`부터 연다 (사용자 지적 2026-12-23) */
   const [activeTab, setActiveTab] = useState<ActiveTab>(
-    challenge.donation_enabled ? "overview" : "ranking",
+    isTogetherChallenge(challenge) ? "overview" : "ranking",
   );
   /** 진행 중 `챌린지 랭킹` 하위 화면 — 열려 있으면 처음 고를 지표 */
   const [rankingView, setRankingView] = useState<RankingKey | null>(() =>
@@ -270,6 +271,7 @@ export function ChallengeDetail({
   const isHost = challenge.created_by === userId;
   const invited = challenge.myStatus === "invited";
   const teamMode = isTeamChallenge(challenge);
+  const together = isTogetherChallenge(challenge);
   const teamSize = challenge.team_size ?? 3;
 
   const myGoals = useMemo(() => goals.filter((g) => g.user_id === userId), [goals, userId]);
@@ -347,10 +349,10 @@ export function ChallengeDetail({
     사진 히어로 대신 BATTLE READY 카드가 머리가 된다. ⚠️ 사용자 사진이 언제나 이긴다 — 사진을 넣은
     방은 예전처럼 사진 히어로. 초대만 받은 사람·명단이 아직 안 온 경우도 사진 히어로로 내려간다
     (카드는 "나"가 명단에 있어야 그려진다).
-    ⚠️ 기부 방은 겨루는 방이 아니다 — VS 카드를 머리에도 아래에도 그리지 않는다 (사용자 지적 2026-12-23).
+    ⚠️ 공동 목표·기부 방은 겨루는 방이 아니다 — VS 카드를 머리에도 아래에도 그리지 않는다 (사용자 지적 2026-12-23).
   */
   const battleHero =
-    !challenge.donation_enabled &&
+    !together &&
     challenge.status === "setup" &&
     !invited &&
     detailsAreCurrent &&
@@ -490,7 +492,7 @@ export function ChallengeDetail({
       </button>
     );
 
-  // 기부 현황 (0165) — 꺼진 방은 terms가 null이라 아무것도 안 그린다. 날짜는 서울 기준이다.
+  // 공동 목표(0166)·기부(0165) 현황 — 경쟁 방은 terms가 null이라 아무것도 안 그린다. 날짜는 서울 기준이다.
   const terms = donationTerms(challenge);
   const donationCard = terms && (
     <DonationStatusCard
@@ -525,6 +527,7 @@ export function ChallengeDetail({
   const donationRankingCard = donationRanking && (
     <DonationRankingCard
       ranking={donationRanking}
+      donation={challenge.donation_enabled === true}
       members={members}
       myUserId={userId}
       ended={challenge.status === "ended"}
@@ -621,6 +624,7 @@ export function ChallengeDetail({
             startDate={challenge.start_date}
             endDate={challenge.end_date}
             recruitImageUrl={challenge.recruit_image_url}
+            together={together}
             status="active"
             dday={Math.max(0, dday)}
             members={members}
@@ -704,7 +708,7 @@ export function ChallengeDetail({
           <div className="relative h-[190px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={detailArtFor(challenge.recruit_image_url)}
+              src={detailArtFor(challenge.recruit_image_url, together)}
               alt=""
               className="absolute inset-0 h-full w-full object-cover object-right"
             />
@@ -798,7 +802,7 @@ export function ChallengeDetail({
         !invited &&
         !consentMode &&
         !battleHero &&
-        !challenge.donation_enabled &&
+        !together &&
         detailsAreCurrent &&
         myGoals.length > 0 &&
         (!teamMode || team) && (
