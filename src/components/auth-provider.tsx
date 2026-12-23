@@ -21,6 +21,12 @@ import {
   type AuthFailureReason,
 } from "@/lib/auth-failure";
 import { noteTrail } from "@/lib/domain/bug-trail";
+import {
+  forgetMemberLogin,
+  hadMemberLogin,
+  rememberMemberLogin,
+  rememberMemberLoginFromCookie,
+} from "@/lib/member-login";
 import { isStandaloneDisplay } from "@/lib/domain/install-prompt";
 
 type AuthState = {
@@ -101,6 +107,9 @@ const NO_ANON_ROUTES = ["/login", "/auth/callback", "/privacy"];
  */
 const STANDALONE_ANON_OK_ROUTES = ["/onboarding"];
 
+/** 로그인이 풀린 회원을 보내는 곳 — 로그인 화면이 "기록은 그대로 있어요"를 말한다 */
+export const LOGIN_AGAIN_PATH = "/login?from=expired";
+
 function requestAnonymousAccount(
   supabase: ReturnType<typeof getSupabaseBrowserClient>,
 ) {
@@ -139,6 +148,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!configured) return;
 
+    // ⚠️ 클라이언트를 부르기 **전에** 읽는다 — 거절당한 로그인은 클라이언트가 지운다.
+    rememberMemberLoginFromCookie(document.cookie);
     const supabase = getSupabaseBrowserClient();
     let cancelled = false;
     // 아래 확인이 끝났는가. 끝나기 전에 오는 "세션 없음" 이벤트는 **결과가 아니라 과정**이다.
@@ -200,13 +211,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const isGhostSession =
           userError !== null &&
           userError !== undefined &&
-          (userError.status === 401 || userError.status === 403);
+          (userError.status === 401 ||
+            userError.status === 403 ||
+            // 서버에서 세션이 끊긴 것(다른 기기에서 전체 로그아웃 등). supabase-js가 이것만
+            // 400으로 바꿔 던지고 저장된 로그인은 이미 지웠다. 놓치면 로그인된 척하며 다 비어 보인다.
+            userError.name === "AuthSessionMissingError");
 
         if (!isGhostSession) {
           settle(session.user.id);
           return;
         }
 
+        // 계정 자체가 삭제됐으면 다시 로그인할 곳이 없다 — 새로 시작하게 둔다.
+        if (userError.code === "user_not_found") forgetMemberLogin();
         await supabase.auth.signOut();
         if (cancelled) return;
       }
@@ -216,6 +233,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isNoAnonRoute) {
         settle(null);
         return;
+      }
+
+      // ⚠️⚠️ **회원의 로그인이 풀린 것**이면 익명 계정을 발급하지 않는다 (2026-12-23).
+      //    발급하면 그 사람은 말없이 빈 계정이 되고, 기록이 사라진 것처럼 보인다.
+      //    `/onboarding`은 연다 — 로그인 화면의 "회원가입하기"로 스스로 고른 것이다.
+      const lostLogin = !isStandaloneAnonOk && hadMemberLogin();
+      if (lostLogin) {
+        noteTrail("fail", "auth", "signed_out");
+        rememberAuthFailure("signed_out", pathRef.current);
       }
 
       // ⚠️⚠️ **설치본에서 세션이 없다 = 방금 홈 화면에 추가했다는 뜻이다.**
@@ -240,7 +266,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         // 이동 중에는 상태를 건드리지 않는다. loading을 끄면 그 한 프레임에
         // 게이트가 돌아 엉뚱한 화면이 번쩍인다.
-        window.location.assign("/login?from=installed");
+        window.location.assign(lostLogin ? LOGIN_AGAIN_PATH : "/login?from=installed");
+        return;
+      }
+
+      if (lostLogin) {
+        // error는 null이다 — `AuthFailureNotice`가 "로그인이 풀렸어요"와 로그인 버튼을 그린다.
+        settle(null);
         return;
       }
 
@@ -292,6 +324,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       sawUser = true;
+      rememberMemberLogin(session?.user);
       sessionUnread.current = false;
       setState((prev) =>
         prev.userId === nextId && prev.settledKey === runKey

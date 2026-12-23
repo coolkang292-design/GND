@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { useAuth } from "@/components/auth-provider";
+import { LOGIN_AGAIN_PATH, useAuth } from "@/components/auth-provider";
 import type { AuthFailureReason } from "@/lib/auth-failure";
 
 /**
@@ -62,7 +62,15 @@ export function AuthFailureNotice() {
       </p>
       {/* 로그인이 풀린 사람에게 "다시 시도"를 주면 새 빈 계정이 생긴다 — 로그인만 권한다 */}
       {error && <RetryButton onRetry={retry} />}
-      {error !== "network" && error !== "rate_limited" && (
+      {error === null && (
+        <Link
+          href={LOGIN_AGAIN_PATH}
+          className="tap-44 mt-1 rounded-full border border-accent px-6 py-2.5 text-sm font-extrabold text-accent"
+        >
+          로그인하기
+        </Link>
+      )}
+      {error === "unknown" && (
         <Link href="/login" className="tap-44 inline-flex items-center text-[13px] text-muted underline">
           로그인하기
         </Link>

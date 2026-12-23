@@ -30,7 +30,7 @@ export function OnboardingGate() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!configured || loading || !userId || checked) return;
+    if (!configured || loading || checked) return;
     let cancelled = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,6 +42,8 @@ export function OnboardingGate() {
         ? new URLSearchParams(window.location.search).get("join")
         : null;
     if (challengeCode) savePendingChallengeInvite(challengeCode);
+    // 로그인이 풀린 회원도 여기까지는 온다 — 초대 코드를 맡겨야 로그인한 뒤 그 챌린지로 돌아간다.
+    if (!userId) return;
 
     getMyProfile(userId)
       .then(async (profile) => {

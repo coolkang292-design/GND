@@ -584,3 +584,93 @@ describe("AuthProvider — 저장된 로그인을 못 읽었을 때의 다시 �
     expect(result.current.error).toBe("network");
   });
 });
+
+/**
+ * **회원의 로그인이 거절되면 새 계정을 만들지 않는다** (2026-12-23).
+ *
+ * 진짜 supabase-js는 거절당한 세션을 지운 뒤 `{ session: null }`만 준다 — 오류도 없다.
+ * 그래서 처음 온 사람과 구별할 단서는 `gnd:member-login`뿐이다.
+ */
+describe("AuthProvider — 회원의 로그인이 풀렸을 때", () => {
+  const KEY = "gnd:member-login";
+  const member = { id: "member-id", is_anonymous: false };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    nav.pathname = "/record";
+  });
+  afterEach(() => {
+    localStorage.clear();
+    document.cookie = "sb-ref-auth-token=; max-age=0";
+  });
+
+  it("⚠️⚠️ 새 익명 계정을 만들지 않고 '로그인이 풀렸다'로 끝낸다", async () => {
+    localStorage.setItem(KEY, "1");
+    const auth = stubSupabase();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(result.current.userId).toBeNull();
+    expect(result.current.error).toBeNull(); // null = AuthFailureNotice가 "로그인이 풀렸어요"
+    expect(localStorage.getItem("gnd:auth-failure")).toContain("signed_out:record@");
+  });
+
+  it("표시가 없던 회원도 쿠키를 보고 막는다", async () => {
+    document.cookie = `sb-ref-auth-token=base64-${btoa(JSON.stringify({ user: member })).replace(/=+$/, "")}`;
+    const auth = stubSupabase();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("로그인된 회원을 보면 표시를 남긴다", async () => {
+    stubSupabase({
+      getSession: vi.fn(async () => ({ data: { session: { user: member } } })),
+      getUser: vi.fn(async () => ({ data: { user: member }, error: null })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    act(() => emitAuthChange("INITIAL_SESSION", { user: member }));
+    await waitFor(() => expect(result.current.userId).toBe("member-id"));
+    expect(localStorage.getItem(KEY)).not.toBeNull();
+  });
+
+  it("서버에서 세션이 끊긴 것(AuthSessionMissingError, 400)도 로그인이 풀린 것이다", async () => {
+    localStorage.setItem(KEY, "1");
+    const auth = stubSupabase({
+      getSession: vi.fn(async () => ({ data: { session: { user: member } } })),
+      getUser: vi.fn(async () => ({
+        data: { user: null },
+        error: { name: "AuthSessionMissingError", status: 400 },
+      })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.userId).toBeNull();
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("계정이 삭제된 것(user_not_found)이면 돌아갈 계정이 없다 — 새로 시작하게 한다", async () => {
+    localStorage.setItem(KEY, "1");
+    const auth = stubSupabase({
+      getSession: vi.fn(async () => ({ data: { session: { user: member } } })),
+      getUser: vi.fn(async () => ({
+        data: { user: null },
+        error: { name: "AuthApiError", status: 403, code: "user_not_found" },
+      })),
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.userId).toBe("fresh-anon-id"));
+    expect(auth.signInAnonymously).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("⚠️ /onboarding은 연다 — 로그인 화면의 '회원가입하기'가 막다른 길이 되면 안 된다", async () => {
+    localStorage.setItem(KEY, "1");
+    nav.pathname = "/onboarding";
+    const auth = stubSupabase();
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => expect(result.current.userId).toBe("fresh-anon-id"));
+    expect(auth.signInAnonymously).toHaveBeenCalledOnce();
+  });
+});

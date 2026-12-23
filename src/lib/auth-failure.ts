@@ -35,7 +35,8 @@ function screenOf(pathname: string): string {
 }
 
 export function rememberAuthFailure(
-  reason: AuthFailureReason,
+  /** `signed_out`은 화면에 오류로 띄우지 않지만(로그인이 풀린 것) 얼마나 생기는지는 센다 */
+  reason: AuthFailureReason | "signed_out",
   pathname: string,
   now: Date = new Date(),
 ): void {

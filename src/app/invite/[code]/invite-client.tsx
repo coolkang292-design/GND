@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authFailureMessage } from "@/components/auth-failure-notice";
-import { useAuth } from "@/components/auth-provider";
+import { LOGIN_AGAIN_PATH, useAuth } from "@/components/auth-provider";
 import { ScreenError } from "@/components/screen-error";
 import { normalizeInviteCode } from "@/lib/domain/invite-code";
 import { getMyProfile, redeemInviteCode, savePendingInvite } from "@/lib/crew";
@@ -95,13 +95,23 @@ export function InviteClient({ code: rawCode }: { code: string }) {
 
   // 계정 확인 실패는 저장하지 않고 **그때그때 읽어서** 그린다 — 회복하면 저절로 사라진다.
   if (configured && !loading && !userId) {
+    if (authError === null) {
+      return (
+        <ScreenError
+          icon="👥"
+          message="로그인이 풀렸어요. 로그인한 뒤 초대 링크를 다시 눌러 주세요."
+          exitHref={LOGIN_AGAIN_PATH}
+          exitLabel="로그인하기"
+        />
+      );
+    }
     return (
       <ScreenError
         icon="👥"
         message={authFailureMessage(authError)}
         exitHref="/home"
         exitLabel="홈으로 가기"
-        onRetry={authError ? retry : undefined}
+        onRetry={retry}
       />
     );
   }

@@ -194,6 +194,7 @@ describe("계정 화면 — 로그아웃 흐름", () => {
   it("한 번 더 확인받은 뒤에야 실제로 나간다", async () => {
     setAccount({ email: "me@example.com", identities: ["email"] });
     mocks.signOut.mockResolvedValue({ error: null });
+    localStorage.setItem("gnd:member-login", "1");
     const assign = vi.fn();
     Object.defineProperty(window, "location", {
       value: { assign },
@@ -212,6 +213,8 @@ describe("계정 화면 — 로그아웃 흐름", () => {
     await waitFor(() => expect(mocks.signOut).toHaveBeenCalledOnce());
     // 클라이언트 이동을 쓰면 AuthProvider가 세션을 다시 읽지 않는다.
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/login"));
+    // 스스로 나간 사람에게 "로그인이 풀렸어요"라고 하지 않는다
+    expect(localStorage.getItem("gnd:member-login")).toBeNull();
   });
 
   it("취소하면 나가지 않는다", async () => {

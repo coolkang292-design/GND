@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BlockedUsersSection } from "@/components/moderation/blocked-users-section";
 import { DataDeletionRequest } from "@/components/account/data-deletion-request";
+import { forgetMemberLogin } from "@/lib/member-login";
+import { AuthFailureNotice } from "@/components/auth-failure-notice";
+import { useAuth } from "@/components/auth-provider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { GoogleBlockedNote, useUsableProviders } from "@/components/auth/usable-providers";
 import {
@@ -34,6 +37,7 @@ import {
 const MIN_PASSWORD_LENGTH = 6;
 
 export default function AccountPage() {
+  const auth = useAuth();
   const [email, setEmail] = useState<string | null>(null);
   const [identities, setIdentities] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
@@ -144,6 +148,8 @@ export default function AccountPage() {
     setBusy(false);
   }
 
+  const noAccount = auth.configured && !auth.loading && auth.userId === null;
+
   async function handleSignOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -155,6 +161,8 @@ export default function AccountPage() {
       setConfirmingSignOut(false);
       return;
     }
+    // 스스로 나간 것이다 — "로그인이 풀렸어요"라고 하지 않는다.
+    forgetMemberLogin();
     // 로그인과 같은 이유로 **전체 페이지 로드**를 쓴다. AuthProvider가 루트
     // 레이아웃에 있어 클라이언트 이동으로는 세션 상태를 처음부터 다시 읽지
     // 않는다. /login에서는 익명 계정을 발급하지 않으므로 로그아웃이 유지된다.
@@ -180,10 +188,16 @@ export default function AccountPage() {
       </header>
 
       <div className="flex flex-col gap-3 p-4">
+        {/* 로그인이 풀린 회원에게 아래 카드는 "이 브라우저에만 있어요"라는 **틀린 말**을 한다
+            (2026-12-23). 계정이 없을 때는 카드 대신 이 안내만 보인다. */}
+        <AuthFailureNotice />
         {/* ⚠️ 이 카드가 "계정 지키기"의 전부다. 여기서 하나라도 붙이면 브라우저를
             지워도 기록으로 돌아올 수 있고, 안 붙이면 못 돌아온다. 그 사실을
             흐리게 적지 마라 — 사용자가 무엇을 잃는지 알아야 누른다. */}
-        <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+        <section
+          hidden={noAccount}
+          className="rounded-card border border-line bg-surface p-4 shadow-card"
+        >
           <h2 className="text-sm font-bold">계정 지키기</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
             {!ready

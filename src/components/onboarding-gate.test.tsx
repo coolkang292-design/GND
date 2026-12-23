@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   replace: vi.fn(),
   savePendingChallengeInvite: vi.fn(),
+  userId: "fresh-user" as string | null,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -17,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/auth-provider", () => ({
   useAuth: () => ({
-    userId: "fresh-user",
+    userId: mocks.userId,
     loading: false,
     configured: true,
   }),
@@ -42,6 +43,7 @@ import { OnboardingGate } from "./onboarding-gate";
 describe("OnboardingGate 챌린지 초대 코드 보관", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.userId = "fresh-user";
     window.history.replaceState({}, "", "/home");
     mocks.getUser.mockResolvedValue({
       data: { user: { id: "fresh-user" } },
@@ -64,6 +66,17 @@ describe("OnboardingGate 챌린지 초대 코드 보관", () => {
     expect(mocks.savePendingChallengeInvite).toHaveBeenCalledWith(
       "GND-ABCDE",
     );
+  });
+
+  it("⚠️ 로그인이 풀린 회원의 초대 코드도 보관한다 — 로그인한 뒤 그 챌린지로 돌아간다", () => {
+    mocks.userId = null;
+    window.history.replaceState({}, "", "/challenge?join=GND-ABCDE");
+
+    render(<OnboardingGate />);
+
+    expect(mocks.savePendingChallengeInvite).toHaveBeenCalledWith("GND-ABCDE");
+    expect(mocks.getMyProfile).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it("프로필이 없으면 코드를 보관한 뒤 온보딩으로 이동한다", async () => {
