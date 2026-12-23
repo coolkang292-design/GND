@@ -31,6 +31,17 @@ export type Challenge = {
   competition_mode?: "individual" | "team";
   /** 단체전 팀당 인원(2~5, MVP는 3). 개인전은 null */
   team_size?: number | null;
+  /**
+   * 기부형 챌린지 (0165). ⚠️ 옵셔널이다 — 옛 목에는 없다. `donation_enabled`가 참일 때만
+   * 기부 화면이 나온다. 앱에서는 바꿀 수 없다(쓰기 권한 없음, SQL로만 켠다).
+   */
+  donation_enabled?: boolean;
+  /** 1km당 기부금(원) */
+  donation_per_km?: number;
+  /** 공동 목표 거리(km) — 기부 상한이 아니다 */
+  community_goal_km?: number;
+  /** 실제로 기부하는 사람 이름. null이면 이름 없이 표시 */
+  donation_sponsor?: string | null;
   created_by: string;
   created_at: string;
   /**

@@ -248,10 +248,12 @@ export function mustKnow(input: {
   photoRequired: boolean;
   startDate: string;
   scoringVersion?: number;
+  /** 목표 1개로도 참가할 수 있는 방(기부 챌린지) — "3개 이상" 줄을 빼야 거짓말이 안 된다 */
+  singleGoalOk?: boolean;
 }): string[] {
   const lines: string[] = [];
   // 랭킹 v2 챌린지는 시작 전에 목표를 기본 포함 3개 이상 세워야 한다 (`minDetailGoals`)
-  if (input.scoringVersion === 2) {
+  if (input.scoringVersion === 2 && !input.singleGoalOk) {
     lines.push("기본 목표를 포함해 목표를 3개 이상 정해야 시작할 수 있어요.");
   }
   if (input.photoRequired) {

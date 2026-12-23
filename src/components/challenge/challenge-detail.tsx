@@ -17,6 +17,7 @@ import { RaiseGoalSheet } from "@/components/challenge/raise-goal-sheet";
 import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
 import { ConsentRoomCard } from "@/components/challenge/consent/consent-room-card";
 import { BattleReadyCard } from "@/components/challenge/battle/battle-ready-card";
+import { DonationStatusCard } from "@/components/challenge/donation-status-card";
 import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
 import { teamSetupChecks } from "@/lib/domain/team-setup";
 import {
@@ -38,6 +39,11 @@ import {
   type PeriodStats,
 } from "@/lib/challenge";
 import type { PlanInput } from "@/lib/domain/challenge-report";
+import {
+  buildDonationSummary,
+  donationTerms,
+  type DonationParticipant,
+} from "@/lib/domain/challenge-donation";
 import { detailArtFor } from "@/lib/domain/challenge-art";
 import { isLocalOnlyUrl, type ShareResult } from "@/lib/challenge-share";
 import { inviteShareMessage } from "@/lib/domain/challenge-invite";
@@ -58,7 +64,7 @@ import { challengeDayProgress, primaryActionOf } from "@/lib/domain/my-challenge
 import { challengeMilestones, type ChallengeMilestone } from "@/lib/domain/challenge-milestones";
 import { currentStreak, workoutDayKeys } from "@/lib/domain/streak";
 import { rankForChallenge } from "@/lib/domain/challenge-ranking";
-import { DEFAULT_TIMEZONE } from "@/lib/domain/time";
+import { dayKey, DEFAULT_TIMEZONE } from "@/lib/domain/time";
 import type { UserGoal } from "@/lib/types";
 
 type Profile = ChallengeParticipantProfile;
@@ -182,6 +188,9 @@ export function ChallengeDetail({
   focusConsent = false,
   onConsentFocused,
   openOverallRanking = false,
+  participants = null,
+  detailsFailed = false,
+  onRefresh,
 }: {
   /** 운동 완료 카드에서 같은 종합점수 순위로 바로 연결한다. 비공개 방은 무시한다. */
   openOverallRanking?: boolean;
@@ -234,6 +243,12 @@ export function ChallengeDetail({
   /** 목표 저장 직후 — 목표 확인 섹션으로 스크롤 */
   focusConsent?: boolean;
   onConsentFocused?: () => void;
+  /** 기부 챌린지만 — 방장·탈퇴자를 가르는 명단. null이면 못 읽었다 (0165) */
+  participants?: readonly DonationParticipant[] | null;
+  /** 상세 조회가 실패했다 — 기부 카드의 `다시 시도` */
+  detailsFailed?: boolean;
+  /** 기부 카드 새로고침 — 이 챌린지를 다시 읽는다 */
+  onRefresh?: () => void;
 }) {
   /** 공정성 안내 상세 접힘 — 기본은 접힌다 (2026-08-13, CrewCard와 같은 규약) */
   const [showFairness, setShowFairness] = useState(false);
@@ -468,6 +483,34 @@ export function ChallengeDetail({
       </button>
     );
 
+  // 기부 현황 (0165) — 꺼진 방은 terms가 null이라 아무것도 안 그린다. 날짜는 서울 기준이다.
+  const terms = donationTerms(challenge);
+  const donationCard = terms && (
+    <DonationStatusCard
+      phase={
+        challenge.status === "ended" ? "ended" : challenge.status === "active" ? "active" : "setup"
+      }
+      title={challenge.name}
+      startDate={challenge.start_date}
+      endDate={challenge.end_date}
+      photoRequired={challenge.photo_required}
+      terms={terms}
+      summary={
+        detailsAreCurrent && sessionRows && participants
+          ? buildDonationSummary({
+              challenge,
+              rows: sessionRows,
+              participants,
+              myUserId: userId,
+              todayKey: dayKey(new Date(), DEFAULT_TIMEZONE),
+            })
+          : null
+      }
+      failed={detailsFailed || detailsAreCurrent}
+      onRefresh={onRefresh}
+    />
+  );
+
   // 종료 — 시안(2026-10-07)의 결과 화면이 상세 전체다(머리·히어로 포함).
   // ⚠️ 이 위에 훅을 모두 둔다. 이 아래로 훅을 옮기면 상태에 따라 훅 수가 달라진다.
   if (challenge.status === "ended" && detailsAreCurrent) {
@@ -486,6 +529,7 @@ export function ChallengeDetail({
         onProfileClick={onProfile}
         onDiscover={onDiscover}
         team={teamMode ? team : null}
+        topSlot={donationCard}
       />
     );
   }
@@ -555,6 +599,7 @@ export function ChallengeDetail({
             dday={Math.max(0, dday)}
             members={members}
           />
+          {donationCard}
           <DetailTabs tabs={ACTIVE_TABS} value={activeTab} onChange={setActiveTab} />
         </>
       ) : (
@@ -663,6 +708,7 @@ export function ChallengeDetail({
   
         </section>
       )}
+          {donationCard}
         </>
       )}
 

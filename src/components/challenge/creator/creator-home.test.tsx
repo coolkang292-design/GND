@@ -23,10 +23,10 @@ const challenge = {
   invite_code: "ABC123", recruit_image_url: null, recruit_note: null,
 };
 
-function render(status: "setup" | "active" | "ended") {
+function render(status: "setup" | "active" | "ended", donation = false) {
   const snapshot = buildCreatorSnapshot({ ...base, status, ...(status === "ended" ? { endDate: "2026-10-20" } : {}) });
   return renderToStaticMarkup(
-    <CreatorHome challenge={{ ...challenge, status }} snapshot={snapshot} recent={[]} viewerId="host" />,
+    <CreatorHome challenge={{ ...challenge, status, donation_enabled: donation }} snapshot={snapshot} recent={[]} viewerId="host" />,
   );
 }
 
@@ -53,6 +53,11 @@ describe("Creator Studio home (mockup 4)", () => {
     const html = render("ended");
     expect(html).toContain("결과 보기");
     expect(html).not.toContain("오늘 할 일");
+  });
+
+  it("links to the donation sheet only for donation challenges", () => {
+    expect(render("active", true)).toContain("/challenge/creator/c1/donation");
+    for (const s of ["setup", "active", "ended"] as const) expect(render(s)).not.toContain("/donation");
   });
 
   // 시안의 예시 수치는 측정하지 않는다 — 칸 자체가 없어야 한다.

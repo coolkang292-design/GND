@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import { RankingPodium } from "@/components/challenge/ranking-podium";
 import { ChallengeHero } from "@/components/challenge/detail/challenge-hero";
@@ -59,6 +59,7 @@ export function ResultView({
   onProfileClick,
   onDiscover,
   team = null,
+  topSlot = null,
 }: {
   challenge: {
     id: string;
@@ -88,6 +89,8 @@ export function ResultView({
   onDiscover: () => void;
   /** 단체전이면 팀·배정 (Issue #35). 개인전은 null — 화면이 그대로다 */
   team?: { teams: readonly ChallengeTeam[]; assignments: readonly TeamAssignment[] } | null;
+  /** 히어로 바로 아래 — 기부 챌린지의 최종 현황 카드 (0165) */
+  topSlot?: ReactNode;
 }) {
   const [tab, setTab] = useState<Tab>("summary");
   const [rewards, setRewards] = useState<PeriodRewards | null>(null);
@@ -243,6 +246,7 @@ export function ResultView({
         status="ended"
         members={members}
       />
+      {topSlot}
       <DetailTabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "summary" && team && (

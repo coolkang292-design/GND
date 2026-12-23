@@ -77,6 +77,7 @@ export function GoalConsentStep({
   endDate,
   photoRequired,
   scoringVersion = 1,
+  singleGoalOk = false,
   weeklyDays,
   agreed,
   onAgreedChange,
@@ -89,6 +90,8 @@ export function GoalConsentStep({
   photoRequired: boolean;
   /** 이 챌린지의 점수·동점 규칙 버전 (1=기존, 2=랭킹 v2) */
   scoringVersion?: number;
+  /** 목표 1개로도 참가할 수 있는 방(기부 챌린지) */
+  singleGoalOk?: boolean;
   /** 주 N회 계획 — 계획한 날 수와 "하루 평균 몇 점"을 계산하는 데 쓴다 */
   weeklyDays?: number;
   agreed: boolean;
@@ -385,7 +388,7 @@ export function GoalConsentStep({
       {/* 약속 — 접지 않는다 */}
       <Section id="consent-know" title="꼭 알아두세요">
         <ul className="flex flex-col gap-1.5 text-[12px] leading-5">
-          {mustKnow({ photoRequired, startDate, scoringVersion }).map((line) => (
+          {mustKnow({ photoRequired, startDate, scoringVersion, singleGoalOk }).map((line) => (
             <li
               key={line}
               className="flex gap-2 rounded-card-sm border border-line bg-surface-2 px-3 py-2"

@@ -32,6 +32,7 @@ import {
   getChallengeApprovals,
   getChallengeGoals,
   getChallengeParticipantProfiles,
+  getChallengeParticipants,
   getMyChallenges,
   getMyGoalChallengeIds,
   getMyPreviousGoals,
@@ -53,6 +54,7 @@ import {
   type PeriodSessionRow,
   type PeriodStats,
 } from "@/lib/challenge";
+import type { DonationParticipant } from "@/lib/domain/challenge-donation";
 import { errorMessage } from "@/lib/challenge-errors";
 import {
   consentErrorMessage,
@@ -166,6 +168,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const [loadedStats, setStats] = useState<Map<string, PeriodStats> | null>(null);
   /** 종료 챌린지 결과 화면 재료 — 점수와 같은 RPC 행 (2026-10-07). 진행 중엔 null */
   const [loadedRows, setRows] = useState<PeriodSessionRow[] | null>(null);
+  /** 기부 챌린지만 (0165) — 방장·탈퇴자를 가르는 명단. 못 읽으면 null, 화면의 나머지는 뜬다 */
+  const [loadedParticipants, setParticipants] = useState<DonationParticipant[] | null>(null);
+  /** 상세 조회가 실패했다 — 기부 카드가 "불러오는 중"에 멈추지 않고 다시 시도를 보여 준다 */
+  const [detailsFailed, setDetailsFailed] = useState(false);
   /** 결과 화면 '계획' 막대 — 내 계획만. 실패해도 결과 화면은 뜬다 */
   const [loadedPlans, setPlans] = useState<PlanInput[]>(NO_PLANS);
   const [timeZone, setTimeZone] = useState("Asia/Seoul");
@@ -421,6 +427,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const approvals = detailsAreCurrent ? loadedApprovals : NO_CHALLENGE_APPROVALS;
   const stats = detailsAreCurrent ? loadedStats : null;
   const sessionRows = detailsAreCurrent ? loadedRows : null;
+  const participants = detailsAreCurrent ? loadedParticipants : null;
   const plans = detailsAreCurrent ? loadedPlans : NO_PLANS;
   const prevGoals = detailsAreCurrent ? loadedPrevGoals : null;
   const team = detailsAreCurrent && loadedTeam?.challengeId === openId ? loadedTeam : null;
@@ -438,6 +445,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
           setApprovals(new Set());
           setStats(null);
           setRows(null);
+          setParticipants(null);
           setPlans(NO_PLANS);
           setPrevGoals(null);
           setTeam(null);
@@ -452,6 +460,8 @@ function ChallengeScreen({ userId }: { userId: string }) {
       setApprovals(new Set());
       setStats(null);
       setRows(null);
+      setDetailsFailed(false);
+      setParticipants(null);
       setPlans(NO_PLANS);
       setPrevGoals(null);
       setTeam(null);
@@ -462,15 +472,18 @@ function ChallengeScreen({ userId }: { userId: string }) {
         // 단체전이면 팀·배정도 같이 읽는다. ⚠️ 실패하면 아래 catch로 간다 — 빈 팀으로
         //    화면을 그려 "0점"을 보여 주지 않는다(설계 §4-3).
         const teamMode = isTeamChallenge(ch);
-        const [profiles, chGoals, appr, teams, assignments] = await Promise.all([
+        const donationLive = ch.donation_enabled && (ch.status === "active" || ch.status === "ended");
+        const [profiles, chGoals, appr, teams, assignments, donationPeople] = await Promise.all([
           getChallengeParticipantProfiles(ch.id),
           getChallengeGoals(ch.id),
           getChallengeApprovals(ch.id),
           teamMode ? getChallengeTeams(ch.id) : Promise.resolve(null),
           teamMode ? getChallengeTeamAssignments(ch.id) : Promise.resolve(null),
+          donationLive ? getChallengeParticipants(ch.id).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
         setMembers(profiles);
+        setParticipants(donationPeople);
         setGoals(chGoals);
         setApprovals(appr);
         setTeam(teams && assignments ? { challengeId: ch.id, teams, assignments } : null);
@@ -513,7 +526,9 @@ function ChallengeScreen({ userId }: { userId: string }) {
           setPrevGoals(prev);
         }
       } catch {
-        if (!cancelled) showToast("챌린지 정보를 불러오지 못했어요");
+        if (cancelled) return;
+        setDetailsFailed(true);
+        showToast("챌린지 정보를 불러오지 못했어요");
       }
     })();
     return () => {
@@ -892,6 +907,9 @@ function ChallengeScreen({ userId }: { userId: string }) {
               backToList();
             }}
             onGoalRaised={reload}
+            participants={participants}
+            detailsFailed={detailsFailed}
+            onRefresh={reload}
             team={team}
             onAssignTeam={(uid, tid) => void handleAssignTeam(uid, tid)}
             onRandomizeTeams={() => void handleRandomizeTeams()}
@@ -1035,8 +1053,14 @@ function ChallengeScreen({ userId }: { userId: string }) {
           justJoined={goalSheet.justJoined}
           requireConsent={challenge.status === "setup"}
           scoringVersion={challenge.scoring_version}
+          singleGoalOk={challenge.donation_enabled}
           minDetailGoals={
-            challenge.scoring_version === 2 && challenge.status === "setup" ? 2 : 0
+            // 기부 방은 처음 오는 러너가 많아 목표 1개로도 참가한다 (사용자 결정 2026-12-23)
+            challenge.scoring_version === 2 &&
+            challenge.status === "setup" &&
+            !challenge.donation_enabled
+              ? 2
+              : 0
           }
           busy={busy}
           onSubmit={(v) => void handleSaveGoals(v)}

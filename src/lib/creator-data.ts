@@ -7,6 +7,13 @@ import {
   getChallengePeriodSessions,
 } from "@/lib/challenge";
 import type { HostChallenge } from "@/lib/creator-access";
+import {
+  buildDonationExportRows,
+  buildDonationSummary,
+  type DonationExportRow,
+  type DonationParticipant,
+  type DonationSummary,
+} from "@/lib/domain/challenge-donation";
 import { buildCreatorMemberDetail, type CreatorMemberDetail } from "@/lib/domain/creator-member-detail";
 import { buildDailyProofRates, type DailyProofRate } from "@/lib/domain/creator-report";
 import {
@@ -67,6 +74,37 @@ export async function loadCreatorMemberDetail(
     ...detail,
     todayKey,
     recent: detail.recent.map((r) => ({ ...r, when: timeAgo(new Date(r.at)) })),
+  };
+}
+
+/** 기부 정산표 (0165). null → 기부 챌린지가 아니다(화면이 404). `requireHostChallenge` 뒤에만 부른다. */
+export async function loadDonationExportView(
+  db: SupabaseClient,
+  challenge: HostChallenge,
+): Promise<{ summary: DonationSummary; rows: DonationExportRow[]; todayKey: string } | null> {
+  if (!challenge.donation_enabled) return null;
+  const tracked = challenge.status === "active" || challenge.status === "ended";
+  const [participantResult, profiles, goals, sessions] = await Promise.all([
+    db.from("challenge_participants").select("user_id,role,status").eq("challenge_id", challenge.id),
+    getChallengeParticipantProfiles(challenge.id, db),
+    getChallengeGoals(challenge.id, db),
+    tracked ? getChallengePeriodSessions(challenge.id, db) : Promise.resolve([]),
+  ]);
+  if (participantResult.error) throw new Error("Creator participants could not be loaded");
+  const participants = (participantResult.data ?? []) as DonationParticipant[];
+  const todayKey = dayKey(new Date(), DEFAULT_TIMEZONE);
+  const summary = buildDonationSummary({
+    challenge,
+    rows: sessions,
+    participants,
+    myUserId: challenge.created_by,
+    todayKey,
+  });
+  if (!summary) return null;
+  return {
+    summary,
+    rows: buildDonationExportRows({ challenge, participants, profiles, goals, rows: sessions }),
+    todayKey,
   };
 }
 

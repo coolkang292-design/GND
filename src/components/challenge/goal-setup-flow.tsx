@@ -229,6 +229,7 @@ export function GoalSetupFlow({
   justJoined = false,
   requireConsent = false,
   minDetailGoals = 0,
+  singleGoalOk = false,
   scoringVersion = 1,
   busy,
   onSubmit,
@@ -257,6 +258,8 @@ export function GoalSetupFlow({
    * 기본 목표를 합쳐 3개 이상이어야 시작할 수 있다. 0이면 제한 없음(v1 · 시작 후 편집).
    */
   minDetailGoals?: number;
+  /** 기부 챌린지 — 목표 1개로도 참가한다. 최종 확인의 "3개 이상" 안내를 뺀다 (0165) */
+  singleGoalOk?: boolean;
   /** 이 챌린지의 점수·동점 규칙 버전 — 최종 확인 화면의 설명이 버전을 따른다 (1=기존, 2=랭킹 v2) */
   scoringVersion?: number;
   busy: boolean;
@@ -1209,6 +1212,7 @@ export function GoalSetupFlow({
           endDate={endDate}
           photoRequired={photoRequired}
           scoringVersion={scoringVersion}
+          singleGoalOk={singleGoalOk}
           weeklyDays={finalDrafts.plannedDays}
           agreed={agreed}
           onAgreedChange={setAgreed}

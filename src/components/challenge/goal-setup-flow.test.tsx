@@ -604,6 +604,17 @@ describe("최종 확인 · 동의 (2026-11-11) — 규칙을 읽고 동의해야
     expect(text).toContain("3개 이상"); // v2는 목표 3개 이상이 시작 조건이다
   });
 
+  it("기부 챌린지는 목표 1개로 끝까지 참가하고, '3개 이상'이라고 말하지 않는다 (0165)", () => {
+    const { onSubmit } = renderFlow({ requireConsent: true, scoringVersion: 2, singleGoalOk: true });
+    fireEvent.click(next());
+    const text = screen.getByTestId("goal-consent-step").textContent ?? "";
+    expect(text).toContain("시작 전까지는 목표를 바꿀 수 있어요");
+    expect(text).not.toContain("3개 이상");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(join());
+    expect(onSubmit.mock.calls[0][0].goals).toHaveLength(1);
+  });
+
   it("옛 규칙(v1) 챌린지는 옛 동점 순서를 설명한다 — 진행 중인 경기에 새 규칙을 말하면 거짓이다", () => {
     renderFlow({ requireConsent: true, scoringVersion: 1 });
     fireEvent.click(next());

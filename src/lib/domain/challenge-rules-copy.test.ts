@@ -239,4 +239,10 @@ describe("진행 중 / 최종 발표 단계 안내 — 활동 점수는 진행 �
     const stages = stageGuide(1);
     expect(stages.map((x) => x.text).join(" ")).not.toContain("활동 점수");
   });
+
+  it("목표 1개로 참가하는 방에서는 3개 이상이라고 말하지 않는다", () => {
+    const input = { photoRequired: true, startDate: "2027-01-01", scoringVersion: 2 };
+    expect(mustKnow(input).join()).toContain("3개 이상");
+    expect(mustKnow({ ...input, singleGoalOk: true }).join()).not.toContain("3개 이상");
+  });
 });

@@ -22,6 +22,7 @@ export type CreatorHomeActivity = {
 type HomeChallenge = Pick<
   Challenge,
   "id" | "name" | "status" | "start_date" | "end_date" | "invite_code" | "recruit_image_url" | "recruit_note"
+  | "donation_enabled"
 >;
 
 function countDelta(n: number | null, unit: string): KpiDelta | null {
@@ -184,6 +185,15 @@ export function CreatorHome({
           className={`${card} flex min-h-12 items-center justify-center gap-2 px-3 text-[14.5px] font-bold`}
         >
           <Icon name="ranking" size={18} className="text-accent" /> 성과 리포트 보기
+          <Icon name="chevron" size={16} className="ml-auto text-muted" />
+        </Link>
+      )}
+      {challenge.donation_enabled && (
+        <Link
+          href={`${base}/donation`}
+          className={`${card} flex min-h-12 items-center justify-center gap-2 px-3 text-[14.5px] font-bold`}
+        >
+          <Icon name="heart" size={18} className="text-accent" /> 기부 현황·내보내기
           <Icon name="chevron" size={16} className="ml-auto text-muted" />
         </Link>
       )}
