@@ -21,14 +21,32 @@ export function RestSoundNotice() {
     getRestCountdownAudioStatus,
     () => "idle" as const,
   );
-  if (status !== "blocked") return null;
+  if (status === "starting") {
+    return (
+      <p
+        role="status"
+        className="mt-2.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-card-sm border border-line bg-surface-2 text-[12.5px] font-extrabold text-muted"
+      >
+        <span aria-hidden>🔈</span> 소리 켜는 중…
+      </p>
+    );
+  }
+  if (status !== "blocked" && status !== "failed") return null;
   return (
-    <button
-      type="button"
-      onClick={turnOnRestCountdownAudio}
-      className="mt-2.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-card-sm border border-warn/60 bg-surface-2 text-[12.5px] font-extrabold text-warn"
-    >
-      <span aria-hidden>🔇</span> 눌러서 소리 켜기
-    </button>
+    <div className="mt-2.5">
+      <button
+        type="button"
+        onClick={turnOnRestCountdownAudio}
+        className="flex h-10 w-full items-center justify-center gap-1.5 rounded-card-sm border border-warn/60 bg-surface-2 text-[12.5px] font-extrabold text-warn active:bg-surface-3"
+      >
+        <span aria-hidden>🔇</span>
+        {status === "failed" ? "안 켜졌어요 · 다시 눌러 보기" : "눌러서 소리 켜기"}
+      </button>
+      {status === "failed" && (
+        <p className="mt-1.5 text-center text-[11.5px] text-muted">
+          계속 안 되면 앱을 완전히 닫았다 열어 주세요. 운동 기록은 남아 있어요
+        </p>
+      )}
+    </div>
   );
 }
