@@ -194,6 +194,17 @@ function ChallengeCard({
           >
             <Icon name="trophy" size={24} />
           </span>
+        ) : (section === "setup" || section === "invited") &&
+          !c.recruit_image_url &&
+          c.donation_enabled ? (
+          // 기부 방은 겨루는 방이 아니다 — VS 대신 기부 카드와 같은 하트 (0165)
+          <span
+            aria-hidden
+            data-testid="donation-thumb"
+            className="grid h-14 w-14 place-items-center rounded-[12px] border border-accent/50 bg-accent-weak text-accent"
+          >
+            <Icon name="heart" size={24} />
+          </span>
         ) : (section === "setup" || section === "invited") && !c.recruit_image_url ? (
           // 준비 중은 대결을 앞둔 방이다 — 운동 사진 대신 배틀 그림 (사용자 요청 2026-12-07)
           <BattleThumb team={c.competition_mode === "team"} />

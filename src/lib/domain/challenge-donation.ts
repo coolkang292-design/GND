@@ -131,6 +131,55 @@ export function buildDonationSummary(input: {
   };
 }
 
+export type DonationRankEntry = {
+  userId: string;
+  /** 같은 거리는 같은 순위 (1, 2, 2, 4) */
+  rank: number;
+  km: number;
+  won: number;
+  sharePct: number;
+};
+
+export type DonationRanking = {
+  /** 거리를 보탠 사람만, 많은 순 */
+  entries: DonationRankEntry[];
+  /** 아직 0km인 사람 수 — 이름을 줄 세우지 않는다 */
+  idleCount: number;
+  /** 내 거리. 대상 참가자가 아니면(방장 등) null */
+  mineKm: number | null;
+  /** 바로 위 사람까지 남은 거리. 1위거나 아직 0km면 null */
+  gapKm: number | null;
+};
+
+/** 기부 기여 순위 — 카드·정산표와 같은 거리로 만든다. 꺼진 챌린지는 null */
+export function buildDonationRanking(input: {
+  challenge: DonationChallenge;
+  rows: readonly PeriodSessionRow[];
+  participants: readonly DonationParticipant[];
+  myUserId: string;
+}): DonationRanking | null {
+  const terms = donationTerms(input.challenge);
+  if (!terms) return null;
+  const memberIds = donationMemberIds(input.participants);
+  const { kmOf, totalKm } = donationDistances({ ...input, memberIds });
+  const moved = [...kmOf].filter(([, km]) => km > 0).sort((a, b) => b[1] - a[1]);
+  const entries = moved.map(([userId, km]) => ({
+    userId,
+    rank: moved.findIndex(([, other]) => other === km) + 1,
+    km,
+    won: Math.round(km * terms.perKm),
+    sharePct: (km / totalKm) * 100,
+  }));
+  const mineKm = kmOf.get(input.myUserId) ?? null;
+  const above = mineKm ? moved.filter(([, km]) => km > mineKm).at(-1) : undefined;
+  return {
+    entries,
+    idleCount: memberIds.length - moved.length,
+    mineKm,
+    gapKm: above && mineKm !== null ? round1(above[1] - mineKm) : null,
+  };
+}
+
 /** 하루에 가장 많이 적은 거리 (사람별) */
 function maxDayDistances(
   challenge: DonationChallenge,

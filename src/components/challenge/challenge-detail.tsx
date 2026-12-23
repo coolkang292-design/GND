@@ -17,6 +17,7 @@ import { RaiseGoalSheet } from "@/components/challenge/raise-goal-sheet";
 import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
 import { ConsentRoomCard } from "@/components/challenge/consent/consent-room-card";
 import { BattleReadyCard } from "@/components/challenge/battle/battle-ready-card";
+import { DonationRankingCard } from "@/components/challenge/donation-ranking";
 import { DonationStatusCard } from "@/components/challenge/donation-status-card";
 import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
 import { teamSetupChecks } from "@/lib/domain/team-setup";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/challenge";
 import type { PlanInput } from "@/lib/domain/challenge-report";
 import {
+  buildDonationRanking,
   buildDonationSummary,
   donationTerms,
   type DonationParticipant,
@@ -255,8 +257,11 @@ export function ChallengeDetail({
   const [showMyRecords, setShowMyRecords] = useState(false);
   /** 목표 올리기 시트 (0090) */
   const [raisingGoals, setRaisingGoals] = useState(false);
-  /** 진행 중 상세 탭 — 최종 시안(2026-10-07)은 `랭킹`이 첫 화면이다 */
-  const [activeTab, setActiveTab] = useState<ActiveTab>("ranking");
+  /** 진행 중 상세 탭 — 최종 시안(2026-10-07)은 `랭킹`이 첫 화면이다.
+   *  기부 방은 함께 모으는 방이라 `개요`부터 연다 (사용자 지적 2026-12-23) */
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    challenge.donation_enabled ? "overview" : "ranking",
+  );
   /** 진행 중 `챌린지 랭킹` 하위 화면 — 열려 있으면 처음 고를 지표 */
   const [rankingView, setRankingView] = useState<RankingKey | null>(() =>
     openOverallRanking && challenge.status === "active" && challenge.myStatus === "joined" && challenge.live_ranking ? "overall" : null,
@@ -342,8 +347,10 @@ export function ChallengeDetail({
     사진 히어로 대신 BATTLE READY 카드가 머리가 된다. ⚠️ 사용자 사진이 언제나 이긴다 — 사진을 넣은
     방은 예전처럼 사진 히어로. 초대만 받은 사람·명단이 아직 안 온 경우도 사진 히어로로 내려간다
     (카드는 "나"가 명단에 있어야 그려진다).
+    ⚠️ 기부 방은 겨루는 방이 아니다 — VS 카드를 머리에도 아래에도 그리지 않는다 (사용자 지적 2026-12-23).
   */
   const battleHero =
+    !challenge.donation_enabled &&
     challenge.status === "setup" &&
     !invited &&
     detailsAreCurrent &&
@@ -511,6 +518,20 @@ export function ChallengeDetail({
     />
   );
 
+  const donationRanking =
+    detailsAreCurrent && sessionRows && participants
+      ? buildDonationRanking({ challenge, rows: sessionRows, participants, myUserId: userId })
+      : null;
+  const donationRankingCard = donationRanking && (
+    <DonationRankingCard
+      ranking={donationRanking}
+      members={members}
+      myUserId={userId}
+      ended={challenge.status === "ended"}
+      onProfile={onProfile}
+    />
+  );
+
   // 종료 — 시안(2026-10-07)의 결과 화면이 상세 전체다(머리·히어로 포함).
   // ⚠️ 이 위에 훅을 모두 둔다. 이 아래로 훅을 옮기면 상태에 따라 훅 수가 달라진다.
   if (challenge.status === "ended" && detailsAreCurrent) {
@@ -529,7 +550,12 @@ export function ChallengeDetail({
         onProfileClick={onProfile}
         onDiscover={onDiscover}
         team={teamMode ? team : null}
-        topSlot={donationCard}
+        topSlot={
+          <>
+            {donationCard}
+            {donationRankingCard}
+          </>
+        }
       />
     );
   }
@@ -772,6 +798,7 @@ export function ChallengeDetail({
         !invited &&
         !consentMode &&
         !battleHero &&
+        !challenge.donation_enabled &&
         detailsAreCurrent &&
         myGoals.length > 0 &&
         (!teamMode || team) && (
@@ -1059,6 +1086,7 @@ export function ChallengeDetail({
 
           {activeTab === "overview" && (
           <>
+          {donationRankingCard}
           {/* ── 내 진행 (2026-10-05) ─────────────────────────────
               시안의 `실시간 랭킹` 자리다. ⚠️⚠️ **진행 중에는 순위를 그리지 않는다**
               (사용자 확정 2026-10-05 "진행 중 챌린지는 내 목표·활동을 표시하고, TOP 3는

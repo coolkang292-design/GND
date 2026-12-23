@@ -96,6 +96,53 @@ describe("기부 현황 카드", () => {
     expect(card().queryByText(/사진을 올린/)).toBeNull();
   });
 
+  it("함께 모으는 방이라 겨루기 화면을 안 쓴다 — 일반 방은 그대로다", () => {
+    const goals = [{ id: "g", user_id: "me", goal_type: "workout_days", target_value: 12, qualifier: null, planned_days: 3, unit: "일" }] as unknown as Props["goals"];
+    const members = [{ id: "me", nickname: "나", avatar_url: null }, { id: "b", nickname: "나비", avatar_url: null }] as unknown as Props["members"];
+    // 사진이 없는 방(머리)과 있는 방(아래 카드) 둘 다
+    for (const recruit_image_url of [null, "/x.png"]) {
+      show({ goals, members }, { status: "setup", recruit_image_url, donation_enabled: false });
+      expect(screen.getByLabelText("대결 준비")).toBeTruthy();
+      cleanup();
+      show({ goals, members }, { status: "setup", recruit_image_url });
+      expect(screen.queryByLabelText("대결 준비")).toBeNull();
+      expect(screen.getByRole("heading", { level: 1, name: "함께 달리기" })).toBeTruthy();
+      cleanup();
+    }
+    show({ goals, members });
+    expect(screen.getByRole("heading", { name: "내 진행" })).toBeTruthy(); // 첫 칸이 개요다
+    cleanup();
+    show({ goals, members }, { donation_enabled: false });
+    expect(screen.queryByRole("heading", { name: "내 진행" })).toBeNull();
+  });
+
+  it("기여 순위 — 위 3명과 나만 보이고, 누르면 모두 보인다", () => {
+    const ids = ["b", "c", "d", "e", "me", "idle"];
+    const members = ["host", ...ids].map((id) => ({ id, nickname: `이름-${id}`, avatar_url: null })) as unknown as Props["members"];
+    const participants = [{ user_id: "host", role: "host" as const, status: "joined" }, ...ids.map((user_id) => ({ user_id, role: "member" as const, status: "joined" }))];
+    const sessionRows = [50, 40, 30, 20, 10].map((km, i) => run(ids[i], "2027-01-05T03:00:00Z", km));
+    const onProfile = vi.fn();
+    show({ members, participants, sessionRows, onProfile });
+    const box = within(screen.getByRole("region", { name: "기부 기여 순위" }));
+    const names = () => box.getAllByRole("listitem").map((li) => li.textContent?.match(/이름-\w+?(?=\(|\d)/)?.[0]);
+    expect(names()).toEqual(["이름-b", "이름-c", "이름-d", "이름-me"]);
+    expect(box.getByRole("button", { name: "5위 이름-me 10.0km 1,000원" })).toBeTruthy();
+    expect(box.getByText("10.0km만 더 보태면 바로 위 사람과 같아져요.")).toBeTruthy();
+    expect(box.getByText("아직 시작 전 1명")).toBeTruthy();
+    expect(box.queryByText(/이름-idle|이름-host/)).toBeNull();
+    fireEvent.click(box.getByRole("button", { name: "5명 모두 보기" }));
+    expect(box.getAllByRole("listitem")).toHaveLength(5);
+    fireEvent.click(box.getByRole("button", { name: /^1위/ }));
+    expect(onProfile).toHaveBeenCalledWith(expect.objectContaining({ id: "b" }));
+    cleanup();
+    show({ members, participants, sessionRows }, { status: "ended" });
+    expect(within(screen.getByRole("region", { name: "기부 기여 순위" })).queryByText(/더 보태면/)).toBeNull();
+    cleanup();
+    show({ members, participants, sessionRows }, { donation_enabled: false });
+    fireEvent.click(screen.getByRole("tab", { name: "개요" }));
+    expect(screen.queryByRole("region", { name: "기부 기여 순위" })).toBeNull();
+  });
+
   it("종료 — 결과 화면에도 최종 숫자가 남는다", () => {
     show({}, { status: "ended" });
     expect(screen.getByText("챌린지 결과")).toBeTruthy();

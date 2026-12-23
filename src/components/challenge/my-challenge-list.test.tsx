@@ -67,6 +67,19 @@ describe("MyChallengeList", () => {
     expect(screen.getAllByRole("article")).toHaveLength(5);
   });
 
+  it("준비 중 그림: 일반 방은 VS, 기부 방은 하트, 사진을 넣은 방은 사진 (0165)", () => {
+    renderList([
+      ch({ id: "n", name: "일반" }),
+      ch({ id: "d", name: "기부", donation_enabled: true }),
+      ch({ id: "p", name: "사진", donation_enabled: true, recruit_image_url: "/x.png" }),
+    ]);
+    expect(within(screen.getByRole("button", { name: "일반 열기" })).getByTestId("battle-thumb")).toBeTruthy();
+    const donation = within(screen.getByRole("button", { name: "기부 열기" }));
+    expect(donation.getByTestId("donation-thumb")).toBeTruthy();
+    expect(donation.queryByTestId("battle-thumb")).toBeNull();
+    expect(screen.getByRole("button", { name: "사진 열기" }).querySelector("img")).toBeTruthy();
+  });
+
   it("진행 중 카드: DAY 7 / 28, 대표 버튼은 기록 화면으로 가는 링크", () => {
     renderList(list);
     const card = screen.getByRole("region", { name: "진행 중" });

@@ -3,6 +3,7 @@ import type { PeriodSessionRow } from "@/lib/challenge";
 import type { UserGoal } from "@/lib/types";
 import {
   buildDonationExportRows,
+  buildDonationRanking,
   buildDonationSummary,
   donationTerms,
   formatKm,
@@ -126,6 +127,46 @@ describe("buildDonationSummary", () => {
 
   it("방장에게는 내 기여가 없다", () => {
     expect(summaryOf([run("host", "2027-01-05T03:00:00Z", 5)], { myUserId: "host" }).myKm).toBeNull();
+  });
+});
+
+describe("기부 기여 순위", () => {
+  const people: DonationParticipant[] = [
+    { user_id: "host", role: "host", status: "joined" },
+    ...["a", "b", "c", "d", "e"].map((user_id) => ({ user_id, role: "member" as const, status: "joined" })),
+  ];
+  const at = "2027-01-05T03:00:00Z";
+  const rows = [run("host", at, 90), run("a", at, 5), run("b", at, 20), run("c", at, 5), run("d", at, 2.5)];
+  const rank = (myUserId: string, r = rows) =>
+    buildDonationRanking({ challenge, rows: r, participants: people, myUserId })!;
+
+  it("많이 보탠 순서 · 같은 거리는 같은 순위 · 방장은 빠지고 0km는 인원만", () => {
+    const r = rank("d");
+    expect(r.entries.map((e) => [e.userId, e.rank])).toEqual([["b", 1], ["a", 2], ["c", 2], ["d", 4]]);
+    expect(r.entries.map((e) => e.won)).toEqual([2000, 500, 500, 250]);
+    expect(r.idleCount).toBe(1);
+  });
+
+  it("거리·금액·비율을 더하면 카드의 합계가 된다", () => {
+    const { entries } = rank("a");
+    const s = summaryOf(rows, { participants: people });
+    expect(s.totalKm).toBe(32.5);
+    expect(entries.reduce((n, e) => n + e.km, 0)).toBeCloseTo(s.totalKm);
+    expect(entries.reduce((n, e) => n + e.won, 0)).toBe(s.estimatedWon);
+    expect(entries.reduce((n, e) => n + e.sharePct, 0)).toBeCloseTo(100);
+  });
+
+  it("바로 위 사람까지 남은 거리 — 동점인 사람은 위가 아니다", () => {
+    expect(rank("d").gapKm).toBe(2.5);
+    expect(rank("a").gapKm).toBe(15);
+    expect(rank("b").gapKm).toBeNull(); // 1위
+    expect(rank("e")).toMatchObject({ mineKm: 0, gapKm: null });
+    expect(rank("host")).toMatchObject({ mineKm: null, gapKm: null });
+  });
+
+  it("기록이 없으면 빈 순위, 꺼진 방이면 null", () => {
+    expect(rank("a", [])).toEqual({ entries: [], idleCount: 5, mineKm: 0, gapKm: null });
+    expect(buildDonationRanking({ challenge: { ...challenge, donation_enabled: false }, rows, participants: people, myUserId: "a" })).toBeNull();
   });
 });
 
