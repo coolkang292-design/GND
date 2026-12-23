@@ -10,6 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 type State = AudioContextState | "interrupted";
 
+/** 스크롤하다 뗀 손가락이면 false — 사파리가 실제로 알려 주는 값이다 */
+const userActivation = {
+  get isActive() {
+    return device.touching;
+  },
+};
+
 const device = { touching: false, made: [] as FakeContext[], heard: 0 };
 
 class FakeContext {
@@ -33,6 +40,7 @@ class FakeContext {
     }
     return Promise.resolve();
   });
+  suspend = vi.fn(() => Promise.resolve());
   close = vi.fn(() => {
     this.state = "closed";
     this.alive = false;
@@ -75,7 +83,7 @@ async function touch(fn: () => void) {
 async function startedWorkout() {
   const audio = await load();
   await touch(() => audio.prepareRestCountdownAudio());
-  await vi.advanceTimersByTimeAsync(2_000);
+  await vi.advanceTimersByTimeAsync(4_000);
   audio.playRestCountdownBeep(BEEP);
   expect(device.heard).toBe(1);
   expect(audio.getRestCountdownAudioStatus()).toBe("ok");
@@ -90,7 +98,10 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     device.touching = false;
     device.made = [];
     device.heard = 0;
-    vi.stubGlobal("window", { AudioContext: FakeContext });
+    vi.stubGlobal("window", {
+      AudioContext: FakeContext,
+      navigator: { userActivation },
+    });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -103,7 +114,7 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     device.made[0].alive = false;
 
     audio.recoverRestCountdownAudio();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(audio.getRestCountdownAudioStatus()).toBe("blocked");
   });
@@ -113,10 +124,10 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     device.made[0].state = "interrupted";
     device.made[0].alive = false;
     audio.recoverRestCountdownAudio();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     await touch(() => audio.rearmRestCountdownAudio());
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     audio.playRestCountdownBeep(BEEP);
 
     expect(device.heard).toBe(1);
@@ -128,11 +139,11 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     device.made[0].alive = false; // state는 그대로 running
 
     audio.recoverRestCountdownAudio();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     expect(audio.getRestCountdownAudioStatus()).toBe("blocked");
 
     await touch(() => audio.rearmRestCountdownAudio());
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     audio.playRestCountdownBeep(BEEP);
 
     expect(device.heard).toBe(1);
@@ -145,7 +156,7 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     audio.recoverRestCountdownAudio(); // 장치는 멀쩡하다
 
     audio.rearmRestCountdownAudio(); // touching=false → 새 장치가 안 켜진다
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     audio.playRestCountdownBeep(BEEP);
 
     expect(device.heard).toBe(1);
@@ -157,7 +168,7 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     const audio = await startedWorkout();
     audio.recoverRestCountdownAudio();
     await touch(() => audio.rearmRestCountdownAudio());
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
     const made = device.made.length;
 
     for (let i = 0; i < 5; i += 1) {
@@ -173,7 +184,7 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     device.made[0].alive = false;
 
     audio.playRestCountdownBeep(BEEP);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(audio.getRestCountdownAudioStatus()).toBe("blocked");
   });
@@ -203,11 +214,106 @@ describe("앱에 돌아온 뒤 비프음 복구", () => {
     const audio = await startedWorkout();
     device.made[0].alive = false;
     audio.recoverRestCountdownAudio();
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     await touch(() => audio.turnOnRestCountdownAudio());
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(4_000);
 
     expect(device.heard).toBe(1);
+  });
+
+  /**
+   * 2026-12-23 실기기(아이폰 홈 화면 앱) — 버튼이 떴지만 눌러도 안 켜졌다.
+   *
+   * 아이폰은 한 앱의 소리 장치들이 **스피커 선 하나를 같이 쓴다**(WebKit
+   * SharedAudioDestination). 선이 끊기면 옛 장치가 열려 있는 한 새 장치도 끊긴 선에
+   * 붙는다. **마지막 장치까지 닫혀야** 선이 새로 이어진다.
+   */
+  describe("스피커 선이 끊긴 아이폰", () => {
+    let broken = false;
+    const session = { type: "auto" };
+    class SharedLineContext extends FakeContext {
+      resume = vi.fn(() => {
+        if (!device.touching && this.state !== "running") {
+          return Promise.reject(new Error("needs touch"));
+        }
+        const others = device.made.some((c) => c !== this && c.state !== "closed");
+        if (!others && this !== device.made[0]) broken = false;
+        this.state = "running";
+        if (!broken && !this.alive) this.start();
+        return Promise.resolve();
+      });
+      start() {
+        this.alive = true;
+      }
+    }
+    async function brokenAfterReturn() {
+      broken = false;
+      session.type = "auto";
+      vi.stubGlobal("window", {
+        AudioContext: SharedLineContext,
+        navigator: { audioSession: session, userActivation },
+      });
+      const audio = await startedWorkout();
+      broken = true;
+      device.made[0].alive = false;
+      audio.recoverRestCountdownAudio();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(audio.getRestCountdownAudioStatus()).toBe("blocked");
+      return audio;
+    }
+
+    it("화면을 만지면 옛 장치를 먼저 닫고 새로 이어 다시 울린다", async () => {
+      const audio = await brokenAfterReturn();
+      await touch(() => audio.rearmRestCountdownAudio());
+      await vi.advanceTimersByTimeAsync(4_000);
+      audio.playRestCountdownBeep(BEEP);
+      expect(device.heard).toBe(1);
+      expect(audio.getRestCountdownAudioStatus()).toBe("ok");
+      expect(session.type).toBe("transient"); // 음악을 끊지 않는 설정으로 돌아와 있다
+    });
+
+    it("버튼을 누르면 켜는 중을 보이고, 켜지면 들려준다", async () => {
+      const audio = await brokenAfterReturn();
+      await touch(() => {
+        audio.rearmRestCountdownAudio(); // 손을 떼는 순간(touchend)
+        audio.turnOnRestCountdownAudio(); // 이어서 오는 click
+      });
+      expect(audio.getRestCountdownAudioStatus()).toBe("starting");
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(audio.getRestCountdownAudioStatus()).toBe("ok");
+      expect(device.heard).toBe(1);
+      expect(device.made).toHaveLength(2);
+    });
+
+    it("끝내 안 켜지면 '실패'로 알리고, 다시 누를 수 있다", async () => {
+      const audio = await brokenAfterReturn();
+      audio.turnOnRestCountdownAudio(); // 켜지지 않는 터치
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(audio.getRestCountdownAudioStatus()).toBe("failed");
+
+      await touch(() => audio.turnOnRestCountdownAudio());
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(audio.getRestCountdownAudioStatus()).toBe("ok");
+    });
+  });
+
+  it("돌아온 뒤 장치를 껐다 켜면 손대지 않아도 살아나는 경우를 살린다", async () => {
+    const audio = await startedWorkout();
+    const context = device.made[0];
+    context.alive = false; // running인데 시계가 멈췄다 (WebKit 263627)
+    context.suspend = vi.fn(() => {
+      context.state = "suspended";
+      return Promise.resolve();
+    });
+    context.resume = vi.fn(() => {
+      if (context.state === "suspended") context.alive = true;
+      context.state = "running";
+      return Promise.resolve();
+    });
+    audio.recoverRestCountdownAudio();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(audio.getRestCountdownAudioStatus()).toBe("ok");
+    expect(device.made).toHaveLength(1);
   });
 });

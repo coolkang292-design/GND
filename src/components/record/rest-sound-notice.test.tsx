@@ -28,6 +28,12 @@ it("소리가 막혔을 때만 보이고, 누르면 켠다", () => {
   become("blocked");
   fireEvent.click(screen.getByRole("button", { name: /눌러서 소리 켜기/ }));
   expect(audio.turnOn).toHaveBeenCalledOnce();
+  become("starting");
+  expect(screen.getByRole("status").textContent).toContain("소리 켜는 중");
+  expect(screen.queryByRole("button")).toBeNull();
+  become("failed");
+  expect(screen.getByRole("button", { name: /다시 눌러 보기/ })).toBeTruthy();
+  expect(screen.getByText(/완전히 닫았다/)).toBeTruthy();
   become("ok");
   expect(screen.queryByRole("button")).toBeNull();
 });
