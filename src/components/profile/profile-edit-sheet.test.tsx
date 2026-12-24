@@ -93,6 +93,20 @@ describe("프로필 편집 시트 — 온보딩에서 뺀 값을 바꾸는 유�
     expect(previewSrc()).toBe("/characters/female/avatar/evolution_avatar_03.webp");
   });
 
+  it("체형을 바꾸면 고른 캐릭터는 그대로고, 캐릭터를 바꿔도 체형이 남는다 (0167)", async () => {
+    await open();
+    await waitFor(() => expect(previewSrc()).toBe("/characters/avatar/evolution_avatar_03.webp"));
+    expect(screen.getByRole("radio", { name: "마른 몸" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "통통한 몸" }));
+    expect(previewSrc()).toBe("/characters/heavy/avatar/evolution_avatar_03.webp");
+    fireEvent.click(screen.getByRole("radio", { name: "하루" }));
+    expect(previewSrc()).toBe("/characters/female-heavy/avatar/evolution_avatar_03.webp");
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(mocks.upsertMyProfile).toHaveBeenCalledWith(expect.objectContaining({ character_variant: "female_heavy" })),
+    );
+  });
+
   it("이모지 고르기가 없다 — 밖에서 안 보이는 선택지라서 (부정 확인)", async () => {
     await open();
     expect(screen.queryByText("또는 이모지로")).toBeNull();

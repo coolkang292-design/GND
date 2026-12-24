@@ -41,7 +41,7 @@ function stubCharacterFaces(unknownEven: boolean) {
     const data = ids
       .map((id) => ({ id, i: id === "me" ? 0 : Number(id.slice(1)) }))
       .filter(({ i }) => !(unknownEven && i > 0 && i % 2 === 0))
-      .map(({ id, i }) => ({ user_id: id, stage: (i % 7) + 1, variant: i % 3 === 1 ? "female" : "male" }));
+      .map(({ id, i }) => ({ user_id: id, stage: (i % 7) + 1, variant: ["male", "female", "male_heavy", "female_heavy"][i % 4] }));
     return Promise.resolve({ data, error: null });
   };
   client.__qaPatched = true;

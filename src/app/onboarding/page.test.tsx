@@ -290,6 +290,19 @@ describe("OnboardingPage 처음 온 손님 — 5단계 (신원 없음)", () => {
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/record"));
   });
 
+  it("STEP 04 — 통통한 몸에서 시작하기를 고르면 캐릭터와 함께 저장한다 (0167)", async () => {
+    await renderToTogether();
+    fireEvent.click(screen.getByRole("button", { name: /혼자 먼저 시작하기/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "나의 캐릭터 선택하기" }));
+    expect(screen.getByRole("radio", { name: "마른 몸" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "통통한 몸" }));
+    fireEvent.click(screen.getByRole("radio", { name: /하루/ }));
+    expect(screen.getByRole("radio", { name: "통통한 몸" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /이 캐릭터로 시작하기/ }));
+
+    await waitFor(() => expect(mocks.updateMyCharacter).toHaveBeenCalledWith("fresh-user", "female_heavy"));
+  });
+
   it("STEP 04 — 「나중에 선택하기」는 저장하지 않고 고른 곳(챌린지 참여 → 챌린지 탭)으로 간다", async () => {
     await renderToTogether();
     fireEvent.click(screen.getByRole("button", { name: /챌린지 참여하기/ }));

@@ -2,7 +2,7 @@
 
 import { CharacterImage } from "@/components/character-image";
 import { useCharacterFace } from "@/lib/character-faces";
-import { characterSrc } from "@/lib/domain/character-variant";
+import { characterSrc, characterVariantFromSrc } from "@/lib/domain/character-variant";
 import { progressBadgeText, type ProgressEvent } from "@/lib/domain/progress-event";
 
 /**
@@ -14,7 +14,7 @@ import { progressBadgeText, type ProgressEvent } from "@/lib/domain/progress-eve
  *
  * ⚠️ 그림은 **오른 뒤 단계**(`event.stage`)의 캐릭터다. 지금 단계가 아니다 — 그날의 사건을 보여 주는 기록이라
  *    그 사람이 나중에 더 진화해도 이 카드의 그림은 바뀌지 않는다.
- * ⚠️ 외형(남/여)은 그 사람의 캐릭터 얼굴 경로로 안다(`useCharacterFace`, 다른 아바타와 같은 한 번의 묶음 조회).
+ * ⚠️ 외형(캐릭터·체형)은 그 사람의 캐릭터 얼굴 경로로 안다(`useCharacterFace`, 다른 아바타와 같은 한 번의 묶음 조회).
  *    모르면 기본(남성) 그림이고, 그림 파일이 없으면 `CharacterImage`가 기본 캐릭터로 되돌린다.
  */
 export function ProgressBadge({
@@ -25,7 +25,7 @@ export function ProgressBadge({
   userId: string | null | undefined;
 }) {
   const face = useCharacterFace(userId);
-  const charVariant = face?.includes("/characters/female/") ? "female" : "male";
+  const charVariant = characterVariantFromSrc(face);
   const src = characterSrc(`/characters/char-${event.stage}.png`, charVariant);
   const text = progressBadgeText(event);
   return (

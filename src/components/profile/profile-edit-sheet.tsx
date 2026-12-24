@@ -7,6 +7,7 @@ import {
   DEFAULT_WEEKLY_GOAL,
   clampWeeklyGoal,
 } from "@/lib/domain/avatars";
+import { CharacterBodyPicker } from "@/components/character-body-picker";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { getCharacterStage, refreshCharacterFace } from "@/lib/character-faces";
 import { getMyProfile, upsertMyProfile } from "@/lib/crew";
@@ -23,10 +24,13 @@ import { Icon } from "@/components/ui/icon";
 import { PrivacyHint } from "@/components/privacy/privacy-hint";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import {
+  CHARACTER_BASES,
   CHARACTER_NAMES,
-  CHARACTER_VARIANTS,
+  characterBase,
+  characterBody,
   evolutionAvatarSrc,
   normalizeCharacterVariant,
+  toCharacterVariant,
   type CharacterVariant,
 } from "@/lib/character-variant";
 
@@ -327,8 +331,8 @@ export function ProfileEditSheet({
             캐릭터
           </p>
           <div role="radiogroup" aria-labelledby="profile-character-label" className="grid grid-cols-2 gap-2">
-            {CHARACTER_VARIANTS.map((v) => {
-              const selected = v === variant;
+            {CHARACTER_BASES.map((v) => {
+              const selected = v === characterBase(variant);
               return (
                 <button
                   key={v}
@@ -336,7 +340,7 @@ export function ProfileEditSheet({
                   role="radio"
                   aria-checked={selected}
                   onClick={() => {
-                    setVariant(v);
+                    setVariant(toCharacterVariant(v, characterBody(variant)));
                     setDone(false);
                   }}
                   className={`rounded-card-sm border px-4 py-2.5 text-[14px] font-bold ${
@@ -348,6 +352,15 @@ export function ProfileEditSheet({
               );
             })}
           </div>
+          {/* 시작 체형 (0167). 단계·XP는 그대로고 그림만 바뀐다 */}
+          <CharacterBodyPicker
+            className="mt-2"
+            variant={variant}
+            onChange={(v) => {
+              setVariant(v);
+              setDone(false);
+            }}
+          />
 
           <p className="mt-4 mb-2 text-[11px] font-bold text-muted">닉네임</p>
           <input

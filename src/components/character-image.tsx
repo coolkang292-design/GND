@@ -2,10 +2,11 @@
 
 import Image, { type ImageProps } from "next/image";
 import { useState } from "react";
+import { defaultCharacterPath } from "@/lib/domain/character-variant";
 
-/** 여성 경로 → 기본(남성) 경로. 외형이 male이거나 이미 기본이면 그대로다. */
+/** 외형별 경로 → 기본(마른 무쇠) 경로. 이미 기본이면 그대로다. */
 export function defaultCharacterSrc(src: string): string {
-  return src.replace("/characters/female/", "/characters/");
+  return defaultCharacterPath(src);
 }
 
 /**

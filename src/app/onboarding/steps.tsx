@@ -3,15 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { CharacterBodyPicker } from "@/components/character-body-picker";
 import { CharacterImage } from "@/components/character-image";
 import { LimeCta, ProviderButton } from "@/components/brand/entry";
 import { GoogleBlockedNote } from "@/components/auth/usable-providers";
 import {
+  CHARACTER_BASES,
   CHARACTER_NAMES,
-  CHARACTER_VARIANTS,
+  characterBase,
+  characterBody,
   characterSrc,
   evolutionAvatarSrc,
   type CharacterVariant,
+  toCharacterVariant,
 } from "@/lib/character-variant";
 import {
   EVOLUTION_STEP_COPY,
@@ -318,35 +322,41 @@ export function EvolutionStep({
       <StepTitle lines={C.title} />
 
       {choosing ? (
-        <div role="radiogroup" aria-label="캐릭터 고르기" className="mt-6 grid grid-cols-2 gap-3">
-          {CHARACTER_VARIANTS.map((v) => {
-            const selected = v === variant;
-            return (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => onVariantChange(v)}
-                className={`flex flex-col items-center rounded-2xl border px-3 pb-3 pt-2 transition-colors ${
-                  selected ? "border-accent bg-surface" : "border-line-strong bg-surface/70 opacity-80"
-                }`}
-              >
-                <CharacterImage
-                  src={characterSrc("/characters/char-1.png", v)}
-                  alt={`${CHARACTER_NAMES[v]} 캐릭터`}
-                  width={90}
-                  height={120}
-                  sizes="90px"
-                  className="rounded-card-sm object-cover"
-                />
-                <span className={`mt-2 text-[14px] font-extrabold ${selected ? "text-accent" : "text-text"}`}>
-                  {CHARACTER_NAMES[v]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div role="radiogroup" aria-label="캐릭터 고르기" className="mt-6 grid grid-cols-2 gap-3">
+            {CHARACTER_BASES.map((v) => {
+              const selected = v === characterBase(variant);
+              // 두 칸 모두 지금 고른 체형으로 그린다 — 체형을 바꾸면 그림이 바로 바뀐다
+              const look = toCharacterVariant(v, characterBody(variant));
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => onVariantChange(look)}
+                  className={`flex flex-col items-center rounded-2xl border px-3 pb-3 pt-2 transition-colors ${
+                    selected ? "border-accent bg-surface" : "border-line-strong bg-surface/70 opacity-80"
+                  }`}
+                >
+                  <CharacterImage
+                    src={characterSrc("/characters/char-1.png", look)}
+                    alt={`${CHARACTER_NAMES[v]} 캐릭터`}
+                    width={90}
+                    height={120}
+                    sizes="90px"
+                    className="rounded-card-sm object-cover"
+                  />
+                  <span className={`mt-2 text-[14px] font-extrabold ${selected ? "text-accent" : "text-text"}`}>
+                    {CHARACTER_NAMES[v]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-5 mb-2 text-[13px] font-bold text-muted">{C.body}</p>
+          <CharacterBodyPicker variant={variant} onChange={onVariantChange} />
+        </>
       ) : (
         <div aria-hidden className="mt-8 flex items-end justify-between gap-1">
           {EVOLUTION_SHOWCASE.map((stage, i) => {

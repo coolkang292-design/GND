@@ -7,11 +7,16 @@ import {
 } from "@/lib/domain/character-variant";
 
 export {
+  CHARACTER_BASES,
+  CHARACTER_BODIES,
+  CHARACTER_BODY_NAMES,
   CHARACTER_NAMES,
-  CHARACTER_VARIANTS,
+  characterBase,
+  characterBody,
   characterSrc,
   evolutionAvatarSrc,
   normalizeCharacterVariant,
+  toCharacterVariant,
   type CharacterVariant,
 } from "@/lib/domain/character-variant";
 
