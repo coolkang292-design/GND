@@ -25,10 +25,19 @@ export const CHARACTER_NAMES: Record<CharacterBase, string> = {
   female: "하루",
 };
 
-/** 시작 체형 이름. 놀리는 말로 들리지 않게 "통통한 몸"이라고 쓴다. */
+/**
+ * 시작 체형 이름 — 권투 체급으로 부른다 (2026-12-24 사용자 요청 "섹시하게").
+ * 몸을 평가하는 말(마른·뚱뚱한)을 화면에 쓰지 않는다. 뜻은 그림과 아래 한 줄이 알려 준다.
+ */
 export const CHARACTER_BODY_NAMES: Record<CharacterBody, string> = {
-  slim: "마른 몸",
-  heavy: "통통한 몸",
+  slim: "라이트급",
+  heavy: "헤비급",
+};
+
+/** 체급 아래 한 줄 — 무엇을 하러 가는 몸인지 */
+export const CHARACTER_BODY_LINES: Record<CharacterBody, string> = {
+  slim: "가볍게 등장, 근육을 채운다",
+  heavy: "묵직하게 등장, 근육만 남긴다",
 };
 
 /** 외형별 그림 폴더 (`/characters/` 아래). 마른 무쇠는 폴더 없이 바로 있다. */
