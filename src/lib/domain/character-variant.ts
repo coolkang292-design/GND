@@ -36,8 +36,8 @@ export const CHARACTER_BODY_NAMES: Record<CharacterBody, string> = {
 
 /** 체급 아래 한 줄 — 무엇을 하러 가는 몸인지 */
 export const CHARACTER_BODY_LINES: Record<CharacterBody, string> = {
-  slim: "가볍게 등장, 근육을 채운다",
-  heavy: "묵직하게 등장, 근육만 남긴다",
+  slim: "근육을 채운다",
+  heavy: "근육만 남긴다",
 };
 
 /** 외형별 그림 폴더 (`/characters/` 아래). 마른 무쇠는 폴더 없이 바로 있다. */
