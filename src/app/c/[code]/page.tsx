@@ -63,6 +63,8 @@ export async function generateMetadata({
   const share = challengeShareMeta({
     challengeName: challenge?.name,
     inviterNickname: inviter,
+    startDate: challenge?.startDate,
+    endDate: challenge?.endDate,
   });
 
   return {

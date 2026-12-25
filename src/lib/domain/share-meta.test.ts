@@ -63,6 +63,22 @@ describe("challengeShareMeta", () => {
     expect(meta.title.startsWith("아주아주아주아주아주아주")).toBe(true);
   });
 
+  it("그 방의 실제 기간을 말한다 — 31일 방을 4주라고 하지 않는다", () => {
+    const d = challengeShareMeta({ startDate: "2027-01-01", endDate: "2027-01-31" }).description;
+    expect(d).toContain("1월 1일 ~ 1월 31일, 31일 동안");
+    expect(d).not.toContain("4주");
+    expect(challengeShareMeta({ startDate: "2026-12-28", endDate: "2027-01-10" }).description).toContain(
+      "12월 28일 ~ 1월 10일, 14일 동안",
+    );
+  });
+
+  it("날짜를 못 읽으면 기간을 지어내지 않는다", () => {
+    for (const p of [{}, { startDate: "2027-01-01" }, { startDate: "2027-01-31", endDate: "2027-01-01" }, { startDate: "x", endDate: "y" }]) {
+      const d = challengeShareMeta(p).description;
+      expect(d).toBe("친구와 목표를 걸고 같이 운동해요 💪 링크를 누르면 바로 참여돼요.");
+    }
+  });
+
   it("챌린지 카드 그림을 쓴다", () => {
     expect(challengeShareMeta({}).image).toBe(OG_IMAGES.challenge);
   });

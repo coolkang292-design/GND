@@ -15,6 +15,8 @@
  *    값을 **조회**하는 것은 `lib/share-lookup.ts`(서버 전용)가 한다.
  */
 
+import { formatMonthDay, inclusiveDays } from "./challenge-time";
+
 /**
  * 카드 그림 — **사용자가 만든 디자인 원본**을 `public/og/`에 넣은 것이다
  * (2026-09-20). 원본 폴더는 다른 디자인 원본과 같이 `.gitignore` 대상이고,
@@ -88,6 +90,19 @@ function cleanChallengeName(raw: string | null | undefined): string | null {
 }
 
 /**
+ * 그 방의 실제 기간 — 예: `1월 1일 ~ 1월 31일, 31일 동안 `.
+ *
+ * ⚠️ 기간을 문구에 박지 마라. 예전에는 모든 방이 "4주"라고 말해서 31일짜리 방도
+ *    4주로 소개됐다(2026-12-25). 날짜를 못 읽으면 **기간을 말하지 않는다.**
+ */
+function periodPhrase(start?: string | null, end?: string | null): string {
+  if (!start || !end) return "";
+  const days = inclusiveDays(start, end);
+  if (!Number.isFinite(days) || days < 1) return "";
+  return `${formatMonthDay(start)} ~ ${formatMonthDay(end)}, ${days}일 동안 `;
+}
+
+/**
  * 챌린지 초대 카드 (`/c/[code]`).
  *
  * 넷 중 어느 조합이 와도 **문장이 된다.** 조회가 실패해도(둘 다 null) 카드가
@@ -97,6 +112,8 @@ function cleanChallengeName(raw: string | null | undefined): string | null {
 export function challengeShareMeta(input: {
   challengeName?: string | null;
   inviterNickname?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
 }): ShareMeta {
   const name = cleanChallengeName(input.challengeName);
   const who = cleanNickname(input.inviterNickname);
@@ -112,8 +129,7 @@ export function challengeShareMeta(input: {
 
   return {
     title,
-    description:
-      "링크를 누르면 바로 참여돼요. 친구와 목표를 걸고 4주 같이 운동해요 💪",
+    description: `${periodPhrase(input.startDate, input.endDate)}친구와 목표를 걸고 같이 운동해요 💪 링크를 누르면 바로 참여돼요.`,
     image: OG_IMAGES.challenge,
   };
 }
