@@ -28,6 +28,7 @@ import {
   linkProvider,
   signInWithProvider,
   takeAuthIntent,
+  takeAuthProvider,
 } from "./identity";
 
 /** Map으로 받친 가짜 저장소 — 이 파일은 jsdom이 아니라 localStorage가 없다 */
@@ -167,6 +168,8 @@ describe("auth intent — 돌아왔을 때 갈 곳", () => {
     await signInWithProvider("kakao");
     expect(takeAuthIntent()).toBe("signin");
     expect(takeAuthIntent()).toBeNull();
+    expect(takeAuthProvider()).toBe("kakao");
+    expect(takeAuthProvider()).toBeNull();
     expect(store.size).toBe(0);
   });
 

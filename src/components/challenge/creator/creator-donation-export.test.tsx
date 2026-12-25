@@ -29,6 +29,13 @@ describe("방장 기부 정산 화면", () => {
     expect(screen.getAllByText("확인 필요")).toHaveLength(1);
     expect(screen.getByText(/50km 이상 적은 참가자가 1명/)).toBeTruthy();
     expect(screen.getByText("7,050원")).toBeTruthy();
+    expect(screen.getByText("공동 목표 달성률")).toBeTruthy();
+  });
+
+  it("목표를 안 정한 방은 달성률을 말하지 않는다 (0168)", () => {
+    render(<CreatorDonationExport challenge={challenge} summary={{ ...summary, goalKm: null, goalRatePct: null }} rows={[row("가람", 60, 52)]} todayKey="2027-01-10" />);
+    expect(screen.queryByText("공동 목표 달성률")).toBeNull();
+    expect(screen.getByText("7,050원")).toBeTruthy();
   });
 
   it("파일에는 한글이 안 깨지는 표시와 화면과 같은 합계가 들어간다", async () => {

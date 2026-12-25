@@ -29,7 +29,8 @@ type DonationChallenge = DonationFields & Pick<Challenge, "start_date" | "end_da
 export type DonationParticipant = { user_id: string; role: "host" | "member"; status: string };
 
 /** perKm이 null이면 기부 없는 공동 목표 방이다 — 금액을 말하지 않는다 */
-export type DonationTerms = { perKm: number | null; goalKm: number; sponsor: string | null };
+/** goalKm이 null이면 목표 없이 모은 거리만 보여 주는 방이다 (0168) — 목표·남은 거리·달성률을 말하지 않는다 */
+export type DonationTerms = { perKm: number | null; goalKm: number | null; sponsor: string | null };
 
 export type DonationSummary = {
   totalKm: number;
@@ -38,9 +39,10 @@ export type DonationSummary = {
   /** 기부 방이 아니면 null */
   estimatedWon: number | null;
   participantCount: number;
-  goalKm: number;
-  /** 100을 넘을 수 있다. 버림이다 — 99.6%를 "100% 달성"이라고 하지 않는다 */
-  goalRatePct: number;
+  /** 목표 없는 방이면 null (0168) */
+  goalKm: number | null;
+  /** 100을 넘을 수 있다. 버림이다 — 99.6%를 "100% 달성"이라고 하지 않는다. 목표가 없으면 null */
+  goalRatePct: number | null;
   /** 내가 대상 참가자가 아니면(방장 등) null */
   myKm: number | null;
   mySharePct: number;
@@ -83,7 +85,8 @@ export function donationTerms(challenge: DonationFields): DonationTerms | null {
   if (!isTogetherChallenge(challenge)) return null;
   return {
     perKm: challenge.donation_enabled ? (challenge.donation_per_km ?? 100) : null,
-    goalKm: Number(challenge.community_goal_km ?? 2000),
+    // ⚠️ 없는 목표를 2000으로 지어내지 않는다 — NULL은 "정하지 않음"이다 (0168)
+    goalKm: challenge.community_goal_km == null ? null : Number(challenge.community_goal_km),
     sponsor: challenge.donation_sponsor ?? null,
   };
 }
@@ -139,7 +142,7 @@ export function buildDonationSummary(input: {
     estimatedWon: terms.perKm === null ? null : Math.round(totalKm * terms.perKm),
     participantCount: memberIds.length,
     goalKm: terms.goalKm,
-    goalRatePct: terms.goalKm > 0 ? Math.floor((totalKm / terms.goalKm) * 100 + 1e-9) : 0,
+    goalRatePct: terms.goalKm ? Math.floor((totalKm / terms.goalKm) * 100 + 1e-9) : null,
     myKm,
     mySharePct: myKm !== null && totalKm > 0 ? (myKm / totalKm) * 100 : 0,
   };

@@ -9,6 +9,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useHoldSetupGuide } from "@/lib/guide-hold";
+import { goUrl } from "@/lib/url-state";
+
 import { InstallGate, OPEN_INSTALL_GUIDE_EVENT } from "./install-gate";
 
 /**
@@ -41,6 +44,13 @@ vi.mock("@/lib/identity", () => ({
     if (identity.fail) throw new Error("판단 불가");
     return identity.providers.length > 0;
   },
+}));
+
+const push = vi.hoisted(() => ({ offer: false, result: "subscribed", enable: vi.fn() }));
+vi.mock("@/lib/push", () => ({
+  shouldOfferPush: async () => push.offer,
+  enablePush: push.enable,
+  getPushStatus: async () => "not-subscribed",
 }));
 
 const nav = vi.hoisted(() => ({ pathname: "/record" }));
@@ -87,6 +97,10 @@ beforeEach(() => {
   identity.providers = ["kakao"];
   identity.fail = false;
   nav.pathname = "/record";
+  push.offer = false;
+  push.enable.mockReset().mockImplementation(async () => push.result);
+  push.result = "subscribed";
+  window.history.replaceState(null, "", "/record");
   setStandalone(false);
   setUA(UA.iosSafari);
 });
@@ -300,5 +314,99 @@ describe("InstallGate — 안 뜨는가 (부정 확인)", () => {
 
     const saved = JSON.parse(localStorage.getItem("gnd:install-offer") ?? "{}");
     expect(saved.dismissCount).toBe(1);
+  });
+});
+
+/** 가입 → 알림 → 홈 화면 원큐 (2026-12-25 사용자 지시) */
+describe("InstallGate — 알림 켜기를 이어 준다", () => {
+  beforeEach(() => {
+    push.offer = true;
+  });
+
+  it("안드로이드: 알림 켜기 → 켜면 바로 앱 설치 안내", async () => {
+    setUA(UA.androidChrome);
+    render(<InstallGate />);
+    expect(await sheetTitle()).toBe("알림을 켜 주세요");
+
+    fireEvent.click(screen.getByRole("button", { name: "알림 켜기" }));
+    expect(await screen.findByRole("dialog", { name: "홈 화면에 GND 놓기" })).not.toBeNull();
+    expect(push.enable).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("알림을 켰어요");
+  });
+
+  it("안드로이드: 알림을 미뤄도 앱 설치 안내는 이어진다, 다음에 바로 또 묻지 않는다", async () => {
+    setUA(UA.androidChrome);
+    const first = render(<InstallGate />);
+    await screen.findByRole("dialog", { name: "알림을 켜 주세요" });
+    fireEvent.click(screen.getByRole("button", { name: "닫기" }));
+    expect(await screen.findByRole("dialog", { name: "홈 화면에 GND 놓기" })).not.toBeNull();
+    expect(push.enable).not.toHaveBeenCalled();
+
+    first.unmount();
+    render(<InstallGate />);
+    expect(await sheetTitle()).toBe("홈 화면에 GND 놓기");
+  });
+
+  it("⚠️ 아이폰 사파리에서는 알림을 묻지 않는다 — 거기서는 켤 수가 없다", async () => {
+    render(<InstallGate />);
+    expect(await sheetTitle()).toBe("홈 화면에 GND 놓기");
+  });
+
+  it("아이폰에 설치한 앱에서는 알림 켜기가 뜨고, 켜면 끝난다", async () => {
+    setStandalone(true);
+    render(<InstallGate />);
+    expect(await sheetTitle()).toBe("알림을 켜 주세요");
+    fireEvent.click(screen.getByRole("button", { name: "알림 켜기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("status").textContent).toContain("준비 끝");
+  });
+
+  it("거절하면 어디서 다시 켜는지 말한다", async () => {
+    setStandalone(true);
+    push.result = "denied";
+    render(<InstallGate />);
+    fireEvent.click(await screen.findByRole("button", { name: "알림 켜기" }));
+    expect((await screen.findByRole("status")).textContent).toContain("다시 켤 수 있어요");
+  });
+
+  it("홈 카드에서 '나중에'를 누른 사람에게는 묻지 않는다", async () => {
+    setStandalone(true);
+    localStorage.setItem("gnd-push-card-dismissed", "1");
+    render(<InstallGate />);
+    expect(await sheetTitle()).toBeNull();
+  });
+
+  it("⚠️ 가입 직후 목표 창이 떠 있는 동안에는 기다렸다가, 닫히면 뜬다", async () => {
+    setUA(UA.androidChrome);
+    nav.pathname = "/challenge";
+    window.history.replaceState(null, "", "/challenge?open=c1&goal=joined");
+    function Page({ sheet }: { sheet: boolean }) {
+      useHoldSetupGuide(sheet);
+      return <InstallGate />;
+    }
+    const { rerender } = render(<Page sheet={false} />);
+    expect(await sheetTitle()).toBeNull(); // 주소만 보고도 기다린다
+
+    window.history.replaceState(null, "", "/challenge?open=c1");
+    rerender(<Page sheet />);
+    expect(await sheetTitle()).toBeNull(); // 창이 열려 있다
+
+    rerender(<Page sheet={false} />);
+    expect(await sheetTitle()).toBe("알림을 켜 주세요");
+  });
+
+  /** 2026-12-25 화면 확인에서 발견 — Next는 화면을 그린 **다음에** 주소를 바꾼다 */
+  it("⚠️ 화면이 먼저 바뀌고 주소가 늦게 바뀌어도 목표 창을 덮지 않는다", async () => {
+    setUA(UA.androidChrome);
+    nav.pathname = "/onboarding";
+    const { rerender } = render(<InstallGate />);
+    nav.pathname = "/challenge";
+    rerender(<InstallGate />); // 이때 주소는 아직 옛것이다
+    window.history.replaceState(null, "", "/challenge?open=c1&goal=joined");
+    expect(await sheetTitle()).toBeNull();
+
+    // 목표를 이미 정한 사람 — 창 없이 주소만 정리된다. 그때는 안내가 떠야 한다
+    goUrl("/challenge?open=c1", "replace");
+    expect(await sheetTitle()).toBe("알림을 켜 주세요");
   });
 });

@@ -37,7 +37,7 @@ export const FUNNEL_EVENTS = [
   "ai_coach_onboarding_started",
   // 0162 — 온보딩 STEP 01 → 닉네임 사이 (2026-12-12). 이게 없을 때는 첫 화면을 본 사람(onboarding_started)과
   // 프로필을 만든 사람(profiles) 사이가 통째로 비어서, 첫 화면에서 나갔는지 닉네임 화면에서 나갔는지 몰랐다.
-  "onboarding_cta_clicked", // 첫 화면 연두 버튼을 눌렀다 = 닉네임 화면을 봤다
+  "onboarding_cta_clicked", // 첫 화면 버튼을 눌렀다. ~2026-12-25 연두 버튼(→ 닉네임), 이후 카카오·구글(→ 로그인)
   "nickname_submit_blocked", // 「다음」을 눌렀는데 못 넘어갔다. 이유는 error_code (아래 NicknameBlockReason)
   // 0164 — 계정 확인에 실패한 적이 있다 (2026-12-23). 실패한 순간에는 보낼 수 없어서
   // 기기에 적어 뒀다가 계정이 확인된 뒤 보낸다. error_code = `이유:화면@UTC시각`.

@@ -2002,7 +2002,8 @@ AS $function$
 declare
   c challenges;
 begin
-  if p_goal_km is null or p_goal_km < 1 or p_goal_km > 100000 then
+  -- NULL = 목표 없음. 적었으면 1~100,000km만 받는다
+  if p_goal_km is not null and (p_goal_km < 1 or p_goal_km > 100000) then
     raise exception 'invalid_goal_km';
   end if;
 

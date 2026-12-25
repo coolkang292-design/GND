@@ -2,6 +2,10 @@
 
 import Image from "next/image";
 
+import { PrivacyHint } from "@/components/privacy/privacy-hint";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
+
 /**
  * 홈 화면 설치 안내 시트 — **보여주기만 한다.** 언제 뜰지는 `InstallGate`가 정한다.
  *
@@ -12,6 +16,9 @@ import Image from "next/image";
  */
 
 export type SheetVariant =
+  /** 알림 켜기 — 안드로이드는 설치 앞, 아이폰은 설치한 앱에서 (2026-12-25) */
+  | "push-android"
+  | "push-installed"
   /** 신원이 없다 — 설치보다 로그인이 먼저다 */
   | "login-first"
   /** 카톡 등 iOS 인앱 브라우저 — 사파리로 내보낸다 */
@@ -65,9 +72,101 @@ function Em({ children }: { children: React.ReactNode }) {
   return <b className="text-accent">{children}</b>;
 }
 
+/**
+ * **가입 → 알림 → 홈 화면이 몇 걸음 남았는지** (2026-12-25 사용자 지시 — "가입부터 알림 설정
+ * 그리고 앱을 홈화면에 추가하는것까지 원큐에"). 안내가 브라우저를 옮겨 다니며 이어지므로
+ * 어디까지 왔는지 매번 보여준다. 앞에서부터 `now` 직전까지가 끝난 걸음이다.
+ */
+type Journey = { steps: { icon: IconName; label: string }[]; now: number };
+
+const J = {
+  join: { icon: "person", label: "가입" },
+  safari: { icon: "arrow", label: "사파리" },
+  chrome: { icon: "arrow", label: "크롬" },
+  push: { icon: "bell", label: "알림" },
+  home: { icon: "home", label: "홈 화면" },
+} as const satisfies Record<string, { icon: IconName; label: string }>;
+
+function JourneyStrip({ journey }: { journey: Journey }) {
+  return (
+    /* `li`가 아니라 `div`다 — `li`는 "몇 번 눌러야 하나"의 단계고, 테스트가 그 개수를 센다 */
+    <div role="list" className="mt-3 flex flex-none items-start" aria-label="시작 준비 순서">
+      {journey.steps.map((s, i) => {
+        const done = i < journey.now;
+        const now = i === journey.now;
+        return (
+          <div
+            role="listitem"
+            key={s.label}
+            aria-current={now ? "step" : undefined}
+            className="relative flex flex-1 flex-col items-center gap-1"
+          >
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={`absolute right-1/2 top-[13px] h-0.5 w-full ${i <= journey.now ? "bg-accent" : "bg-line-strong"}`}
+              />
+            )}
+            <span
+              className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full ${
+                done
+                  ? "bg-accent text-accent-ink"
+                  : now
+                    ? "border-2 border-accent bg-surface text-accent"
+                    : "border border-line-strong bg-surface text-faint"
+              }`}
+            >
+              <Icon name={done ? "check" : s.icon} size={15} />
+            </span>
+            <span className={`text-[11px] font-bold ${now ? "text-accent" : done ? "text-text" : "text-faint"}`}>
+              {s.label}
+              {done && <span className="sr-only"> 완료</span>}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 알림을 켜면 무엇이 오는지 — 글 대신 타일 셋 + 다음에 뜰 허용 창 미리 보기 */
+function PushBody() {
+  const tiles: { icon: IconName; label: string }[] = [
+    { icon: "trophy", label: "챌린지 소식" },
+    { icon: "heart", label: "친구 응원" },
+    { icon: "dumbbell", label: "운동 알림" },
+  ];
+  return (
+    <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+      <div className="grid grid-cols-3 gap-1.5">
+        {tiles.map((t) => (
+          <div
+            key={t.label}
+            className="flex flex-col items-center gap-1.5 rounded-card-sm border border-line bg-surface-2 px-1 py-3"
+          >
+            <Icon name={t.icon} size={22} className="text-accent" />
+            <span className="text-[12px] font-bold">{t.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-card-sm border border-line bg-surface-2 px-3 py-2.5">
+        <span className="text-[13px] font-bold">
+          누르면 뜨는 창에서 <Em>허용</Em>을 눌러요
+        </span>
+        <span aria-hidden className="flex-none rounded-full bg-accent px-3 py-1 text-[12px] font-extrabold text-accent-ink">
+          허용
+        </span>
+      </div>
+      <PrivacyHint className="mt-2">{PRIVACY_HINTS.push}</PrivacyHint>
+    </div>
+  );
+}
+
 type Copy = {
   title: string;
   desc: string;
+  journey?: Journey;
+  body?: React.ReactNode;
   steps: Step[];
   /**
    * **그다음에 무엇이 기다리는가.**
@@ -97,6 +196,21 @@ type Copy = {
 
 function copyFor(variant: SheetVariant): Copy {
   switch (variant) {
+    case "push-android":
+    case "push-installed":
+      return {
+        title: "알림을 켜 주세요",
+        desc: "앱을 꺼 둬도 챌린지 소식이 와요",
+        journey:
+          variant === "push-android"
+            ? { steps: [J.join, J.push, J.home], now: 1 }
+            : { steps: [J.join, J.home, J.push], now: 2 },
+        body: <PushBody />,
+        steps: [],
+        pointDown: false,
+        primary: "알림 켜기",
+      };
+
     case "login-first":
       /**
        * ⚠️⚠️ **익명 사용자에게 침묵하지 않는다** (2026-08-22 사장님 지시 —
@@ -140,6 +254,7 @@ function copyFor(variant: SheetVariant): Copy {
        */
       return {
         title: "이제 홈 화면에 놓을 차례예요",
+        journey: { steps: [J.join, J.safari, J.home, J.push], now: 1 },
         desc: "카톡 안에서는 앱을 못 깔아요",
         steps: [
           {
@@ -164,13 +279,12 @@ function copyFor(variant: SheetVariant): Copy {
         pointDown: true,
         next: (
           <>
-            사파리로 옮기면 <b className="text-text">공유 → 홈 화면에 추가</b>{" "}
-            안내가 이어서 나와요.
+            사파리에서 <b className="text-text">홈 화면에 추가</b> 안내가 이어져요.
           </>
         ),
         // ⚠️ 사파리에서 또 로그인해야 한다는 걸 **미리** 말한다. 안 말하면
         //    로그인 화면을 다시 보고 "아까 한 게 날아갔나?" 하고 되돌아온다.
-        note: "사파리에서 카카오 버튼 한 번만 더 누르면 끝이에요. 기록은 그대로예요.",
+        note: "카카오 버튼만 한 번 더 누르면 돼요. 기록은 그대로예요.",
         // 닫기 버튼은 없다 — ✕와 바깥 탭. 주소 복사는 실제로 무언가를 한다.
         primary: "주소 복사하기",
       };
@@ -178,7 +292,9 @@ function copyFor(variant: SheetVariant): Copy {
     case "escape-android":
       return {
         title: "크롬으로 열어 주세요",
-        desc: "카톡 브라우저에서는 앱 설치가 안 돼요",
+        desc: "카톡 브라우저에서는 알림도 앱 설치도 안 돼요",
+        journey: { steps: [J.join, J.chrome, J.push, J.home], now: 1 },
+        note: "크롬에서 카카오 버튼 한 번만 더 누르면 이어져요. 기록은 그대로예요.",
         steps: [],
         pointDown: false,
         primary: "크롬으로 열기",
@@ -188,6 +304,7 @@ function copyFor(variant: SheetVariant): Copy {
     case "escape-ios-other":
       return {
         title: "사파리로 열어 주세요",
+        journey: { steps: [J.join, J.safari, J.home, J.push], now: 1 },
         desc: "아이폰은 사파리에서만 홈 화면에 추가할 수 있어요",
         steps: [
           {
@@ -219,6 +336,7 @@ function copyFor(variant: SheetVariant): Copy {
       return {
         title: "홈 화면에 GND 놓기",
         desc: "4번만 누르면 앱처럼 열려요",
+        journey: { steps: [J.join, J.home, J.push], now: 1 },
         steps: [
           {
             text: (
@@ -246,7 +364,6 @@ function copyFor(variant: SheetVariant): Copy {
                 쭉 내려서 <Em>홈 화면에 추가</Em>
               </>
             ),
-            hint: "손가락으로 목록을 위로 밀어요",
             shot: SHOT.addHome,
           },
           {
@@ -263,8 +380,8 @@ function copyFor(variant: SheetVariant): Copy {
         //    가입**한다 — 그게 계정 분리다(계획서 §3-5).
         note: (
           <>
-            <b className="text-text">딱 한 번만</b> 다시 로그인하면 끝이에요.
-            아까 누른 <b className="text-text">카카오 버튼</b> 그대로요.
+            홈 화면의 GND를 열고 <b className="text-text">딱 한 번만</b> 다시 로그인하세요.
+            이어서 <b className="text-text">알림 켜기</b>가 나와요.
           </>
         ),
         // ⚠️⚠️ **"다 했어요" 버튼은 없앴다** (2026-08-22 사장님 지적 —
@@ -279,6 +396,7 @@ function copyFor(variant: SheetVariant): Copy {
       return {
         title: "홈 화면에 GND 놓기",
         desc: "버튼 한 번이면 끝나요",
+        journey: { steps: [J.join, J.push, J.home], now: 2 },
         steps: [],
         pointDown: false,
         // ⚠️ 안드로이드에는 재로그인 안내를 붙이지 않는다 — 크롬과 저장소를
@@ -290,6 +408,7 @@ function copyFor(variant: SheetVariant): Copy {
       return {
         title: "홈 화면에 GND 놓기",
         desc: "2번만 누르면 앱처럼 열려요",
+        journey: { steps: [J.join, J.push, J.home], now: 2 },
         steps: [
           {
             text: (
@@ -369,6 +488,10 @@ export function InstallSheet({
           </button>
         </header>
 
+        {c.journey && <JourneyStrip journey={c.journey} />}
+
+        {c.body}
+
         {c.steps.length > 0 && (
           <ol className="mt-3 flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
             {c.steps.map((s, i) => (
@@ -426,7 +549,7 @@ export function InstallSheet({
             onClick={onPrimary}
             className="mt-3 w-full flex-none rounded-card-sm bg-accent py-3 text-[15px] font-extrabold text-accent-ink disabled:opacity-50"
           >
-            {c.primary}
+            {busy && variant.startsWith("push-") ? "켜는 중…" : c.primary}
           </button>
         )}
 
@@ -448,7 +571,9 @@ export function InstallSheet({
             (2026-08-22). 문을 만들었으면 **어디 있는지도 말해야** 한다. */}
         <p className="mt-2 flex-none text-center text-[11px] leading-relaxed text-faint">
           이 안내를 놓쳤다면 언제든{" "}
-          <b className="text-muted">내 정보 → ⚙️ → 📲 홈 화면에 앱 설치</b>
+          <b className="text-muted">
+            내 정보 → ⚙️ → {variant.startsWith("push-") ? "기기 푸시 알림" : "📲 홈 화면에 앱 설치"}
+          </b>
         </p>
 
         {c.pointDown && (

@@ -10,8 +10,9 @@ import {
 import { formatPeriod } from "@/lib/domain/challenge-report";
 
 /**
- * 기부 현황(0165) · 공동 목표 현황(0166) 카드. 함께 모으는 방(`isTogetherChallenge`)에만 그린다.
+ * 기부 현황(0165) · 공동 목표 현황(0166) · 함께 모은 거리(0168, 목표 없는 방) 카드. 함께 모으는 방(`isTogetherChallenge`)에만 그린다.
  * 기부 방이 아니면 금액 대신 남은 거리를 보여 준다.
+ * 목표를 안 정한 방은 목표·남은 거리·달성률·막대를 **아예 그리지 않는다** — 모은 거리만 말한다.
  *
  * ⚠️ 숫자는 `buildDonationSummary`에서만 온다 — 여기서 더하거나 곱하지 마라(방장 정산표와 갈라진다).
  * ⚠️ 자료가 다 오기 전이나 못 읽었을 때 0을 그리지 않는다. "0원"은 기록이 없다는 뜻이다.
@@ -42,7 +43,9 @@ export function DonationStatusCard({
   onRefresh?: () => void;
 }) {
   const donation = terms.perKm !== null;
-  const topic = donation ? "기부 현황" : "공동 목표 현황";
+  const { goalKm } = terms;
+  const topic = donation ? "기부 현황" : goalKm === null ? "함께 모은 거리" : "공동 목표 현황";
+  const topicObject = topic === "함께 모은 거리" ? `${topic}를` : `${topic}을`;
   const promise = terms.perKm !== null && (
     <p className="text-[13px] font-bold">
       1km마다 {formatWon(terms.perKm)}
@@ -89,14 +92,21 @@ export function DonationStatusCard({
         <>
           {promise}
           <dl className="grid grid-cols-2 gap-2">
-            <Fact label="공동 목표" value={`${terms.goalKm.toLocaleString("ko-KR")}km`} />
-            <Fact label="기간" value={formatPeriod(startDate, endDate)} />
+            {goalKm !== null && (
+              <Fact label="공동 목표" value={`${goalKm.toLocaleString("ko-KR")}km`} />
+            )}
+            <Fact wide={goalKm === null} label="기간" value={formatPeriod(startDate, endDate)} />
           </dl>
+          {goalKm === null && (
+            <p className="text-[12.5px] break-keep">
+              정해진 목표 거리는 없어요. 시작하면 다 같이 모은 거리가 여기에 쌓여요.
+            </p>
+          )}
           {rule}
         </>
       ) : !summary ? (
         <div role="status" className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
-          <span>{failed ? `${topic}을 불러오지 못했어요` : `${topic}을 불러오는 중…`}</span>
+          <span>{failed ? `${topicObject} 불러오지 못했어요` : `${topicObject} 불러오는 중…`}</span>
           {failed && onRefresh && (
             <button
               type="button"
@@ -112,6 +122,7 @@ export function DonationStatusCard({
           <dl className="grid grid-cols-2 gap-2">
             <Fact
               big
+              wide={!donation && goalKm === null}
               label={phase === "ended" ? "최종 누적 거리" : "전체 누적 거리"}
               value={`${formatKm(summary.totalKm)}km`}
             />
@@ -123,16 +134,18 @@ export function DonationStatusCard({
                 value={formatWon(summary.estimatedWon)}
               />
             ) : (
-              <Fact
-                big
-                accent
-                label="목표까지"
-                value={
-                  summary.totalKm >= summary.goalKm
-                    ? "달성!"
-                    : `${formatKm(summary.goalKm - summary.totalKm)}km`
-                }
-              />
+              goalKm !== null && (
+                <Fact
+                  big
+                  accent
+                  label="목표까지"
+                  value={
+                    summary.totalKm >= goalKm
+                      ? "달성!"
+                      : `${formatKm(goalKm - summary.totalKm)}km`
+                  }
+                />
+              )
             )}
             <Fact
               wide={phase === "ended"}
@@ -144,25 +157,27 @@ export function DonationStatusCard({
             )}
           </dl>
 
-          <div>
-            <div
-              role="progressbar"
-              aria-label="공동 목표 달성률"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.min(100, summary.goalRatePct)}
-              className="h-2.5 overflow-hidden rounded-full bg-surface-3"
-            >
+          {goalKm !== null && summary.goalRatePct !== null && (
+            <div>
               <div
-                className="h-full rounded-full bg-accent"
-                style={{ width: `${Math.min(100, summary.goalRatePct)}%` }}
-              />
+                role="progressbar"
+                aria-label="공동 목표 달성률"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.min(100, summary.goalRatePct)}
+                className="h-2.5 overflow-hidden rounded-full bg-surface-3"
+              >
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${Math.min(100, summary.goalRatePct)}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[12px] text-muted">
+                공동 목표 {goalKm.toLocaleString("ko-KR")}km ·{" "}
+                <strong className="text-text">{summary.goalRatePct}% 달성</strong>
+              </p>
             </div>
-            <p className="mt-1.5 text-[12px] text-muted">
-              공동 목표 {summary.goalKm.toLocaleString("ko-KR")}km ·{" "}
-              <strong className="text-text">{summary.goalRatePct}% 달성</strong>
-            </p>
-          </div>
+          )}
 
           {summary.myKm !== null && (
             <p className="rounded-card-sm bg-surface-2 px-3 py-2.5 text-[12.5px]">

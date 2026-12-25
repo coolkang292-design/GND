@@ -636,12 +636,12 @@ export async function createChallengeRoom(input: {
   return data as Challenge;
 }
 
-/** 공동 목표 방 만들기 (0166) — 방식과 거리가 방과 **같은 트랜잭션**에서 저장된다 */
+/** 함께 모으는 방 만들기 (0166) — 방식과 거리가 방과 **같은 트랜잭션**에서 저장된다. goalKm null = 목표 없음 (0168) */
 export async function createTogetherChallengeRoom(input: {
   name: string;
   startDate: string;
   endDate: string;
-  goalKm: number;
+  goalKm: number | null;
 }): Promise<Challenge> {
   const { data, error } = await getSupabaseBrowserClient().rpc("create_together_challenge_room", {
     p_name: input.name.trim(),

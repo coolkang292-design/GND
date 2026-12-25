@@ -43,8 +43,8 @@ export type Challenge = {
   donation_enabled?: boolean;
   /** 1km당 기부금(원) */
   donation_per_km?: number;
-  /** 공동 목표 거리(km) — 기부 상한이 아니다 */
-  community_goal_km?: number;
+  /** 함께 모을 거리(km) — 기부 상한이 아니다. null = 목표 없이 모은 거리만 보여 준다 (0168) */
+  community_goal_km?: number | null;
   /** 실제로 기부하는 사람 이름. null이면 이름 없이 표시 */
   donation_sponsor?: string | null;
   created_by: string;

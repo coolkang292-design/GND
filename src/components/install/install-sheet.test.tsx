@@ -54,7 +54,7 @@ describe("InstallSheet — 단계 개수", () => {
 describe("InstallSheet — 안전 문구", () => {
   it("⚠️⚠️ 아이폰 설치 안내에는 '다시 로그인' 안내가 반드시 있다", () => {
     // 이 줄이 없으면 설치본의 로그인 화면을 보고 **다시 가입**한다 = 계정 분리
-    expect(html("install-ios")).toContain("다시 로그인하면 끝이에요");
+    expect(html("install-ios")).toContain("다시 로그인하세요");
   });
 
   it("⚠️ 안드로이드에는 '다시 로그인' 안내가 없다 — 로그인이 유지된다", () => {
@@ -69,7 +69,7 @@ describe("InstallSheet — 안전 문구", () => {
     expect(m).toContain("이제 홈 화면에 놓을 차례예요");
     expect(m).not.toContain("여기선 앱을 못 깔아요");
     // 사파리에서 또 로그인해야 한다는 걸 미리 말해야 되돌아오지 않는다
-    expect(m).toContain("한 번만 더 누르면 끝이에요");
+    expect(m).toContain("한 번 더 누르면 돼요");
   });
 
   it("공유 버튼을 가리키는 화살표는 카톡·사파리 안내에만 있다", () => {
@@ -108,7 +108,7 @@ describe("InstallSheet — 여정 안내 (2026-08-22 사장님 지시)", () => {
   it("⚠️ 카톡 안내는 '그다음에 뭘 하는지'까지 알려준다", () => {
     // 여정이 두 화면에 걸쳐 있으면 첫 화면이 지도를 줘야 한다. 이게 없으면
     // 사파리로 옮긴 뒤 무엇을 해야 하는지 모른 채 끊긴다.
-    expect(html("escape-ios")).toContain("공유 → 홈 화면에 추가");
+    expect(html("escape-ios")).toMatch(/사파리에서 .*홈 화면에 추가.* 안내가 이어져요/);
   });
 
   it("⚠️ 모든 시트가 '다시 찾는 법'을 알려준다 — 되돌아올 문의 이정표", () => {
@@ -174,5 +174,24 @@ describe("InstallSheet — 닫기 버튼 (2026-08-22 사장님 지적)", () => {
       "install-android-manual",
     ] as const;
     for (const v of all) expect(html(v)).toContain('aria-label="닫기"');
+  });
+});
+
+describe("InstallSheet — 가입부터 앱 추가까지 진행 표시 (2026-12-25)", () => {
+  /** 순서가 플랫폼마다 다르다: 아이폰은 설치한 앱에서만 알림이 되므로 설치가 먼저다 */
+  it.each([
+    ["push-android", ["가입", "알림", "홈 화면"], "알림"],
+    ["install-android-prompt", ["가입", "알림", "홈 화면"], "홈 화면"],
+    ["install-android-manual", ["가입", "알림", "홈 화면"], "홈 화면"],
+    ["install-ios", ["가입", "홈 화면", "알림"], "홈 화면"],
+    ["push-installed", ["가입", "홈 화면", "알림"], "알림"],
+    ["escape-ios", ["가입", "사파리", "홈 화면", "알림"], "사파리"],
+    ["escape-android", ["가입", "크롬", "알림", "홈 화면"], "크롬"],
+  ] as const)("%s", (variant, order, now) => {
+    // 이 파일은 node 환경이라 DOM이 없다 — 마크업에서 칸을 하나씩 떼어 본다
+    const items = html(variant).split('role="listitem"').slice(1);
+    const label = (m: string) => m.match(/text-\[11px\][^>]*>([^<]+)</)?.[1];
+    expect(items.map(label)).toEqual(order);
+    expect(items.filter((m) => m.slice(0, m.indexOf(">")).includes('aria-current="step"')).map(label)).toEqual([now]);
   });
 });

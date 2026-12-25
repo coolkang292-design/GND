@@ -4,8 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { CharacterImage } from "@/components/character-image";
-import { LimeCta, ProviderButton } from "@/components/brand/entry";
-import { GoogleBlockedNote } from "@/components/auth/usable-providers";
+import { LimeCta } from "@/components/brand/entry";
 import {
   CHARACTER_NAMES,
   CHARACTER_VARIANTS,
@@ -19,13 +18,12 @@ import {
   ONBOARDING_COPY,
   TOGETHER_STEP_COPY,
 } from "@/lib/domain/brand-copy";
-import { PROVIDER_META, type OAuthProvider } from "@/lib/identity";
 import { SIGNUP_NOTICE_COPY } from "@/lib/domain/privacy-notice";
 
 /**
  * 온보딩 STEP 02~04 화면 (2026-12-01 사용자 시안). 흐름·결정은 `brand-copy.ts`의 5단계 주석.
  *
- * ⚠️ **화면만 그린다.** 저장(`upsertMyProfile`·`updateMyCharacter`)·이동·카카오 연결·퍼널 계측은
+ * ⚠️ **화면만 그린다.** 저장(`upsertMyProfile`·`updateMyCharacter`)·이동·퍼널 계측은
  *    전부 `page.tsx`가 한다 — 같은 규칙이 두 곳에 생기면 한쪽만 고쳐진다.
  * ⚠️ 가입 흐름에는 '개노답' 표현을 쓰지 않는다(사용자 결정 2026-12-01). 캐릭터 단계 이름은 그대로다.
  */
@@ -91,7 +89,6 @@ export function NicknameStep({
   busy,
   progress,
   ctaLabel,
-  showLinkLater,
   error,
   ageConfirmed,
   onAgeConfirmedChange,
@@ -103,8 +100,6 @@ export function NicknameStep({
   busy: boolean;
   progress?: 1 | 2;
   ctaLabel: string;
-  /** 아직 카카오·구글이 없는 사람에게만 "나중에 연결할 수 있어요" */
-  showLinkLater: boolean;
   error: string | null;
   /** [필수] 만 14세 이상 확인 (2026-12-02, 0155) */
   ageConfirmed: boolean;
@@ -186,7 +181,6 @@ export function NicknameStep({
           </LimeCta>
         </div>
       </form>
-      {showLinkLater && <p className="mt-3 text-center text-[12.5px] text-muted">{C.linkLater}</p>}
       {/* 세션이 끊겨 여기 떨어진 기존 사용자의 탈출구 — 숨기지 마라(page.tsx 주석) */}
       <Link
         href="/login"
@@ -206,20 +200,9 @@ export type TogetherChoice = "invite" | "join" | "solo";
 
 export function TogetherStep({
   onPick,
-  needLink,
-  providers,
-  linking,
-  onLink,
-  googleBlocked,
   error,
 }: {
   onPick: (choice: TogetherChoice) => void;
-  /** 「친구 초대하기」를 눌렀는데 카카오·구글이 없다 → 연결 안내를 펼친다 (0094) */
-  needLink: boolean;
-  providers: OAuthProvider[];
-  linking: OAuthProvider | null;
-  onLink: (p: OAuthProvider) => void;
-  googleBlocked: boolean;
   error: string | null;
 }) {
   const C = TOGETHER_STEP_COPY;
@@ -228,23 +211,6 @@ export function TogetherStep({
       <StepTitle lines={C.title} />
       <div className="mt-6 flex flex-col gap-3">
         <ChoiceCard icon="users" {...C.invite} highlight onClick={() => onPick("invite")} />
-        {needLink && (
-          <div className="rounded-2xl border border-accent/40 bg-accent-weak/40 p-4">
-            <p className="text-[13.5px] leading-relaxed text-text/90">{C.needLink}</p>
-            <div className="mt-3 flex flex-col gap-2.5">
-              {providers.map((p) => (
-                <ProviderButton
-                  key={p}
-                  provider={p}
-                  onClick={() => onLink(p)}
-                  disabled={linking !== null}
-                  label={linking === p ? "이동 중…" : `${PROVIDER_META[p].short}${C.linkSuffix}`}
-                />
-              ))}
-              {googleBlocked && <GoogleBlockedNote className="mt-1" />}
-            </div>
-          </div>
-        )}
         <ChoiceCard icon="trophy" {...C.join} onClick={() => onPick("join")} />
         <ChoiceCard icon="person" {...C.solo} onClick={() => onPick("solo")} />
       </div>

@@ -170,6 +170,29 @@ describe("기부 현황 카드", () => {
     expect(document.body.textContent).not.toMatch(/기부|BATTLE/);
   });
 
+  it("목표를 안 정한 방(0168) — 모은 거리만 보이고 목표·달성률·막대는 없다", () => {
+    const over = { donation_enabled: false, goal_style: "together", community_goal_km: null };
+    for (const status of ["active", "ended"]) {
+      show({}, { ...over, status });
+      const box = within(screen.getByRole("region", { name: "함께 모은 거리" }));
+      expect(box.getByText(status === "ended" ? "최종 누적 거리" : "전체 누적 거리").nextElementSibling?.textContent).toBe("139.0km");
+      expect(box.getByText("함께하는 사람").nextElementSibling?.textContent).toBe("3명");
+      expect(box.getByText(/내가 보탠 거리/).textContent).toContain("30.0km");
+      expect(box.queryByRole("progressbar")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/목표까지|공동 목표|% 달성|2,000km/);
+      cleanup();
+    }
+    show({}, { ...over, status: "setup" });
+    const text = screen.getByRole("region", { name: "함께 모은 거리" }).textContent;
+    expect(text).toContain("정해진 목표 거리는 없어요");
+    expect(text).not.toMatch(/공동 목표|2,000/);
+    cleanup();
+    // 기부 방도 목표 없이 쓸 수 있다 — 금액은 그대로 나온다
+    show({}, { community_goal_km: null });
+    expect(fact("예상 기부금")).toBe("4,000원");
+    expect(card().queryByRole("progressbar")).toBeNull();
+  });
+
   it("종료 — 결과 화면에도 최종 숫자가 남는다", () => {
     show({}, { status: "ended" });
     expect(screen.getByText("챌린지 결과")).toBeTruthy();

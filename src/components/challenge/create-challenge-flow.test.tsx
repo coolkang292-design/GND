@@ -122,6 +122,7 @@ describe("방식 — 한판 붙자(경쟁) / 한번 뭉치자(공동 목표) (01
     fireEvent.click(screen.getByRole("switch", { name: /실시간 랭킹 공개/ }));
     fireEvent.click(together());
     expect(screen.queryByRole("switch", { name: /실시간 랭킹 공개/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "모을 거리 설정하기" }));
     fireEvent.change(screen.getByLabelText("다 같이 모을 거리"), { target: { value: "2a50" } });
     await act(async () => fireEvent.click(createButton()));
     expect(mocks.createTogetherChallengeRoom).toHaveBeenCalledWith({
@@ -132,10 +133,26 @@ describe("방식 — 한판 붙자(경쟁) / 한번 뭉치자(공동 목표) (01
     expect(screen.getByText("한번 뭉치자 · 다 같이 250km")).toBeTruthy();
   });
 
+  it("모을 거리는 눌러야 나온다 — 안 정하면 목표 없이(null) 만든다 (0168)", async () => {
+    mocks.createTogetherChallengeRoom.mockResolvedValue({ ...ROOM, goal_style: "together", community_goal_km: null });
+    renderFlow();
+    fillName();
+    fireEvent.click(together());
+    expect(screen.queryByLabelText("다 같이 모을 거리")).toBeNull();
+    // 열어서 이상한 값을 적었다가 접어도 그 값이 막거나 새지 않는다
+    fireEvent.click(screen.getByRole("button", { name: "모을 거리 설정하기" }));
+    fireEvent.change(screen.getByLabelText("다 같이 모을 거리"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "거리 안 정하기" }));
+    await act(async () => fireEvent.click(createButton()));
+    expect(mocks.createTogetherChallengeRoom).toHaveBeenCalledWith(expect.objectContaining({ goalKm: null }));
+    expect(screen.getByText("한번 뭉치자 · 목표 거리 없이 모으기")).toBeTruthy();
+  });
+
   it.each(["", "0", "100001"])("거리가 %j이면 이유를 말하고 만들지 않는다", async (value) => {
     renderFlow();
     fillName();
     fireEvent.click(together());
+    fireEvent.click(screen.getByRole("button", { name: "모을 거리 설정하기" }));
     fireEvent.change(screen.getByLabelText("다 같이 모을 거리"), { target: { value } });
     await act(async () => fireEvent.click(createButton()));
     expect(screen.getByRole("alert").textContent).toContain("1~100,000km");

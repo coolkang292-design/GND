@@ -94,7 +94,7 @@ const MODES: readonly { key: CompetitionMode; icon: IconName; title: string; sub
 export type GoalStyle = "compete" | "together";
 const STYLES: readonly { key: GoalStyle; title: string; sub: string }[] = [
   { key: "compete", title: "한판 붙자", sub: "경쟁 · 각자 목표로 겨뤄 순위를 매겨요" },
-  { key: "together", title: "한번 뭉치자", sub: "공동 목표 · 걷고 달린 거리를 다 같이 모아요" },
+  { key: "together", title: "한번 뭉치자", sub: "함께 모으기 · 걷고 달린 거리를 다 같이 모아요" },
 ];
 const GOAL_KM_MAX = 100_000;
 
@@ -103,7 +103,7 @@ const TITLE_ID = "create-challenge-title";
 /**
  * 새 챌린지 만들기 (2026-09-18 개편).
  *
- * 묻는 것은 **이름 · 기간 · 방식(0166) · 누구와**다. 공동 목표면 함께 모을 거리도 묻는다. 목표는 여기서 묻지 않는다 —
+ * 묻는 것은 **이름 · 기간 · 방식(0166) · 누구와**다. 함께 모으는 방이면 모을 거리를 **정할 수도** 있다(0168). 목표는 여기서 묻지 않는다 —
  * 챌린지 생성과 개인 목표는 따로다. 완료 화면에서 "내 목표 정하기"로 이어진다.
  *
  * "누구와"는 새 상태를 만들지 않고 **기존 기능에 옮겨 담는다**:
@@ -165,6 +165,8 @@ export function CreateChallengeFlow({
   const [mode, setMode] = useState<CompetitionMode>("individual");
   const [style, setStyle] = useState<GoalStyle>("compete");
   const isTogether = style === "together";
+  /** 모을 거리를 정하는가 (0168) — 기본은 안 정한다. 그러면 모은 거리만 보인다 */
+  const [goalOn, setGoalOn] = useState(false);
   /** 함께 모을 거리(km) — 글자로 둔다. 지우는 중에 0이 되지 않게 */
   const [goalKm, setGoalKm] = useState("100");
   // 단체전은 팀끼리 겨루는 방이라 공동 목표와 함께 쓸 수 없다 (서버 제약 0166)
@@ -271,7 +273,7 @@ export function CreateChallengeFlow({
     }
 
     const km = Number(goalKm);
-    if (isTogether && !(Number.isInteger(km) && km >= 1 && km <= GOAL_KM_MAX)) {
+    if (isTogether && goalOn && !(Number.isInteger(km) && km >= 1 && km <= GOAL_KM_MAX)) {
       setNotice("함께 모을 거리를 1~100,000km 사이 숫자로 적어 주세요");
       return;
     }
@@ -283,7 +285,7 @@ export function CreateChallengeFlow({
             name: trimmed,
             startDate: period.startDate,
             endDate: period.endDate,
-            goalKm: km,
+            goalKm: goalOn ? km : null,
           })
         : isTeam
         ? await createTeamChallengeRoom({
@@ -432,7 +434,10 @@ export function CreateChallengeFlow({
           )}
           {ch.goal_style === "together" && (
             <p className="mt-2 rounded-full border border-accent/50 px-3 py-1 text-[12px] font-extrabold text-accent">
-              한번 뭉치자 · 다 같이 {Number(ch.community_goal_km).toLocaleString("ko-KR")}km
+              한번 뭉치자 ·{" "}
+              {ch.community_goal_km == null
+                ? "목표 거리 없이 모으기"
+                : `다 같이 ${Number(ch.community_goal_km).toLocaleString("ko-KR")}km`}
             </p>
           )}
           <p className="mt-2 rounded-full bg-surface-2 px-3 py-1 text-[12px] font-bold text-muted">
@@ -761,11 +766,35 @@ export function CreateChallengeFlow({
           );
         })}
       </div>
-      {isTogether && (
+      {isTogether && !goalOn && (
         <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2.5">
-          <label htmlFor="challenge-goal-km" className="text-[12.5px] font-bold">
-            다 같이 모을 거리
-          </label>
+          <button
+            type="button"
+            onClick={() => setGoalOn(true)}
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-card-sm border border-accent/60 text-[14px] font-extrabold text-accent"
+          >
+            <Icon name="target" size={16} />
+            모을 거리 설정하기
+          </button>
+          <p className="mt-1.5 text-[11.5px] break-keep text-muted">
+            안 정해도 돼요. 그러면 다 같이 모은 거리만 보여요. 만든 뒤에는 바꿀 수 없어요.
+          </p>
+        </div>
+      )}
+      {isTogether && goalOn && (
+        <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="challenge-goal-km" className="text-[12.5px] font-bold">
+              다 같이 모을 거리
+            </label>
+            <button
+              type="button"
+              onClick={() => setGoalOn(false)}
+              className="tap-44 min-h-9 px-1 text-[12px] font-bold text-muted underline underline-offset-2"
+            >
+              거리 안 정하기
+            </button>
+          </div>
           <div className="mt-1.5 flex items-center gap-2">
             <input
               id="challenge-goal-km"

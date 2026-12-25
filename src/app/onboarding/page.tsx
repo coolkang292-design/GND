@@ -9,10 +9,6 @@ import { type CharacterVariant } from "@/lib/character-variant";
 import { Icon } from "@/components/ui/icon";
 import { LimeCta, ProviderButton } from "@/components/brand/entry";
 import { NICKNAME_STEP_COPY, ONBOARDING_COPY as COPY } from "@/lib/domain/brand-copy";
-import {
-  ONBOARDING_INVITE_PATH,
-  rememberOnboardingReturn,
-} from "@/lib/domain/onboarding-return";
 import { OnboardingLanding } from "./landing";
 import { EvolutionStep, NicknameStep, TogetherStep, type TogetherChoice } from "./steps";
 import { type NicknameBlockReason, recordFunnelEvent } from "@/lib/analytics-events";
@@ -21,6 +17,7 @@ import { DEFAULT_AVATAR, DEFAULT_WEEKLY_GOAL } from "@/lib/domain/avatars";
 import {
   PROVIDER_META,
   getMyIdentities,
+  hasLinkedIdentity,
   identityError,
   linkFailureCode,
   linkProvider,
@@ -63,16 +60,22 @@ import { recordSignupConsents } from "@/lib/consents";
  * 되살리려면 그 두 전제가 아직 참인지 먼저 확인해라.
  */
 /**
- * 2026-12-01 — 온보딩 5단계(`brand-copy.ts` 주석). `profile`은 STEP 01 랜딩 또는 STEP 02 닉네임이고
+ * 온보딩 5단계(`brand-copy.ts` 주석). `profile`은 STEP 01 랜딩(카카오·구글) 또는 STEP 02 닉네임이고
  * (어느 쪽인지는 아래 `showNicknameStep`), 프로필을 만든 뒤 `together`(STEP 03) →
  * `evolution`(STEP 04) → STEP 03에서 고른 곳으로 떠난다. 초대로 온 사람은 STEP 02에서 끝난다.
  */
 type Step = "profile" | "together" | "evolution" | "done";
 
+/** STEP 03 「친구 초대하기」 — 챌린지 만들기를 연 채로 도착한다 */
+const CREATE_CHALLENGE_PATH = "/challenge?create=1";
+
 /**
  * 온보딩 (설계 §4.2).
  *
- * ⚠️⚠️ **첫 화면은 카카오·구글 두 버튼이다. 닉네임 입력은 기본으로 안 보인다.**
+ * ⚠️⚠️ **누구든 카카오·구글이 먼저다. 닉네임만 정하고 들어오는 길은 없다** (사용자 지시 2026-12-25 —
+ * *"닉네임만 정하고 참여하는 옵션은 제거하고 무조건 카카오톡이나 구글로 로그인"*).
+ * 2026-12-01~12-25에는 「친구와 챌린지 시작하기」 → 닉네임 → 나중에 연결이었다. 되살리지 마라.
+ * 이미 닉네임만으로 쓰고 있던 회원은 그대로다 — 이 화면에 오지 않고(D8), 연결은 `/account`가 권한다.
  * 3차 결정(2026-08-08) — *"처음부터 가입할 때 카카오·구글로 가는 게 더 안전한
  * 방법인 것 같음."*
  *
@@ -118,25 +121,8 @@ export default function OnboardingPage() {
    */
   const [linked, setLinked] = useState<boolean | null>(null);
   const [linking, setLinking] = useState<OAuthProvider | null>(null);
-  /**
-   * **랜딩(STEP 01)의 「친구와 챌린지 시작하기」를 눌렀다** → STEP 02 닉네임으로 간다.
-   * (2026-10-11엔 보조 버튼 "닉네임만 정하고 바로 시작"이었고, 2026-12-01 사용자 결정
-   *  "닉네임 먼저, 필요할 때 연결"로 **주 경로**가 됐다.)
-   *
-   * 익명 계정 그대로 프로필을 만든다. DB는 이미 허용한다 — 0094가 익명에게 막는 것은
-   * 초대 링크 발급·크루 요청·챌린지 방 생성 셋뿐이고, 기록·프로필은 열려 있다.
-   * 카카오·구글은 나중에 `linkIdentity`로 **같은 UID에** 붙으므로 기록이 따라간다.
-   *
-   * ⚠️ 08-08 3차 결정이 경고한 위험은 그대로 있다: 다른 기기에서 같은 카카오로 먼저
-   *    가입하면 이 계정에는 그 카카오를 못 붙인다(`identity_already_exists`).
-   *    그래서 첫 운동 완료 화면에서 바로 연결을 권한다(`ProtectRecordsCard`).
-   * ⚠️ 챌린지 초대에는 열지 않는다 — 여러 주짜리 경쟁이라 계정이 먼저다.
-   */
-  const [tryFirst, setTryFirst] = useState(false);
   /** STEP 03에서 고른 것 — STEP 04를 마치면 이걸 보고 떠난다 */
   const [choice, setChoice] = useState<TogetherChoice | null>(null);
-  /** STEP 03 「친구 초대하기」인데 카카오·구글이 없다 → 연결 안내를 펼친다 (0094) */
-  const [needLink, setNeedLink] = useState(false);
   /**
    * STEP 02 만 14세 확인 (2026-12-02, 0155). 체크 전에는 동의 기록도 프로필도 만들지 않는다.
    * ⚠️ 「다음」 버튼을 비활성화하지 않는다 — 누르면 `ageError`로 이유를 말한다(토스 사례:
@@ -146,6 +132,13 @@ export default function OnboardingPage() {
   const [ageError, setAgeError] = useState(false);
   // ⚠️ 인스타·카톡 웹뷰에서는 구글이 빠진다 — `components/auth/usable-providers.tsx`
   const { providers, googleBlocked } = useUsableProviders();
+  /**
+   * 비상구 — 운영자가 카카오·구글을 **둘 다 껐을 때만** 닉네임으로 가입을 받는다. 이게 없으면 그동안
+   * 신규 가입이 0이 된다(2026-08-08에 카카오가 KOE205로 실제로 죽었다).
+   * ⚠️ 앱 안 브라우저라서 구글이 빠진 것(`googleBlocked`)은 끈 게 아니다 — 여기 넣으면 카톡으로 온
+   *    사람에게 "닉네임만" 길이 다시 열린다. 그때는 안내 문구만 보여준다.
+   */
+  const mustAskNickname = providers.length === 0 && !googleBlocked;
 
   const [doneInfo, setDoneInfo] = useState<
     | { mode: "join"; crewName: string }
@@ -169,8 +162,10 @@ export default function OnboardingPage() {
         const ids = await getMyIdentities();
         if (!cancelled) setLinked(ids.length > 0);
       } catch {
-        // 조회 실패는 모드 1로 둔다 — 주 버튼을 다시 눌러 볼 수 있다.
-        if (!cancelled) setLinked(false);
+        // 카카오에서 막 돌아온 순간이 네트워크가 가장 불안정하다. 못 물어봤다고 "연결 안 됨"으로 보면
+        // 방금 로그인한 사람에게 로그인 버튼을 또 보여준다 — 이 기기의 세션에 적힌 값으로 판단한다.
+        const local = await hasLinkedIdentity().catch(() => false);
+        if (!cancelled) setLinked(local);
       }
     })();
     return () => {
@@ -193,10 +188,10 @@ export default function OnboardingPage() {
    */
   useEffect(() => {
     if (!configured || loading || !userId) return;
-    const screenShown = providers.length === 0 || linked !== null;
+    const screenShown = mustAskNickname || linked !== null;
     if (!screenShown) return;
     void recordFunnelEvent("onboarding_started", userId);
-  }, [configured, loading, userId, linked, providers.length]);
+  }, [configured, loading, userId, linked, mustAskNickname]);
 
   /**
    * ⚠️⚠️ **이미 가입한 사람은 이 화면에 머물지 않는다** (D8, 2026-08-09).
@@ -241,9 +236,8 @@ export default function OnboardingPage() {
     };
   }, [configured, loading, userId, router]);
 
-  /** 떠났으면(또는 떠나는 중이면) `true`, 오류로 못 떠났으면 `false` */
-  async function startWithProvider(provider: OAuthProvider): Promise<boolean> {
-    if (linking) return false;
+  async function startWithProvider(provider: OAuthProvider) {
+    if (linking) return;
     setLinking(provider);
     setError(null);
     /*
@@ -252,18 +246,17 @@ export default function OnboardingPage() {
          지금까지 둘 다 똑같이 "정식 전환 안 됨"으로만 보였다.
       ⚠️ `await`하지 않는다 — 계측이 OAuth 이동을 한 프레임도 늦추면 안 된다.
     */
+    void recordFunnelEvent("onboarding_cta_clicked", userId);
     void recordFunnelEvent("identity_link_started", userId);
     try {
       // ⚠️ linkIdentity다. signInWithOAuth를 쓰면 AuthProvider가 방금 발급한
       //    익명 계정을 버리고 새 계정으로 갈아탄다(설계 §5.4).
       await linkProvider(provider);
-      return true;
     } catch (e) {
       setError(identityError(e));
       setLinking(null);
       // ⚠️ **분류 코드만 보낸다.** raw error 전문·스택·주소를 저장하지 않는다.
       void recordFunnelEvent("identity_link_failed", userId, linkFailureCode(e));
-      return false;
     }
   }
 
@@ -424,63 +417,22 @@ export default function OnboardingPage() {
     );
   }
 
-  /**
-   * ⚠️⚠️ **초대로 온 사람도 카카오·구글을 먼저 거친다** (사용자 지시 2026-08-08 —
-   * *"모든 유저는 카카오/구글 회원 가입 > 닉네임 세팅하기 > 홈 or 챌린지"*).
-   *
-   * 옛 동작은 `invited || providers.length === 0`이었다. 초대 링크로 온 사람에게는
-   * 가입 선택지를 건너뛰고 닉네임만 물었는데, 그러면 그 사람은 **소셜 신원이 하나도
-   * 없는 브라우저 전용 계정**으로 GND를 시작한다 — 브라우저를 지우면 기록·XP·배지가
-   * 사라지는, 배치 3이 통째로 없애려던 그 상태다. 초대로 들어온 사람이야말로
-   * 친구가 부른 사람이라 오래 남는데, 가장 약한 계정을 쥐여주고 있었다.
-   *
-   * ⚠️ `providers.length === 0`은 **남겨 둔다.** 카카오·구글이 동시에 죽거나
-   * 플래그를 꺼야 할 때 이게 없으면 **신규 가입이 0이 된다.** 2026-08-08에 카카오가
-   * KOE205로 실제로 죽었다 — 가정이 아니다.
-   */
-  const mustAskNickname = providers.length === 0;
-  // 챌린지 초대는 계정이 먼저다(2026-10-11) — 랜딩에서 카카오·구글을 바로 본다
-  const canTryFirst = !challengeCode;
-  const showNicknameStep =
-    mustAskNickname || linked === true || (canTryFirst && tryFirst);
-  const waiting = !mustAskNickname && !tryFirst && linked === null;
+  /** 신원이 붙어 있어야 닉네임을 묻는다. 초대로 왔든 그냥 왔든 같다 */
+  const showNicknameStep = mustAskNickname || linked === true;
 
   /** STEP 03·04를 마치고 고른 곳으로 떠난다 */
   function leaveTo(picked: TogetherChoice | null) {
-    if (picked === "invite") router.replace(ONBOARDING_INVITE_PATH);
+    if (picked === "invite") router.replace(CREATE_CHALLENGE_PATH);
     // 챌린지가 하나도 없는 새 사람에게 챌린지 탭은 **둘러보기(모집 중)** 로 열린다
     else if (picked === "join") router.replace("/challenge");
     else router.replace(APP_LANDING_PATH);
   }
 
-  /**
-   * STEP 03 고르기.
-   * ⚠️ 「친구 초대하기」는 초대 링크·챌린지 방을 만든다 — 0094가 익명 계정에게 막는 두 가지다.
-   *    카카오·구글이 없으면 STEP 04로 넘기지 않고 **그 자리에서 연결을 권한다**(사용자 결정
-   *    2026-12-01 "필요할 때 연결"). 넘겼다가 챌린지 화면에서 `permanent_account_required`로
-   *    막히면 사용자는 방금 고른 일이 왜 안 되는지 모른다.
-   */
+  /** STEP 03 고르기 → STEP 04 */
   function pickTogether(picked: TogetherChoice) {
     setError(null);
-    if (picked === "invite" && linked !== true) {
-      setNeedLink(true);
-      return;
-    }
-    setNeedLink(false);
     setChoice(picked);
     setStep("evolution");
-  }
-
-  /**
-   * STEP 03에서 친구를 초대하려고 카카오·구글을 붙이러 간다.
-   * 돌아오면 `/auth/callback`이 프로필이 있으니 맡겨 둔 챌린지 만들기로 보낸다.
-   * ⚠️ 이 길은 STEP 04(캐릭터)를 건너뛴다 — 캐릭터는 내 정보 → 프로필 편집에서 고를 수 있다.
-   */
-  async function linkForInvite(provider: OAuthProvider) {
-    rememberOnboardingReturn(ONBOARDING_INVITE_PATH);
-    // ⚠️ 성공하면 `linkIdentity`가 이동을 **건 뒤에** 돌아온다 — 그때 지우면 떠나는 중에
-    //    값이 사라진다. **못 떠났을 때만** 치운다(남기면 나중의 상관없는 연결을 가로챈다).
-    if (!(await startWithProvider(provider))) rememberOnboardingReturn(null);
   }
 
   /** STEP 04 — 고른 캐릭터를 저장하고 떠난다 */
@@ -500,15 +452,7 @@ export default function OnboardingPage() {
 
   if (step === "together") {
     return (
-      <TogetherStep
-        onPick={pickTogether}
-        needLink={needLink}
-        providers={providers}
-        linking={linking}
-        onLink={(p) => void linkForInvite(p)}
-        googleBlocked={googleBlocked}
-        error={error}
-      />
+      <TogetherStep onPick={pickTogether} error={error} />
     );
   }
 
@@ -537,7 +481,6 @@ export default function OnboardingPage() {
         busy={busy}
         progress={invited ? undefined : 1}
         ctaLabel={challengeCode ? NICKNAME_STEP_COPY.joinChallenge : NICKNAME_STEP_COPY.next}
-        showLinkLater={linked !== true && !mustAskNickname}
         error={error}
         ageConfirmed={ageConfirmed}
         onAgeConfirmedChange={(v) => {
@@ -550,46 +493,34 @@ export default function OnboardingPage() {
   }
 
   /**
-   * STEP 01 랜딩. 신원 판정 중(`waiting`)에도 같은 화면을 깔아 둔다 — 대부분의 손님이
-   * 이쪽이고, 판정은 시작 그림(1.5초) 뒤에서 끝난다. 챌린지 초대만 카카오·구글을 바로 본다
-   * (판정 중에는 `확인 중…` — 눌러서 엉뚱한 쪽으로 가지 않게).
+   * STEP 01 랜딩 — 누구에게나 카카오·구글. 신원 판정 중(`linked === null`)에는 버튼 자리에
+   * `확인 중…`을 둔다 — 이미 연결한 사람이 버튼을 또 누르지 않게.
    */
   if (step === "profile") {
     return (
-      <OnboardingLanding
-        onStart={() => {
-          setTryFirst(true);
-          setError(null);
-          // 0162 — 첫 화면에서 나간 사람과 닉네임 화면에서 나간 사람을 가른다
-          void recordFunnelEvent("onboarding_cta_clicked", userId);
-        }}
-        error={error}
-        choices={
-          challengeCode ? (
-            waiting ? (
-              <p className="text-sm text-muted">확인 중…</p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {/* 순서는 `ALL_PROVIDERS`가 정한다. 색은 각 회사 가이드(`ProviderButton`) */}
-                {providers.map((p) => (
-                  <ProviderButton
-                    key={p}
-                    provider={p}
-                    onClick={() => void startWithProvider(p)}
-                    disabled={linking !== null}
-                    label={
-                      linking === p
-                        ? "이동 중…"
-                        : `${PROVIDER_META[p].short}${COPY.providerSuffix}`
-                    }
-                  />
-                ))}
-                {googleBlocked && <GoogleBlockedNote className="mt-1" />}
-              </div>
-            )
-          ) : undefined
-        }
-      />
+      <OnboardingLanding error={error}>
+        {linked === null ? (
+          <p className="text-sm text-muted">확인 중…</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {/* 순서는 `ALL_PROVIDERS`가 정한다. 색은 각 회사 가이드(`ProviderButton`) */}
+            {providers.map((p) => (
+              <ProviderButton
+                key={p}
+                provider={p}
+                onClick={() => void startWithProvider(p)}
+                disabled={linking !== null}
+                label={
+                  linking === p
+                    ? "이동 중…"
+                    : `${PROVIDER_META[p].short}${COPY.providerSuffix}`
+                }
+              />
+            ))}
+            {googleBlocked && <GoogleBlockedNote className="mt-1" />}
+          </div>
+        )}
+      </OnboardingLanding>
     );
   }
 

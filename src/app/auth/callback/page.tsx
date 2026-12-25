@@ -6,9 +6,14 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getMyProfile } from "@/lib/crew";
 import { pendingChallengeInvitePath } from "@/lib/challenge";
 import { consumeCreatorReturn } from "@/lib/domain/creator-return";
-import { consumeOnboardingReturn } from "@/lib/domain/onboarding-return";
 import { APP_LANDING_PATH } from "@/lib/domain/landing";
-import { identityError, takeAuthIntent } from "@/lib/identity";
+import {
+  identityError,
+  linkFailureCode,
+  signInWithProvider,
+  takeAuthIntent,
+  takeAuthProvider,
+} from "@/lib/identity";
 
 /**
  * 카카오·구글에서 돌아오는 착지점 (설계 §5.4).
@@ -48,6 +53,7 @@ export default function AuthCallbackPage() {
      * 화면의 "돌아가기" 링크와 실제 착지점이 **서로 다른 곳**을 가리킨다.
      */
     const intent = takeAuthIntent();
+    const provider = takeAuthProvider();
 
     async function run() {
       // useSearchParams를 쓰지 않는다 — Suspense 경계를 요구해서 이 화면 하나
@@ -72,11 +78,30 @@ export default function AuthCallbackPage() {
           await leave();
           return;
         }
-        setError(
-          identityError(
-            new Error(params.get("error_description") ?? code),
-          ),
-        );
+        const failure = new Error(params.get("error_description") ?? code);
+        /*
+          이미 회원인 사람이 다른 브라우저(카톡 안 화면 → 사파리·크롬)에서 「카카오로 시작하기」를 눌렀다
+          (2026-12-25). 카톡에서 가입하고 앱을 깔러 나온 사람은 **전부** 여기를 지난다. 오류를 보여주고
+          가입 화면으로 돌려보내면 같은 버튼을 또 누르고 같은 오류를 본다 — 같은 버튼으로 **로그인을
+          이어 준다.**
+
+          ⚠️ 프로필이 **없다고 확인됐을 때만**이다. 프로필이 있으면 이 브라우저에 지킬 기록이 있는
+             것이라, 말없이 다른 계정으로 갈아타면 기록이 사라진 것처럼 보인다. 조회 실패(null)도 같다.
+        */
+        if (linkFailureCode(failure) === "identity_already_exists" && (await hasProfile()) === false) {
+          if (provider) {
+            try {
+              await signInWithProvider(provider);
+              return; // 브라우저가 카카오·구글로 떠난다. 돌아오면 signin으로 이 화면을 다시 지난다
+            } catch {
+              // 못 떠났다 — 아래 로그인 화면 안내로
+            }
+          }
+          setError("이미 가입한 계정이에요. 로그인하면 바로 이어서 할 수 있어요.");
+          setExitHref("/login");
+          return;
+        }
+        setError(identityError(failure));
         // 문구를 먼저 띄우고 탈출구를 이어서 정한다 — 조회를 기다리느라
         // 사용자가 빈 화면을 보지 않게.
         setExitHref(await destination());
@@ -129,6 +154,18 @@ export default function AuthCallbackPage() {
       await leave();
     }
 
+    /** 프로필이 있는가. **못 물어봤으면 `null`** — "모른다"를 "없다"로 보지 않는다 */
+    async function hasProfile(): Promise<boolean | null> {
+      try {
+        const {
+          data: { user },
+        } = await getSupabaseBrowserClient().auth.getUser();
+        return user ? (await getMyProfile(user.id)) !== null : false;
+      } catch {
+        return null;
+      }
+    }
+
     /**
      * 프로필 유무로 갈 곳을 정한다. 조회가 실패해도 갇히지 않게 온보딩으로 보낸다.
      *
@@ -137,22 +174,10 @@ export default function AuthCallbackPage() {
      * `/account` 한 곳에 굳어 있었다.
      */
     async function destination(): Promise<string> {
-      const supabase = getSupabaseBrowserClient();
-      // 온보딩 STEP 03 「친구 초대하기」가 맡겨 둔 값(2026-12-01). ⚠️ 쓰든 안 쓰든 **맨 먼저 꺼내
-      // 지운다** — 아래 이른 return들 뒤에 두면 남은 값이 나중의 상관없는 연결(/account)을 가로챈다.
-      const onboardingReturn = consumeOnboardingReturn();
-      let hasProfile = false;
-      try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (user) hasProfile = (await getMyProfile(user.id)) !== null;
-      } catch {
-        // 일시적인 조회 실패. 온보딩은 프로필이 있으면 알아서 넘어가므로
-        // 여기서 잘못 보내도 사용자가 갇히지 않는다. 반대로 `/account`로
-        // 잘못 보내면 프로필 없는 사람이 나갈 문 없는 화면에 앉는다.
-      }
-      if (!hasProfile) return "/onboarding";
+      // 일시적인 조회 실패(null)도 온보딩이다. 온보딩은 프로필이 있으면 알아서
+      // 넘어가므로 여기서 잘못 보내도 사용자가 갇히지 않는다. 반대로 `/account`로
+      // 잘못 보내면 프로필 없는 사람이 나갈 문 없는 화면에 앉는다.
+      if (!(await hasProfile())) return "/onboarding";
 
       // ⚠️ 프로필이 있어도 **챌린지 초대가 기다리고 있으면 그쪽이 먼저다**
       //    (2026-08-08). 초대 링크를 탭한 사람을 `/account`로 보내면, 계정
@@ -165,9 +190,6 @@ export default function AuthCallbackPage() {
       // 방장이 아니면 그 페이지가 서버에서 다시 404를 낸다.
       const creatorReturn = consumeCreatorReturn();
       if (creatorReturn) return creatorReturn;
-
-      // 온보딩에서 친구를 초대하려고 카카오·구글을 붙이러 간 사람 → 챌린지 만들기로 바로
-      if (onboardingReturn) return onboardingReturn;
 
       // ⚠️ 로그아웃했다가 `/login`으로 다시 들어온 사람을 `/account`(설정)에
       //    떨어뜨리지 마라 — 사용자 지적 2026-08-10. 그 사람이 하려던 일은
@@ -205,9 +227,11 @@ export default function AuthCallbackPage() {
         exitLabel={
           exitHref === "/onboarding"
             ? "가입 화면으로 돌아가기"
-            : exitHref === APP_LANDING_PATH
-              ? "개노답 챌린지로 돌아가기"
-              : "계정 화면으로 돌아가기"
+            : exitHref === "/login"
+              ? "로그인하기"
+              : exitHref === APP_LANDING_PATH
+                ? "개노답 챌린지로 돌아가기"
+                : "계정 화면으로 돌아가기"
         }
       />
     );

@@ -70,14 +70,16 @@ function callbackUrl(): string {
 //    화면을 **새 탭**에서 열고 돌아오는 일이 있는데, 그러면 세션 저장소는 비어
 //    있다. 보관된 초대 코드가 같은 이유로 localStorage를 쓴다(`crew.ts:223`).
 const AUTH_INTENT_KEY = "gnd-auth-intent";
+const AUTH_PROVIDER_KEY = "gnd-auth-provider";
 
 export type AuthIntent = "signin" | "link";
 
-function saveAuthIntent(intent: AuthIntent): void {
+function saveAuthIntent(intent: AuthIntent, provider: OAuthProvider): void {
   // 저장이 막혀도(프라이빗 모드 등) 로그인 자체는 되어야 한다. 그때는 의도를
   // 모르는 채로 돌아오고, 아래 `takeAuthIntent`가 null을 준다.
   try {
     localStorage.setItem(AUTH_INTENT_KEY, intent);
+    localStorage.setItem(AUTH_PROVIDER_KEY, provider);
   } catch {
     // 무시 — 갈 곳의 기본값은 호출하는 쪽이 정한다
   }
@@ -101,6 +103,22 @@ export function takeAuthIntent(): AuthIntent | null {
 }
 
 /**
+ * 어느 버튼(카카오·구글)으로 떠났었나 — `takeAuthIntent`처럼 한 번만 꺼내진다.
+ *
+ * 「카카오로 시작하기」가 "이미 회원"으로 돌아왔을 때 콜백이 **같은 버튼으로 로그인을 이어 주는 데**
+ * 쓴다(2026-12-25). 모르면 null — 그때는 로그인 화면으로 안내한다.
+ */
+export function takeAuthProvider(): OAuthProvider | null {
+  try {
+    const v = localStorage.getItem(AUTH_PROVIDER_KEY);
+    if (v !== null) localStorage.removeItem(AUTH_PROVIDER_KEY);
+    return ALL_PROVIDERS.find((p) => p === v) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * **지금 계정에** 신원을 붙인다 — 기록이 그대로 남는다.
  *
  * 성공하면 브라우저가 제공자 동의 화면으로 떠나므로 이 함수는 돌아오지 않는다.
@@ -109,7 +127,7 @@ export function takeAuthIntent(): AuthIntent | null {
 export async function linkProvider(provider: OAuthProvider): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   // ⚠️ 떠나기 **전에** 남긴다. 성공하면 이 줄 아래는 실행되지 않는다.
-  saveAuthIntent("link");
+  saveAuthIntent("link", provider);
   const { error } = await supabase.auth.linkIdentity({
     provider,
     options: { redirectTo: callbackUrl() },
@@ -117,6 +135,7 @@ export async function linkProvider(provider: OAuthProvider): Promise<void> {
   // 못 떠났으면 의도를 치운다 — 남기면 **다음 왕복**이 이걸 주워 읽는다.
   if (error) {
     takeAuthIntent();
+    takeAuthProvider();
     throw error;
   }
 }
@@ -126,19 +145,22 @@ export async function linkProvider(provider: OAuthProvider): Promise<void> {
  *
  * ⚠️ 온보딩·`/account`에서 부르지 마라. 그 화면들에는 익명 세션이 살아 있어서
  * 이걸 부르면 그 계정을 버리고 새 계정으로 들어간다.
+ * 예외 하나: `/auth/callback`이 "이미 회원 + 이 브라우저에 프로필 없음"을 **확인한 뒤** 부른다 —
+ * 버려지는 계정이 비어 있어 잃을 것이 없다(2026-12-25).
  */
 export async function signInWithProvider(
   provider: OAuthProvider,
 ): Promise<void> {
   const supabase = getSupabaseBrowserClient();
   // 이 경로로 온 사람은 **돌아온 것**이다 — 착지점은 설정이 아니라 홈이다.
-  saveAuthIntent("signin");
+  saveAuthIntent("signin", provider);
   const { error } = await supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: callbackUrl() },
   });
   if (error) {
     takeAuthIntent();
+    takeAuthProvider();
     throw error;
   }
 }

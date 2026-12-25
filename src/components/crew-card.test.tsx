@@ -80,8 +80,7 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
     // 무엇에 대한 초대인지는 접힌 상태에서도 말해야 한다 (2026-08-07 사용자 질문)
     expect(container.innerHTML).toContain("개노답 챌린지 앱에 친구를 부르는 링크");
     // 상세는 접혀 있다
-    expect(container.innerHTML).not.toContain("닉네임만 정하면");
-    expect(container.innerHTML).not.toContain("카카오나 구글을 연결");
+    expect(container.innerHTML).not.toContain("카카오나 구글로 로그인");
     expect(container.innerHTML).not.toContain("챌린지 초대와는 달라요");
   });
 
@@ -99,7 +98,7 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
     );
     fireEvent.click(screen.getByText("자세히"));
 
-    expect(container.innerHTML).toContain("닉네임만 정하면");
+    expect(container.innerHTML).toContain("카카오나 구글로 로그인");
     expect(container.innerHTML).toContain("챌린지 초대와는 달라요");
   });
 
@@ -113,7 +112,7 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(container.innerHTML).not.toContain("닉네임만 정하면");
+    expect(container.innerHTML).not.toContain("카카오나 구글로 로그인");
   });
 
   /**
@@ -134,8 +133,9 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
 
     fireEvent.click(screen.getByText("자세히"));
     expect(container.innerHTML).not.toContain("이메일 가입 없이");
-    // 계정 화면과 같은 사실을 말해야 한다 — 연결해야 기록이 지켜진다.
-    expect(container.innerHTML).toContain("데이터를 지우면 기록");
+    // 2026-12-25부터 닉네임만으로는 못 들어온다. 옛 안내가 남으면 거짓말이다.
+    expect(container.innerHTML).not.toContain("바로 시작해요");
+    expect(container.innerHTML).toContain("같은 버튼으로 들어오면 기록이 그대로");
   });
 
   /**
@@ -146,15 +146,17 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
    * 2026-08-08에 답이 바뀌었다 — `/account`에서 카카오·구글을 **본인이** 연결한다.
    * 그래서 이 단언도 뒤집혔다. 할 수 있는 일이 생겼는데 크루장을 찾으라고 두면
    * 헛걸음을 시킨다. 옛 문구가 되살아나면 실패해야 한다.
+   *
+   * 2026-12-25에 또 바뀌었다 — 가입 자체가 카카오·구글이라 나중에 연결할 일이 없다.
    */
-  it("계정을 어디서 지키는지 말한다 — 이제 본인이 한다", async () => {
+  it("가입 방법을 말한다 — 카카오·구글이 먼저, 나중에 연결하라는 말은 없다", async () => {
     const { container } = render(<CrewCard />);
     await waitFor(() =>
       expect(screen.getByText("친구 초대하기")).toBeTruthy(),
     );
     fireEvent.click(screen.getByText("자세히"));
-    expect(container.innerHTML).toContain("내 정보 → 계정");
-    expect(container.innerHTML).toContain("카카오나 구글을 연결");
+    expect(container.innerHTML).toContain("카카오나 구글로 로그인");
+    expect(container.innerHTML).not.toContain("내 정보 → 계정");
     expect(container.innerHTML).not.toContain("크루장이 대신 붙여");
   });
 

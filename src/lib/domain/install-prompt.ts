@@ -122,6 +122,8 @@ export function needsReloginAfterInstall(env: InstallEnv): boolean {
 // ── 노출 정책 ────────────────────────────────────────────────
 
 export const INSTALL_OFFER_KEY = "gnd:install-offer";
+/** 알림 켜기 안내의 닫기 이력 — 형식과 유예 규칙은 설치 안내와 같다 (2026-12-25) */
+export const PUSH_OFFER_KEY = "gnd:push-offer";
 export const INSTALL_PENDING_KEY = "gnd:install-offer:pending";
 
 /**
@@ -168,10 +170,13 @@ export type InstallStorage = Pick<
 
 const EMPTY: OfferState = { dismissedAt: null, dismissCount: 0, done: false };
 
-export function readOfferState(storage: InstallStorage | null): OfferState {
+export function readOfferState(
+  storage: InstallStorage | null,
+  key: string = INSTALL_OFFER_KEY,
+): OfferState {
   if (!storage) return EMPTY;
   try {
-    const raw = storage.getItem(INSTALL_OFFER_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return EMPTY;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return EMPTY;
@@ -190,10 +195,14 @@ export function readOfferState(storage: InstallStorage | null): OfferState {
   }
 }
 
-function write(storage: InstallStorage | null, next: OfferState): OfferState {
+function write(
+  storage: InstallStorage | null,
+  next: OfferState,
+  key: string = INSTALL_OFFER_KEY,
+): OfferState {
   try {
     storage?.setItem(
-      INSTALL_OFFER_KEY,
+      key,
       JSON.stringify({ ...next, v: OFFER_STATE_VERSION }),
     );
   } catch {
@@ -205,13 +214,14 @@ function write(storage: InstallStorage | null, next: OfferState): OfferState {
 export function recordDismiss(
   storage: InstallStorage | null,
   now: number,
+  key: string = INSTALL_OFFER_KEY,
 ): OfferState {
-  const prev = readOfferState(storage);
-  return write(storage, {
-    ...prev,
-    dismissedAt: now,
-    dismissCount: prev.dismissCount + 1,
-  });
+  const prev = readOfferState(storage, key);
+  return write(
+    storage,
+    { ...prev, dismissedAt: now, dismissCount: prev.dismissCount + 1 },
+    key,
+  );
 }
 
 export function recordDone(storage: InstallStorage | null): OfferState {
@@ -233,13 +243,23 @@ export function shouldOfferInstall(args: {
   return withinPolicy(state, now);
 }
 
-/** 닫기 이력이 지금 안내를 막고 있는가 */
-function withinPolicy(state: OfferState, now: number): boolean {
+/** 닫기 이력으로 볼 때 지금 말을 걸어도 되는가 */
+export function withinPolicy(state: OfferState, now: number): boolean {
   if (state.done) return false;
   if (state.dismissCount >= MAX_DISMISS) return false;
   if (state.dismissedAt === null) return true;
   const step = Math.min(state.dismissCount, OFFER_COOLDOWNS_MS.length) - 1;
   return now - state.dismissedAt >= OFFER_COOLDOWNS_MS[Math.max(step, 0)];
+}
+
+/**
+ * 알림을 켤 수 있는 환경인가.
+ *
+ * 아이폰은 **홈 화면에 추가한 앱에서만** 웹 알림이 된다 — 사파리 탭에서 물으면 켤 수 없는 것을
+ * 켜라는 말이 된다. 그래서 순서가 플랫폼마다 다르다: 안드로이드는 알림 → 설치, 아이폰은 설치 → 알림.
+ */
+export function canOfferPush(env: InstallEnv): boolean {
+  return env === "installed" || env === "android-prompt" || env === "android-manual";
 }
 
 /** 지금 무엇을 보여줄 것인가 */

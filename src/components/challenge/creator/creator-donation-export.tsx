@@ -76,7 +76,10 @@ export function CreatorDonationExport({
         <KpiCard icon="shoe" label="전체 누적 거리" value={formatKm(summary.totalKm)} unit="km" />
         <KpiCard icon="heart" label="예상 기부금" value={formatWon(summary.estimatedWon ?? 0)} />
         <KpiCard icon="users" label="참가자 (방장 제외)" value={summary.participantCount} unit="명" />
-        <KpiCard icon="target" label="공동 목표 달성률" value={summary.goalRatePct} unit="%" />
+        {/* 목표를 안 정한 방(0168)은 달성률이 없다 — 0%라고 하지 않는다 */}
+        {summary.goalRatePct !== null && (
+          <KpiCard icon="target" label="공동 목표 달성률" value={summary.goalRatePct} unit="%" />
+        )}
       </section>
 
       <button

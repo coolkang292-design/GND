@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
+import { useHoldSetupGuide } from "@/lib/guide-hold";
 import { goUrl, useUrlParam } from "@/lib/url-state";
 import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
 import { ChallengeDetail } from "@/components/challenge/challenge-detail";
@@ -188,6 +189,8 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const [tab, setTab] = useState<"discover" | "mine" | null>(null);
   const [goalSheet, setGoalSheet] = useState<{ justJoined: boolean } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  // 목표를 정하거나 방을 만드는 동안 알림·설치 안내가 덮지 않게 붙든다. 닫으면 이어서 뜬다.
+  useHoldSetupGuide(goalSheet !== null || createOpen);
   /** 만들기 창의 "누구와" 처음 선택 — 빈 대결 대기실의 "친구 불러오기"만 friends로 연다 */
   const [createAudience, setCreateAudience] = useState<"friends" | undefined>(undefined);
   /** 빈 대결 대기실에서 고른 크루 — 방을 만든 직후 앱 안에서 초대한다(P1) */

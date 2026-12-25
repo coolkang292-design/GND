@@ -4,14 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/auth-provider";
+import { PUSH_CARD_DISMISS_KEY } from "@/components/push-enable-card";
+import { useSetupGuideHeld } from "@/lib/guide-hold";
 import { hasLinkedIdentity } from "@/lib/identity";
+import { enablePush, shouldOfferPush } from "@/lib/push";
+import { useLocationSearch } from "@/lib/url-state";
 import {
+  canOfferPush,
   decideGuide,
   detectInstallEnv,
   isStandaloneDisplay,
   readOfferState,
   recordDismiss,
   recordDone,
+  withinPolicy,
+  PUSH_OFFER_KEY,
   type InstallEnv,
 } from "@/lib/domain/install-prompt";
 
@@ -24,6 +31,12 @@ import { InstallSheet, type SheetVariant } from "./install-sheet";
  * ⚠️ **루트 레이아웃에 둔다. `(tabs)` 안이 아니다.** 로그인 직후의 착지점은
  *    보통 `/record`(탭 안)지만, 초대를 들고 온 사람은 `/challenge`로, 신원을
  *    연결한 사람은 `/account`로 간다. 탭 안에만 두면 그 경로들에서 안 뜬다.
+ *
+ * ── 알림 켜기도 여기서 잇는다 (2026-12-25 사용자 지시) ─────────
+ * 가입 → 알림 → 홈 화면을 **한 줄로** 잇는다. 시트를 따로 두면 둘이 겹치고 순서가 어긋난다.
+ *   · 안드로이드: 알림 켜기 → 앱 설치
+ *   · 아이폰: 홈 화면에 추가 → (설치한 앱에서 로그인) → 알림 켜기. 사파리 탭에서는 알림이 안 된다
+ *   · 카톡·인스타 안: 둘 다 안 되므로 먼저 사파리·크롬으로 내보낸다
  *
  * ── 왜 전부 "로그인 뒤"인가 ──────────────────────────────────
  * ⚠️ 탈출 안내든 설치 안내든 **신원이 붙은 뒤에만** 띄운다. 두 가지 이유다.
@@ -116,15 +129,44 @@ function installVariant(env: InstallEnv): SheetVariant | null {
   return null;
 }
 
+/** 가입 직후 챌린지로 온 사람은 목표 창·만들기 창이 먼저다. 창이 뜨기 전 잠깐도 주소로 알아본다 */
+const PENDING_SHEET = /[?&](goal|create|join)=/;
+
+/**
+ * 화면을 옮긴 뒤 이만큼 기다렸다가 판단한다.
+ *
+ * ⚠️ 없애지 마라. Next는 화면을 **그린 다음에** 주소를 바꾼다. 가입을 마치고 `/challenge?…&goal=joined`로
+ *    넘어오는 순간 그리는 중에 읽은 주소는 아직 옛것이라, 목표 창 위에 알림 창이 겹쳐 떴다
+ *    (2026-12-25 화면 확인에서 발견 — 단위 테스트는 통과했다). 주소에서 `goal`을 떼고 목표 창을 여는
+ *    사이의 짧은 틈도 같은 문제라 함께 넘긴다.
+ */
+const SETTLE_MS = 400;
+
+/** 지금 알림을 켜자고 물을 것인가 — 닫은 적이 있으면 설치 안내와 같은 유예를 지킨다 */
+async function wantsPush(env: InstallEnv): Promise<boolean> {
+  if (!canOfferPush(env)) return false;
+  const store = localStore();
+  try {
+    if (store?.getItem(PUSH_CARD_DISMISS_KEY)) return false;
+  } catch {
+    return false;
+  }
+  if (!withinPolicy(readOfferState(store, PUSH_OFFER_KEY), Date.now())) return false;
+  return shouldOfferPush();
+}
+
 export function InstallGate() {
   const { userId, loading } = useAuth();
   const pathname = usePathname();
   const authFlow = inAuthFlow(pathname);
+  const held = useSetupGuideHeld();
+  const search = useLocationSearch();
+  const waiting = authFlow || held || PENDING_SHEET.test(search ?? "");
   const [promptEvent, setPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [variant, setVariant] = useState<SheetVariant | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   /** 한 번 결정하면 다시 판정하지 않는다 — 이벤트가 늦게 와도 두 번 뜨지 않게 */
   const decided = useRef(false);
 
@@ -141,16 +183,19 @@ export function InstallGate() {
   }, []);
 
   useEffect(() => {
-    if (loading || decided.current || authFlow) return;
+    if (loading || decided.current || waiting) return;
 
     let cancelled = false;
     void (async () => {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+      // 기다리는 창이 열렸다 닫히거나 주소가 바뀌면 이 effect가 다시 돈다
+      if (cancelled || PENDING_SHEET.test(window.location.search)) return;
       const env = detectInstallEnv({
         userAgent: navigator.userAgent,
         standalone: isStandaloneDisplay(window),
         hasPromptEvent: promptEvent !== null,
       });
-      if (env === "installed" || env === "desktop") return;
+      if (env === "desktop") return;
 
       // 익명 계정인지 신원이 붙었는지.
       //
@@ -169,6 +214,14 @@ export function InstallGate() {
           //    아무 말도 안 하고 다음 기회로 넘긴다.
           return;
         }
+      }
+      if (cancelled) return;
+
+      if (linked && (await wantsPush(env))) {
+        if (cancelled) return;
+        decided.current = true;
+        setVariant(env === "installed" ? "push-installed" : "push-android");
+        return;
       }
       if (cancelled) return;
 
@@ -204,7 +257,7 @@ export function InstallGate() {
     return () => {
       cancelled = true;
     };
-  }, [loading, userId, promptEvent, authFlow]);
+  }, [loading, userId, promptEvent, waiting, search]);
 
   /**
    * **내 정보 탭에서 직접 열었다** — 닫기 이력을 보지 않는다.
@@ -247,6 +300,31 @@ export function InstallGate() {
     return () => window.removeEventListener(OPEN_INSTALL_GUIDE_EVENT, openNow);
   }, [promptEvent]);
 
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  /**
+   * 알림 다음 걸음 — 안드로이드면 바로 설치 안내로 잇는다. 설치한 앱이면 할 일이 끝났다.
+   * 알림을 켰든 미뤘든 똑같이 잇는다. 둘은 따로따로 쓸모가 있다.
+   */
+  const afterPush = useCallback(() => {
+    const env = detectInstallEnv({
+      userAgent: navigator.userAgent,
+      standalone: isStandaloneDisplay(window),
+      hasPromptEvent: promptEvent !== null,
+    });
+    const kind = decideGuide({
+      env,
+      linked: true,
+      state: readOfferState(localStore()),
+      now: Date.now(),
+    });
+    setVariant(kind === "install" ? installVariant(env) : null);
+  }, [promptEvent]);
+
   /**
    * 사용자가 시트를 닫았다 — **이때** 세션 표식을 남긴다(위 상수 주석).
    * 어느 표식인지는 지금 떠 있던 시트가 정한다.
@@ -256,25 +334,57 @@ export function InstallGate() {
     //    거기 넣었더니 한 번 닫았는데 `dismissCount`가 **2**가 됐다 — React는
     //    갱신함수를 순수하다고 보고 두 번 부를 수 있다(StrictMode). 유예가 두
     //    배로 빨리 길어지고 중단 상한에도 절반 만에 닿는다.
+    if (variant?.startsWith("push-")) {
+      recordDismiss(localStore(), Date.now(), PUSH_OFFER_KEY);
+      afterPush();
+      return;
+    }
     if (variant) {
       // 탈출 안내는 카톡에 다시 들어올 때마다 필요하므로 이력을 남기지 않는다.
       if (variant.startsWith("escape-")) markSessionSeen(SESSION_ESCAPE);
       else recordDismiss(localStore(), Date.now());
     }
     setVariant(null);
-  }, [variant]);
+  }, [variant, afterPush]);
+
+  /**
+   * 손으로 하는 안내를 띄운 뒤에 크롬의 설치 신호가 늦게 오기도 한다. 그러면 버튼 한 번짜리로
+   * 바꿔 보여준다 — 더 쉬운 길이 생겼는데 어려운 길을 계속 가리킬 이유가 없다.
+   */
+  const shown: SheetVariant | null =
+    variant === "install-android-manual" && promptEvent ? "install-android-prompt" : variant;
 
   const copyUrl = useCallback(() => {
     void navigator.clipboard
       ?.writeText(window.location.href)
-      .then(() => setCopied(true))
-      .catch(() => setCopied(false));
+      .then(() => setToast("주소를 복사했어요"))
+      .catch(() => {});
   }, []);
 
   const handlePrimary = useCallback(async () => {
     if (busy) return;
 
-    if (variant === "login-first") {
+    if (shown === "push-android" || shown === "push-installed") {
+      setBusy(true);
+      try {
+        // ⚠️ 누른 자리에서 바로 부른다. 앞에 다른 await를 넣으면 아이폰이 허용 창을 안 띄운다.
+        const status = await enablePush();
+        setToast(
+          status === "subscribed"
+            ? shown === "push-installed"
+              ? "준비 끝! 이제 챌린지 소식이 와요"
+              : "알림을 켰어요"
+            : "알림은 내 정보 → ⚙️에서 다시 켤 수 있어요",
+        );
+        if (status !== "subscribed") recordDismiss(localStore(), Date.now(), PUSH_OFFER_KEY);
+      } finally {
+        setBusy(false);
+        afterPush();
+      }
+      return;
+    }
+
+    if (shown === "login-first") {
       // ⚠️ 여기서 로그인시키지 않는다 — 익명 세션에 `signInWithOAuth`를 쓰면
       //    계정이 갈린다. `linkIdentity`를 쓰는 화면으로 보낸다.
       close();
@@ -282,7 +392,7 @@ export function InstallGate() {
       return;
     }
 
-    if (variant === "escape-android") {
+    if (shown === "escape-android") {
       // 크롬을 직접 연다. 크롬이 없으면 아무 일도 안 일어나므로
       // '주소 복사하기'를 항상 같이 둔다.
       const { host, pathname, search } = window.location;
@@ -290,14 +400,17 @@ export function InstallGate() {
       return;
     }
 
-    if (variant === "install-android-prompt" && promptEvent) {
+    if (shown === "install-android-prompt" && promptEvent) {
       setBusy(true);
       try {
         await promptEvent.prompt();
         const { outcome } = await promptEvent.userChoice;
         // ⚠️ 브라우저가 "설치됨"이라고 확인해 준 유일한 자리다. 사람의 선언이
         //    아니라 **시스템의 답**이라 믿을 수 있다.
-        if (outcome === "accepted") recordDone(localStore());
+        if (outcome === "accepted") {
+          recordDone(localStore());
+          setToast("홈 화면에 GND가 생겨요");
+        }
       } catch {
         // 이벤트는 한 번만 쓸 수 있다 — 실패하면 다음 기회로 넘긴다
       } finally {
@@ -311,25 +424,28 @@ export function InstallGate() {
     // 그 밖(탈출 안내의 '주소 복사하기')은 복사만 하고 닫지 않는다 —
     // 복사한 뒤에도 안내를 봐야 어디에 붙여넣을지 안다.
     copyUrl();
-  }, [busy, variant, promptEvent, close, copyUrl]);
+  }, [busy, shown, promptEvent, close, copyUrl, afterPush]);
 
   /** 지금은 안드로이드 탈출 안내의 '주소 복사하기' 하나뿐이다 */
   const handleSecondary = useCallback(() => copyUrl(), [copyUrl]);
 
-  if (!variant) return null;
-
   return (
     <>
-      <InstallSheet
-        variant={variant}
-        busy={busy}
-        onClose={close}
-        onPrimary={() => void handlePrimary()}
-        onSecondary={handleSecondary}
-      />
-      {copied && (
-        <div className="fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 rounded-full bg-accent px-4 py-2 text-[13px] font-bold text-accent-ink">
-          주소를 복사했어요
+      {shown && (
+        <InstallSheet
+          variant={shown}
+          busy={busy}
+          onClose={close}
+          onPrimary={() => void handlePrimary()}
+          onSecondary={handleSecondary}
+        />
+      )}
+      {toast && (
+        <div
+          role="status"
+          className="fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-[70] -translate-x-1/2 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-[13px] font-bold text-accent-ink"
+        >
+          {toast}
         </div>
       )}
     </>

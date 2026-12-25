@@ -2,30 +2,25 @@
 
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { LimeCta } from "@/components/brand/entry";
 import { LANDING_COPY as COPY } from "@/lib/domain/brand-copy";
 
 /**
  * **STEP 01 — 처음 온 손님이 보는 첫 화면** (2026-12-01 사용자 시안, 온보딩 5단계의 첫 장).
  *
  * 로고 · 땀 흘리며 웃는 세 사람 사진 · 머리말 · 두 줄 제목 · 보조 문구 · 아이콘 셋 ·
- * 연두 「친구와 챌린지 시작하기」 · 로그인. 흐름 전체는 `brand-copy.ts`의 5단계 주석.
+ * 카카오·구글 버튼 · 로그인. 흐름 전체는 `brand-copy.ts`의 5단계 주석.
  *
- * ⚠️ 연두 버튼은 **STEP 02(닉네임)로 넘어간다**(`onStart`). 카카오·구글은 여기서 묻지 않는다 —
- *    사용자 결정 2026-12-01 "닉네임 먼저, 필요할 때 연결".
- * ⚠️ 단, **챌린지 초대로 온 사람**은 계정이 먼저라(2026-10-11 결정, 여러 주짜리 경쟁) 연두 버튼
- *    대신 카카오·구글 버튼(`choices`)을 바로 본다. 그 버튼과 동작은 `page.tsx`가 넘긴다 —
- *    `linkIdentity`·퍼널 계측·인앱 구글 차단 규칙이 거기 한 곳에만 있어야 해서다.
+ * ⚠️ 버튼은 **카카오·구글뿐이다** — 닉네임만으로 들어가는 연두 버튼은 없앴다(사용자 지시 2026-12-25).
+ *    버튼과 동작은 `page.tsx`가 `children`으로 넘긴다 — `linkIdentity`·퍼널 계측·인앱 구글 차단
+ *    규칙이 거기 한 곳에만 있어야 해서다.
  * ⚠️ 사진에 글자를 굽지 않는다. 글자는 전부 실제 글자로 올린다.
  */
 export function OnboardingLanding({
-  onStart,
-  choices,
+  children,
   error,
 }: {
-  onStart: () => void;
-  /** 챌린지 초대일 때만 — 연두 버튼 자리에 들어갈 카카오·구글 묶음 */
-  choices?: React.ReactNode;
+  /** 카카오·구글 버튼 묶음 */
+  children: React.ReactNode;
   error: string | null;
 }) {
   return (
@@ -41,8 +36,10 @@ export function OnboardingLanding({
              긴 폰에서 가운데 한 사람만 남고 양옆 두 사람이 잘린다 — "함께"가 사라진다.
              그래서 높이를 폭의 80%(최대 22rem)로 묶어 **세 사람 얼굴이 다 들어오게** 한다.
           ⚠️ 첫 판은 화면을 꽉 채우려다 로고 아래·제목 아래에 120~250px 빈 검정이 생겼다
-             (2026-12-01 실측 375×812). 지금은 위에서부터 차례로 쌓는다. */}
-      <div aria-hidden className="relative mt-1 shrink-0" style={{ height: "clamp(15rem, 80vw, 22rem)" }}>
+             (2026-12-01 실측 375×812). 지금은 위에서부터 차례로 쌓는다.
+          ⚠️ 버튼이 둘이 되면서 짧은 폰(375×667)에서 **구글 버튼과 로그인이 화면 밖으로** 밀렸다
+             (2026-12-25 실측). 사진 말고 나머지가 약 31.5rem이라 그만큼 빼고 남는 높이까지만 쓴다. */}
+      <div aria-hidden className="relative mt-1 shrink-0" style={{ height: "max(8.5rem, min(clamp(15rem, 80vw, 22rem), calc(100dvh - 31.5rem)))" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={LANDING_PHOTO}
@@ -80,9 +77,7 @@ export function OnboardingLanding({
           ))}
         </ul>
 
-        <div className="mt-auto pt-7">
-          {choices ?? <LimeCta onClick={onStart}>{COPY.cta}</LimeCta>}
-        </div>
+        <div className="mt-auto pt-7">{children}</div>
 
         {error && <p className="mt-3 text-sm font-semibold text-danger">{error}</p>}
 

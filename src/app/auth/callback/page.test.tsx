@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   getUser: vi.fn(),
   exchangeCodeForSession: vi.fn(),
+  signInWithOAuth: vi.fn(),
   getMyProfile: vi.fn(),
   peekPendingChallengeInvite: vi.fn(),
 }));
@@ -28,6 +29,7 @@ vi.mock("@/lib/supabase/client", () => ({
       getSession: mocks.getSession,
       getUser: mocks.getUser,
       exchangeCodeForSession: mocks.exchangeCodeForSession,
+      signInWithOAuth: mocks.signInWithOAuth,
     },
   }),
 }));
@@ -68,6 +70,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ data: { session: null } });
   mocks.getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   mocks.exchangeCodeForSession.mockResolvedValue({ error: null });
+  mocks.signInWithOAuth.mockResolvedValue({ error: null });
   mocks.getMyProfile.mockResolvedValue(null);
   mocks.peekPendingChallengeInvite.mockReturnValue(null);
   setUrl("");
@@ -128,32 +131,6 @@ describe("/auth/callback — 갈라 보내기", () => {
    * ⚠️ 초대 링크를 탭한 사람을 `/account`로 보내면 "내가 왜 여기 있지"가 되고
    * 초대는 조용히 사라진다. 보관된 코드가 있으면 그쪽이 먼저다.
    */
-  /**
-   * 2026-12-01 — 온보딩 STEP 03에서 「친구 초대하기」를 고른 익명 사용자는 카카오·구글을
-   * 붙이러 떠난다. 돌아오면 `/account`가 아니라 **챌린지 만들기**로 가야 하려던 일을 잇는다.
-   */
-  it("온보딩에서 친구를 초대하려고 연결하러 갔으면 챌린지 만들기로 보낸다", async () => {
-    mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
-    localStorage.setItem("gnd-auth-intent", "link");
-    localStorage.setItem("gnd.onboarding-return", "/challenge?create=1");
-    render(<AuthCallbackPage />);
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/challenge?create=1"));
-    expect(localStorage.getItem("gnd.onboarding-return")).toBeNull();
-  });
-
-  /**
-   * ⚠️ 맡긴 값은 **쓰지 않아도 지운다.** 챌린지 초대가 먼저 이기는 경우에 남겨 두면,
-   *    나중에 `/account`에서 구글을 붙일 때 엉뚱하게 챌린지 만들기로 튄다.
-   */
-  it("챌린지 초대가 이기더라도 온보딩이 맡긴 값은 지운다", async () => {
-    mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
-    mocks.peekPendingChallengeInvite.mockReturnValue("GND-ABCDE");
-    localStorage.setItem("gnd.onboarding-return", "/challenge?create=1");
-    render(<AuthCallbackPage />);
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/challenge?join=GND-ABCDE"));
-    expect(localStorage.getItem("gnd.onboarding-return")).toBeNull();
-  });
-
   it("프로필이 있어도 챌린지 초대가 기다리면 그 챌린지로 보낸다", async () => {
     mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
     mocks.peekPendingChallengeInvite.mockReturnValue("GND-ABCDE");
@@ -214,6 +191,7 @@ describe("/auth/callback — 오류를 삼키지 않는다", () => {
    * 줄 알고 브라우저를 지우면 그 순간 기록이 사라진다.
    */
   it("identity_already_exists면 원인을 말한다 — 기록이 안 옮겨진다는 것까지", async () => {
+    mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" });
     setUrl(
       "?error=server_error&error_code=identity_already_exists" +
         "&error_description=Identity+is+already+linked+to+another+user",
@@ -243,7 +221,7 @@ describe("/auth/callback — 오류 화면에 가두지 않는다", () => {
    */
   it("프로필이 없으면 탈출구가 가입 화면이다 (계정 화면이 아니다)", async () => {
     mocks.getMyProfile.mockResolvedValue(null);
-    setUrl("?error=server_error&error_code=identity_already_exists");
+    setUrl("?error=server_error&error_code=validation_failed");
     render(<AuthCallbackPage />);
 
     const link = await screen.findByRole("link", {
@@ -251,6 +229,56 @@ describe("/auth/callback — 오류 화면에 가두지 않는다", () => {
     });
     expect(link.getAttribute("href")).toBe("/onboarding");
     expect(screen.queryByRole("link", { name: "계정 화면으로 돌아가기" })).toBeNull();
+  });
+
+  /**
+   * 2026-12-25 — 카톡에서 가입하고 사파리·크롬으로 옮겨 온 사람은 전부 여기를 지난다.
+   * 오류 대신 같은 버튼으로 로그인을 이어 준다.
+   */
+  const ALREADY_MEMBER =
+    "?error=server_error&error_code=identity_already_exists" +
+    "&error_description=Identity+is+already+linked+to+another+user";
+
+  it("이미 회원인데 새 브라우저에서 가입을 눌렀으면 같은 버튼으로 로그인을 이어 준다", async () => {
+    localStorage.setItem("gnd-auth-intent", "link");
+    localStorage.setItem("gnd-auth-provider", "kakao");
+    setUrl(ALREADY_MEMBER);
+    render(<AuthCallbackPage />);
+
+    await waitFor(() => expect(mocks.signInWithOAuth).toHaveBeenCalledTimes(1));
+    expect(mocks.signInWithOAuth.mock.calls[0][0].provider).toBe("kakao");
+    // 돌아왔을 때 설정 화면이 아니라 앱으로 가야 한다
+    expect(localStorage.getItem("gnd-auth-intent")).toBe("signin");
+    expect(screen.queryByText(/이미/)).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["어느 버튼이었는지 모르면", null],
+    ["로그인 이동이 실패하면", "kakao"],
+  ])("%s 로그인 화면으로 안내한다", async (_label, provider) => {
+    if (provider) localStorage.setItem("gnd-auth-provider", provider);
+    mocks.signInWithOAuth.mockResolvedValue({ error: new Error("boom") });
+    setUrl(ALREADY_MEMBER);
+    render(<AuthCallbackPage />);
+
+    const link = await screen.findByRole("link", { name: "로그인하기" });
+    expect(link.getAttribute("href")).toBe("/login");
+    expect(screen.getByText(/이미 가입한 계정이에요/)).not.toBeNull();
+    expect(screen.queryByText(/옮겨지지 않아요/)).toBeNull();
+  });
+
+  it.each([
+    ["이 브라우저에 프로필이 있으면", () => mocks.getMyProfile.mockResolvedValue({ id: "u1", nickname: "나" })],
+    ["프로필을 못 물어봤으면", () => mocks.getMyProfile.mockRejectedValue(new Error("network"))],
+  ])("⚠️ %s 말없이 다른 계정으로 갈아타지 않는다", async (_label, arrange) => {
+    arrange();
+    localStorage.setItem("gnd-auth-provider", "kakao");
+    setUrl(ALREADY_MEMBER);
+    render(<AuthCallbackPage />);
+
+    await screen.findByText(/옮겨지지 않아요/);
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
   });
 
   it("프로필이 있으면 탈출구가 계정 화면이다", async () => {

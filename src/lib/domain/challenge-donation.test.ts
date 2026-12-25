@@ -182,6 +182,12 @@ describe("공동 목표 방 (0166) — 기부 없이 함께 모은다", () => {
     expect(r.gapKm).toBe(20);
   });
 
+  it("목표를 안 정했으면(0168) 목표를 지어내지 않는다 — 거리 합계는 그대로다", () => {
+    const free = { ...together, community_goal_km: null };
+    expect(donationTerms(free)).toEqual({ perKm: null, goalKm: null, sponsor: null });
+    expect(summaryOf(rows, { challenge: free })).toMatchObject({ totalKm: 40, goalKm: null, goalRatePct: null, myKm: 10 });
+  });
+
   it("경쟁 방은 아무것도 계산하지 않고, 기부를 켜면 방장을 뺀다", () => {
     expect(donationTerms({ ...together, goal_style: "compete" })).toBeNull();
     const s = summaryOf(rows, { challenge: { ...together, donation_enabled: true, donation_per_km: 100 } });

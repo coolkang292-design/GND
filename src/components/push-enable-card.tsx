@@ -5,7 +5,8 @@ import { enablePush, getPushStatus } from "@/lib/push";
 import { PrivacyHint } from "@/components/privacy/privacy-hint";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 
-const DISMISS_KEY = "gnd-push-card-dismissed";
+/** 가입 직후 안내(`InstallGate`)도 이 값을 본다 — "나중에"라고 한 사람에게 또 묻지 않는다 */
+export const PUSH_CARD_DISMISS_KEY = "gnd-push-card-dismissed";
 
 /** 홈 — 미구독 기기에 1회 보여주는 푸시 켜기 안내 카드 */
 export function PushEnableCard() {
@@ -15,7 +16,7 @@ export function PushEnableCard() {
   useEffect(() => {
     let cancelled = false;
     try {
-      if (localStorage.getItem(DISMISS_KEY)) return;
+      if (localStorage.getItem(PUSH_CARD_DISMISS_KEY)) return;
     } catch {
       return;
     }
@@ -29,7 +30,7 @@ export function PushEnableCard() {
 
   function dismiss() {
     try {
-      localStorage.setItem(DISMISS_KEY, "1");
+      localStorage.setItem(PUSH_CARD_DISMISS_KEY, "1");
     } catch {
       // 저장 실패해도 이번 세션은 닫힘
     }
