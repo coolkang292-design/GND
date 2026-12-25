@@ -1,8 +1,16 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import {
   GOAL_TYPE_META,
   getActiveChallengeStanding,
+  getChallengeParticipants,
+  getChallengePeriodSessions,
 } from "@/lib/challenge";
+import { buildDonationRanking, isTogetherChallenge } from "@/lib/domain/challenge-donation";
+import {
+  planContributionRankChange,
+  seoulDayStart,
+} from "@/lib/domain/contribution-rank-change";
 import {
   filterByRanksSetting,
   planRankChange,
@@ -19,6 +27,7 @@ import {
   getChallengeTeams,
   teamRankingFor,
 } from "@/lib/team-challenge";
+import type { Challenge } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +57,9 @@ type PrevRow = {
  * 단체전 방은 개인 순위 대신 **팀 순위**(`teamRankingFor` — 화면 팀 점수판과 같은 함수)로 재고
  * `planTeamRankChange`로 알린다(2026-12-09). 팀 점수를 못 내면 그 방은 **보내지 않는다** —
  * 개인 순위 알림으로 대신 보내면 팀원끼리 "밀렸어요"가 다시 나간다.
- * 대상은 **진행 중 + 실시간 랭킹을 켠 방**뿐이다 — 꺼진 방은 순위가 진행 중 비공개다.
+ * 대상은 **진행 중 + 실시간 랭킹을 켠 방**이다 — 꺼진 방은 순위가 진행 중 비공개다.
+ * 함께 모으는 방(0166)은 스위치가 없고 기여 순위가 늘 보이므로, 점수가 아니라 **거리 순위**로
+ * 따로 알린다(`notifyContributionRank`, 2026-12-25).
  */
 export async function POST(req: Request) {
   let sessionId: unknown;
@@ -89,10 +100,12 @@ export async function POST(req: Request) {
 
   const { data: rooms, error: roomError } = await admin
     .from("challenges")
-    .select("id, photo_required, competition_mode")
+    .select(
+      "id, name, photo_required, competition_mode, start_date, end_date, goal_style, donation_enabled, donation_per_km, community_goal_km, donation_sponsor",
+    )
     .in("id", challengeIds)
     .eq("status", "active")
-    .eq("live_ranking", true);
+    .or("live_ranking.eq.true,goal_style.eq.together,donation_enabled.eq.true");
   if (roomError) {
     return NextResponse.json({ error: roomError.message }, { status: 500 });
   }
@@ -118,6 +131,12 @@ export async function POST(req: Request) {
     // ⚠️ 스냅샷을 선점하기 **전에** 거른다 — 선점하면 사진 없는 순위가 "직전 순위"로 굳는다
     if (waitsForPhoto({ photoRequired: room.photo_required as boolean | null, sessionHasPhoto })) {
       waiting += 1;
+      continue;
+    }
+    if (isTogetherChallenge(room as ContributionRoom)) {
+      const result = await notifyContributionRank(room as ContributionRoom, admin);
+      if ("error" in result) return NextResponse.json(result, { status: 500 });
+      sent += result.sent;
       continue;
     }
     const standing = await getActiveChallengeStanding(challengeId, admin);
@@ -303,4 +322,89 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ rooms: (rooms ?? []).length, sent, waiting, teamSkipped });
+}
+
+type ContributionRoom = Pick<
+  Challenge,
+  | "id" | "name" | "start_date" | "end_date" | "goal_style" | "donation_enabled"
+  | "donation_per_km" | "community_goal_km" | "donation_sponsor"
+>;
+
+/** 함께 모으는 방 — 화면의 기여 순위(거리)가 바뀐 사람에게만, 하루 한 번까지 알린다 */
+async function notifyContributionRank(
+  room: ContributionRoom,
+  admin: SupabaseClient,
+): Promise<{ sent: number } | { error: string }> {
+  const [rows, participants] = await Promise.all([
+    getChallengePeriodSessions(room.id, admin),
+    getChallengeParticipants(room.id, admin),
+  ]);
+  const next = (
+    buildDonationRanking({ challenge: room, rows, participants, myUserId: "" })?.entries ?? []
+  ).map((e) => ({ userId: e.userId, rank: e.rank, km: e.km }));
+  if (next.length === 0) return { sent: 0 };
+
+  const { data: prevData, error: claimError } = await admin.rpc("claim_rank_snapshot", {
+    p_challenge_id: room.id,
+    p_next: next.map((r) => ({ user_id: r.userId, rank: r.rank })),
+  });
+  if (claimError) return { error: claimError.message };
+  const prevRows = (prevData ?? []) as PrevRow[];
+
+  const now = new Date();
+  const plan = planContributionRankChange({
+    challengeName: room.name,
+    prev: prevRows.map((p) => ({ userId: p.user_id, rank: p.rank })),
+    next,
+    told: Object.fromEntries(prevRows.map((p) => [p.user_id, p.told_rank])),
+    lastNotifiedAt: Object.fromEntries(prevRows.map((p) => [p.user_id, p.notified_at])),
+    now,
+  });
+  if (plan.notifications.length === 0) return { sent: 0 };
+
+  const { data: settingRows, error: settingError } = await admin
+    .from("notification_settings")
+    .select("user_id, ranks")
+    .in("user_id", plan.notifications.map((n) => n.userId));
+  if (settingError) return { error: settingError.message };
+  const wanted = filterByRanksSetting(
+    plan.notifications,
+    (settingRows ?? []).map((s) => ({
+      userId: s.user_id as string,
+      ranks: s.ranks as boolean | null,
+    })),
+  );
+
+  // ⚠️ 보내기 **전에** 오늘 몫을 선점한다. 사진을 여러 장 올리면 이 라우트가 동시에 여러 번 불려서,
+  //    보낸 뒤에 적으면 같은 사람이 하루에 두 번 받을 수 있다.
+  const toldRank = new Map(plan.told.map((r) => [r.userId, r.rank]));
+  const claims = await Promise.all(
+    wanted.map((n) =>
+      admin
+        .from("challenge_rank_snapshots")
+        .update({ notified_at: now.toISOString(), told_rank: toldRank.get(n.userId) ?? null })
+        .eq("challenge_id", room.id)
+        .eq("user_id", n.userId)
+        .or(`notified_at.is.null,notified_at.lt.${seoulDayStart(now).toISOString()}`)
+        .select("user_id"),
+    ),
+  );
+  const claimFailed = claims.find((c) => c.error)?.error;
+  if (claimFailed) return { error: claimFailed.message };
+  const toSend = wanted.filter((_, i) => (claims[i].data ?? []).length > 0);
+  if (toSend.length === 0) return { sent: 0 };
+
+  const { error: insertError } = await admin.from("notifications").insert(
+    toSend.map((n) => ({
+      user_id: n.userId,
+      actor_id: null,
+      type: n.type,
+      reference_id: room.id,
+      title: n.title,
+      body: n.body,
+      meta: n.meta,
+    })),
+  );
+  if (insertError) return { error: insertError.message };
+  return { sent: toSend.length };
 }

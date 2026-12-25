@@ -73,7 +73,10 @@ export function NotificationItem({ n, onOpen }: { n: NotificationRow; onOpen: ()
           {kind === "evolution" ? "💪" : TYPE_ICON.level_up}
         </span>
       ) : (
-        <span className="text-lg">{TYPE_ICON[n.type]}</span>
+        // 함께 모으는 방은 내려가도 `rank_change`다 — 제목의 📉와 아이콘이 엇갈리지 않게 한다
+        <span className="text-lg">
+          {n.type === "rank_change" && n.title.startsWith("📉") ? "📉" : TYPE_ICON[n.type]}
+        </span>
       )}
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold">{kind ? stripLeadingEmoji(n.title) : n.title}</p>
@@ -82,7 +85,7 @@ export function NotificationItem({ n, onOpen }: { n: NotificationRow; onOpen: ()
             className={`mt-0.5 text-xs text-muted ${
               // 순위 알림은 본문이 "나는 M위 · 이걸 하면 N위 탈환"까지 이어져 한 줄에
               // 안 들어간다 — 잘리면 핵심(탈환 제안)이 사라지므로 3줄까지 보여 준다.
-              n.type === "rank_drop" ? "line-clamp-3" : "truncate"
+              n.type === "rank_drop" || n.type === "rank_change" ? "line-clamp-3" : "truncate"
             }`}
           >
             {n.body}
