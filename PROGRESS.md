@@ -1,6 +1,6 @@
 # GND 진행 기록 (새 세션 시작용)
 
-## 2026-12-25 함께 모으는 방의 거리 순위 알림 — 배포 전(실제 반영은 `/api/version`으로 확인)
+## 2026-12-25 함께 모으는 방의 거리 순위 알림 — 12/26 배포 승인(실제 반영은 `/api/version`으로 확인)
 
 - 무엇(사용자 결정 12/25): "한번 뭉치자"·기부 방에서 **기여 순위(거리)가 바뀐 사람에게만**, 방마다 하루(서울 날짜) 한 번까지 알린다. 겨루기 방(종합점수·전원·30분)은 그대로다.
 - 어디: `api/challenge/rank-check`의 `notifyContributionRank` + `domain/contribution-rank-change.ts`. 순위는 화면과 같은 `buildDonationRanking`. DB 변경 없음(0139·0151 트리거와 `claim_rank_snapshot` 그대로 씀).
