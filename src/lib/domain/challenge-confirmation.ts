@@ -11,6 +11,8 @@ export type ActiveChallengeContext = {
   photoRequired: boolean;
   /** 계획 점수는 공개 설정이 확인된 챌린지만 표시한다. 구형 자료는 숨김. */
   liveRanking?: boolean;
+  /** 함께 모으는 방 — 목표가 없어도 사진이 있어야 거리가 더해진다 (0169) */
+  together?: boolean;
   goals: UserGoal[];
 };
 
@@ -34,11 +36,13 @@ export type ChallengeConfirmation =
  * workout on the same day can satisfy a distinct-exercise daily threshold.
  */
 export function hasPendingChallengeProof(
-  entries: readonly { context: Pick<ActiveChallengeContext, "photoRequired" | "goals">; gains: readonly GoalContribution[] }[],
+  entries: readonly { context: Pick<ActiveChallengeContext, "photoRequired" | "goals" | "together">; gains: readonly GoalContribution[]; distanceKm?: number }[],
   photoDone: boolean,
 ): boolean {
-  return !photoDone && entries.some(({ context }) =>
-    context.photoRequired && context.goals.length > 0);
+  return !photoDone && entries.some(({ context, distanceKm }) =>
+    context.photoRequired &&
+    // 함께 모으는 방은 거리만 센다 — 보탤 거리가 없으면 사진을 조르지 않는다
+    (context.together ? (distanceKm ?? 0) > 0 : context.goals.length > 0));
 }
 
 /** A confirmation is per-challenge; never treat a successful sibling as confirmation. */

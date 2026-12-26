@@ -5,6 +5,7 @@ import {
   bugReminderText,
 } from "@/lib/domain/bug-reminder";
 import { buildBriefings, type BriefingUser } from "@/lib/domain/briefing";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { dayKey } from "@/lib/domain/time";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -233,19 +234,27 @@ export async function GET(req: Request) {
     같은 규칙을 쓴다.
   */
   const challengeMembers = new Set<string>();
+  /** 그중 함께 모으는 방 — 인터벌 대신 걷기를 제안한다 (0169) */
+  const togetherMembers = new Set<string>();
   try {
     const { data: activeRows } = await admin
       .from("challenges")
-      .select("id")
+      .select("id, goal_style, donation_enabled")
       .eq("status", "active");
     const activeIds = (activeRows ?? []).map((r) => r.id as string);
+    const togetherIds = new Set(
+      (activeRows ?? []).filter((r) => isTogetherChallenge(r)).map((r) => r.id as string),
+    );
     if (activeIds.length > 0) {
       const { data: partRows } = await admin
         .from("challenge_participants")
-        .select("user_id")
+        .select("user_id, challenge_id")
         .eq("status", "joined")
         .in("challenge_id", activeIds);
-      for (const r of partRows ?? []) challengeMembers.add(r.user_id as string);
+      for (const r of partRows ?? []) {
+        challengeMembers.add(r.user_id as string);
+        if (togetherIds.has(r.challenge_id as string)) togetherMembers.add(r.user_id as string);
+      }
     }
   } catch {
     // 챌린지를 못 읽으면 그 분기만 조용히 빠진다 — 알림 자체는 나간다
@@ -301,6 +310,7 @@ export async function GET(req: Request) {
           dayKey(now, timezone),
         ),
         isInActiveChallenge: challengeMembers.has(p.id),
+        isInTogetherChallenge: togetherMembers.has(p.id),
         lastSessionWasInterval: lastWasIntervalByUser.get(p.id) ?? false,
       };
     });

@@ -95,6 +95,7 @@ export function ResultView({
   /** 히어로 바로 아래 — 기부 챌린지의 최종 현황 카드 (0165) */
   topSlot?: ReactNode;
 }) {
+  const together = isTogetherChallenge(challenge);
   const [tab, setTab] = useState<Tab>("summary");
   const [rewards, setRewards] = useState<PeriodRewards | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -240,17 +241,20 @@ export function ResultView({
 
   return (
     <div className="flex flex-col gap-3 pb-10">
-      <ResultHeader title="챌린지 결과" onBack={onBack} onShare={myRanked ? () => void handleShare() : undefined} />
+      <ResultHeader title="챌린지 결과" onBack={onBack} onShare={myRanked && !together ? () => void handleShare() : undefined} />
       <ChallengeHero
         name={challenge.name}
         startDate={start}
         endDate={end}
         recruitImageUrl={challenge.recruit_image_url}
-        together={isTogetherChallenge(challenge)}
+        together={together}
         status="ended"
         members={members}
       />
       {topSlot}
+      {/* 함께 모으는 방은 겨루지 않는다 — 점수·시상대 없이 거리와 달린 날(위 카드)이 결과다 (0169) */}
+      {!together && (
+      <>
       <DetailTabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "summary" && team && (
@@ -320,6 +324,8 @@ export function ResultView({
           <p className="text-[14px] font-extrabold">챌린지가 끝나 활동 피드가 닫혔어요</p>
           <p className="text-[12px] text-muted">기간 중 기록은 최종 랭킹과 기록 분석에 남아 있어요.</p>
         </section>
+      )}
+      </>
       )}
 
       {shareNote && tab !== "final" && (

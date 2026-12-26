@@ -1,6 +1,7 @@
 import type { ProgressEvent } from "./progress-event";
 import type { BreakdownExercise } from "@/components/workout/set-breakdown";
 import type { VolumeSummary } from "./volume";
+import { isPaceExercise, setsPaceLabel } from "./cardio-pace";
 import { durationSecondsOf, formatDurationAmount } from "./set-timer";
 
 /**
@@ -38,8 +39,8 @@ export type WorkoutSummaryInput = {
  */
 
 export type FeedStatCell = {
-  key: "time" | "sets" | "volume" | "reps" | "distance";
-  icon: "clock" | "dumbbell" | "volume" | "repeat" | "shoe";
+  key: "time" | "sets" | "volume" | "reps" | "distance" | "pace";
+  icon: "clock" | "dumbbell" | "volume" | "repeat" | "shoe" | "timer";
   value: string;
   unit: string;
   label: string;
@@ -50,6 +51,44 @@ function trimNumber(n: number): string {
   return Number.isInteger(n) ? n.toLocaleString() : (Math.round(n * 10) / 10).toString();
 }
 
+/** 완료 세트의 거리·초 — 페이스 계산 재료 */
+function paceSets(exercise: BreakdownExercise): { distanceKm: number; durationSec: number }[] {
+  return exercise.sets
+    .filter((s) => s.done !== false)
+    .map((s) => ({ distanceKm: s.distanceKm, durationSec: durationSecondsOf(s) }));
+}
+
+/**
+ * 달리기(또는 걷기)만 한 운동의 숫자 줄 — `5.2 KM · 31 MIN · 6'00"` (사용자 요청 2026-12-26).
+ *
+ * ⚠️ 한 종목일 때만이다. 걷기와 달리기를 섞어 평균을 내면 어느 쪽 페이스도 아니다 —
+ *    그때는 아래 운동 목록이 종목마다 따로 말한다.
+ * ⚠️ 시간은 운동 전체 시간이 아니라 **페이스를 낸 그 시간**이다. 그래야 세 숫자가 서로 맞는다.
+ */
+function runStatCells(breakdown: readonly BreakdownExercise[]): FeedStatCell[] | null {
+  const done = breakdown.filter((ex) => ex.sets.some((s) => s.done !== false));
+  if (done.length === 0 || done.some((ex) => ex.name !== done[0].name || !isPaceExercise(ex))) {
+    return null;
+  }
+  const sets = done.flatMap(paceSets);
+  const pace = setsPaceLabel({ name: done[0].name, exerciseType: done[0].exerciseType, sets });
+  if (!pace || sets.some((s) => !(s.distanceKm > 0) || !(s.durationSec > 0))) return null;
+  const km = sets.reduce((sum, s) => sum + s.distanceKm, 0);
+  const minutes = Math.round(sets.reduce((sum, s) => sum + s.durationSec, 0) / 60);
+  return [
+    { key: "distance", icon: "shoe", value: trimNumber(km), unit: "KM", label: "거리" },
+    {
+      key: "time",
+      icon: "clock",
+      value: Math.max(1, minutes).toLocaleString(),
+      unit: "MIN",
+      label: /걷기|워킹/.test(done[0].name) ? "걸은 시간" : "달린 시간",
+    },
+    // 단위는 라벨이 말한다 — `13'20" /KM`은 좁은 폰에서 칸을 넘친다
+    { key: "pace", icon: "timer", value: pace.replace("/km", ""), unit: "", label: "1km 페이스" },
+  ];
+}
+
 /**
  * 숫자 줄 — 최대 3칸. 0인 값은 칸을 만들지 않는다.
  * 세 번째 칸은 무게 볼륨이 있으면 kg, 없으면 맨몸 반복, 그것도 없으면 유산소 거리다.
@@ -57,7 +96,11 @@ function trimNumber(n: number): string {
 export function feedStatCells(input: {
   durationMinutes: number;
   volume: VolumeSummary;
+  /** 있으면 달리기만 한 운동을 거리·시간·페이스로 말한다 */
+  breakdown?: readonly BreakdownExercise[];
 }): FeedStatCell[] {
+  const run = runStatCells(input.breakdown ?? []);
+  if (run) return run;
   const cells: FeedStatCell[] = [];
   if (input.durationMinutes > 0) {
     cells.push({
@@ -198,6 +241,8 @@ function setSummaryBase(exercise: BreakdownExercise): string {
     const parts: string[] = [];
     if (km > 0) parts.push(`${trimNumber(km)}km`);
     if (seconds > 0) parts.push(formatDurationAmount(seconds));
+    const pace = setsPaceLabel({ ...exercise, sets: paceSets(exercise) });
+    if (pace) parts.push(pace);
     return parts.length > 0 ? parts.join(" · ") : `${n}세트`;
   }
 

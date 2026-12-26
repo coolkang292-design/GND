@@ -40,6 +40,12 @@ export function formatPace(secondsPerKm: number): string {
   return `${min}'${sec}"/km`;
 }
 
+/** `6분 17초` — `6'17"`이 낯선 사람이 읽는 모양. 입력 화면에서 페이스 옆에 붙인다 */
+export function paceWords(secondsPerKm: number): string {
+  const total = Math.round(secondsPerKm);
+  return `${Math.floor(total / 60)}분 ${String(total % 60).padStart(2, "0")}초`;
+}
+
 /**
  * 1km당 시간으로 읽는 종목 — 러닝·트레드밀·걷기, 그리고 이름이 그런 직접 만든 종목.
  *
@@ -67,4 +73,24 @@ export function cardioPaceLabel(input: {
   if (!isPaceExercise(input)) return null;
   const pace = paceSecondsPerKm(input);
   return pace === null ? null : formatPace(pace);
+}
+
+/**
+ * 한 종목을 여러 세트 했을 때의 평균 페이스 (2026-12-26 피드).
+ *
+ * ⚠️ **거리와 시간이 둘 다 있는 세트만** 더한다. 시간을 안 적은 5km까지 거리에 넣으면
+ *    실제보다 훨씬 빠른 페이스가 친구 피드에 뜬다.
+ */
+export function setsPaceLabel(input: {
+  name: string;
+  exerciseType: ExerciseType;
+  sets: readonly { distanceKm: number; durationSec: number }[];
+}): string | null {
+  const measured = input.sets.filter((s) => s.distanceKm > 0 && s.durationSec > 0);
+  return cardioPaceLabel({
+    name: input.name,
+    exerciseType: input.exerciseType,
+    distanceKm: measured.reduce((sum, s) => sum + s.distanceKm, 0),
+    durationSec: measured.reduce((sum, s) => sum + s.durationSec, 0),
+  });
 }

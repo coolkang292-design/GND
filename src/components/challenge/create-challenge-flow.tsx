@@ -388,7 +388,9 @@ export function CreateChallengeFlow({
   if (created) {
     const ch = created.challenge;
     // 단체전은 6명을 모아야 시작한다 — 대표 버튼이 언제나 초대 링크다
-    const friendsFirst = created.audience === "friends" || created.team;
+    // 함께 모으는 방은 목표 단계가 없다 — 할 일은 초대뿐이다 (0169)
+    const together = ch.goal_style === "together";
+    const friendsFirst = created.audience === "friends" || created.team || together;
     const days = inclusiveDays(todayKey, ch.start_date) - 1;
     const shareButtonLabel = shareBusy ? "링크 준비 중…" : "친구 초대하기";
 
@@ -407,14 +409,16 @@ export function CreateChallengeFlow({
             >
               {friendsFirst ? shareButtonLabel : "내 목표 정하기"}
             </PrimaryButton>
-            <button
-              type="button"
-              onClick={friendsFirst ? () => onSetGoal(ch.id) : () => void doShare()}
-              disabled={!friendsFirst && shareBusy}
-              className="mt-2 h-10 w-full text-[13.5px] font-bold text-accent disabled:opacity-50"
-            >
-              {friendsFirst ? "내 목표 정하기 ›" : `${shareButtonLabel} ›`}
-            </button>
+            {!together && (
+              <button
+                type="button"
+                onClick={friendsFirst ? () => onSetGoal(ch.id) : () => void doShare()}
+                disabled={!friendsFirst && shareBusy}
+                className="mt-2 h-10 w-full text-[13.5px] font-bold text-accent disabled:opacity-50"
+              >
+                {friendsFirst ? "내 목표 정하기 ›" : `${shareButtonLabel} ›`}
+              </button>
+            )}
           </>
         }
       >
@@ -507,7 +511,9 @@ export function CreateChallengeFlow({
           </p>
         ) : (
           <p className="mt-4 text-center text-[12px] text-muted">
-            시작일까지 목표를 정한 사람과 함께 시작해요. 목표를 정하면 시작일을 알림으로 알려드려요.
+            {together
+              ? "따로 준비할 것은 없어요. 시작한 뒤에도 끝나는 날까지 들어올 수 있어요."
+              : "시작일까지 목표를 정한 사람과 함께 시작해요. 목표를 정하면 시작일을 알림으로 알려드려요."}
           </p>
         )}
 
@@ -667,7 +673,7 @@ export function CreateChallengeFlow({
           </button>
         </div>
         <p className="mt-0.5 text-[11.5px] text-muted">
-          시작 전까지 사람을 모으고 각자 목표를 정해요
+          {isTogether ? "시작한 뒤에도 끝나는 날까지 링크로 들어올 수 있어요" : "시작 전까지 사람을 모으고 각자 목표를 정해요"}
         </p>
         {showStart && (
           <div className="mt-2 border-t border-line pt-2">

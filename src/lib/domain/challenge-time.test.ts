@@ -139,6 +139,13 @@ describe("challengeStartHint — 자동 시작이 주인공이다", () => {
     expect(hint.notice).not.toContain("전원 동의 시");
   });
 
+  it("함께 모으는 방은 준비할 것이 없다고 말한다 (0169)", () => {
+    const hint = challengeStartHint({ ...base, together: true });
+    expect(hint.notice).toContain("8월 20일");
+    expect(hint.notice).toContain("따로 준비할 것은 없어요");
+    expect(hint.notice).not.toMatch(/목표|동의|빠/);
+  });
+
   it("목표를 안 세우면 본인만 빠진다는 것도 함께 알린다", () => {
     // autostart는 목표 없는 참가자를 dropped로 빼고, 그 사람은 시작 알림도
     // 못 받는다. 최소한 시작 전에는 말해 줘야 한다.

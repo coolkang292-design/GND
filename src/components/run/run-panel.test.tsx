@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RunState } from "@/lib/domain/run-log";
+
+const api = vi.hoisted(() => ({
+  beginRun: vi.fn(), cancelRun: vi.fn(), completeRun: vi.fn(), isRunAlive: vi.fn(), loadRun: vi.fn(), saveRun: vi.fn(),
+}));
+vi.mock("@/lib/run-session", () => api);
+vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: () => <p>사진 올리는 자리</p> }));
+
+import { RunPanel } from "./run-panel";
+
+const state = (over: Partial<RunState> = {}): RunState => ({
+  sessionId: "s", kind: "run", startedAtMs: Date.now() - 1_830_000, pausedSeconds: 0, pausedAtMs: null, phase: "running", logged: false, ...over,
+});
+const onSaved = vi.fn();
+const show = (over: Partial<Parameters<typeof RunPanel>[0]> = {}) =>
+  render(<RunPanel userId="me" photoRequired onSaved={onSaved} {...over} />);
+const click = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const ready = () =>
+  waitFor(() => expect((screen.getByRole("button", { name: /뛰고 왔어요/ }) as HTMLButtonElement).disabled).toBe(false));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.loadRun.mockReturnValue(null);
+  api.isRunAlive.mockResolvedValue(true);
+  api.cancelRun.mockResolvedValue(undefined);
+  api.beginRun.mockImplementation(async (_u, kind, logged) => state({ kind, logged, startedAtMs: Date.now() }));
+  api.completeRun.mockImplementation(async (i) => ({ sessionId: "s", kind: i.kind, km: i.km, seconds: i.seconds, completedAtMs: 1, xp: 110, photoDone: false, photoFailed: false }));
+});
+afterEach(cleanup);
+
+describe("RunPanel", () => {
+  it("뛰고 왔어요 — 거리·시간을 적고, 사진이 없으면 한 번 되묻고 저장한다", async () => {
+    show();
+    await ready();
+    click(/뛰고 왔어요/);
+    click(/저장하기/);
+    expect(screen.getByRole("alert").textContent).toContain("거리");
+    type("거리 km", "5.2");
+    type("시간 분", "30");
+    click(/저장하기/);
+    expect(screen.getByRole("alert").textContent).toContain("5.2km가 챌린지에 더해지지 않아요");
+    expect(api.beginRun).not.toHaveBeenCalled();
+    click(/사진 없이 저장하기/);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.beginRun).toHaveBeenCalledWith("me", "run", true);
+    expect(api.completeRun).toHaveBeenCalledWith(expect.objectContaining({ km: 5.2, seconds: 1800, photo: null }));
+    expect(screen.getByText("사진 올리는 자리")).toBeTruthy(); // 끝난 뒤에도 바로 올릴 수 있다
+  });
+
+  it("52km는 맞는지 되묻는다", async () => {
+    show({ photoRequired: false });
+    await ready();
+    click(/뛰고 왔어요/);
+    type("거리 km", "52");
+    type("시간 분", "30");
+    click(/저장하기/);
+    expect(screen.getByText("52.0km가 맞나요?")).toBeTruthy();
+    expect(api.completeRun).not.toHaveBeenCalled();
+    click(/네, 맞아요/);
+    await waitFor(() => expect(api.completeRun).toHaveBeenCalled());
+  });
+
+  it("시작 → 시계 → 끝을 누르면 잰 시간이 채워져 있다", async () => {
+    show();
+    await ready();
+    click(/걷기/);
+    api.beginRun.mockResolvedValue(state({ kind: "walk" }));
+    click(/걷기 시작/);
+    await screen.findByRole("timer");
+    expect(screen.getByRole("timer").textContent).toMatch(/^30:3/);
+    click(/걷기 끝/);
+    expect((screen.getByLabelText("시간 분") as HTMLInputElement).value).toBe("30");
+  });
+
+  it("새로 열어도 달리던 시계가 이어진다", async () => {
+    api.loadRun.mockReturnValue(state());
+    show();
+    expect(await screen.findByText("이어서 보기")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /달리기 시작/ })).toBeNull();
+  });
+
+  it("저장하다 멈춘 빈 운동은 지워서 다음 운동을 막지 않는다", async () => {
+    const left = state({ logged: true, phase: "form" });
+    api.loadRun.mockReturnValue(left);
+    show();
+    await waitFor(() => expect(api.cancelRun).toHaveBeenCalledWith("me", left));
+    await ready();
+    api.completeRun.mockRejectedValue(new Error("network"));
+    click(/뛰고 왔어요/);
+    type("거리 km", "5");
+    type("시간 분", "30");
+    click(/저장하기/);
+    click(/사진 없이 저장하기/);
+    expect((await screen.findByRole("alert")).textContent).toContain("인터넷 연결");
+    expect((screen.getByLabelText("거리 km") as HTMLInputElement).value).toBe("5"); // 적은 값은 그대로
+    fireEvent.click(screen.getAllByRole("button", { name: /닫기/ })[0]);
+    await waitFor(() => expect(api.cancelRun).toHaveBeenCalledTimes(2));
+  });
+
+  it("기록 탭에서는 뛰고 왔어요 버튼 하나만 있다", async () => {
+    show({ variant: "record" });
+    await ready();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+});

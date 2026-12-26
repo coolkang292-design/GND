@@ -69,7 +69,7 @@ export function DonationRankingCard({
                 <button
                   type="button"
                   onClick={() => p && onProfile(p)}
-                  aria-label={`${e.rank}위 ${p?.nickname ?? "참가자"} ${formatKm(e.km)}km${e.won !== null ? ` ${formatWon(e.won)}` : ""}`}
+                  aria-label={`${e.rank}위 ${p?.nickname ?? "참가자"} ${formatKm(e.km)}km 달린 날 ${e.runDays}일${e.won !== null ? ` ${formatWon(e.won)}` : ""}`}
                   className={`flex w-full items-center gap-2.5 rounded-card-sm px-2.5 py-2 text-left ${
                     mine ? "bg-accent-weak ring-1 ring-accent/50" : "bg-surface-2"
                   }`}
@@ -99,7 +99,8 @@ export function DonationRankingCard({
                       />
                     </span>
                     <span className="mt-1 block text-[11px] text-muted tabular-nums">
-                      {e.won !== null && `${formatKm(e.km)}km · `}전체의 {formatKm(e.sharePct)}%
+                      달린 날 {e.runDays}일 · {e.won !== null && `${formatKm(e.km)}km · `}전체의{" "}
+                      {formatKm(e.sharePct)}%
                     </span>
                   </span>
                 </button>

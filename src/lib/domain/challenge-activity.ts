@@ -12,6 +12,10 @@
  *    목록에서 이미 셀 수 있는 정보의 합계다 (사용자 결정 2026-09-18, A안).
  */
 
+import type { PeriodSessionRow } from "@/lib/challenge";
+import { isPaceExercise } from "./cardio-pace";
+import { exerciseSetSummary } from "./feed-card";
+
 /**
  * 접었을 때 보이는 활동 수. '더 보기'가 이 수를 넘을 때만 뜬다.
  *
@@ -50,6 +54,45 @@ export interface ActivityLeader {
   count: number;
   /** 1부터. 횟수가 같으면 같은 등수(공동) — 1·1·3 */
   rank: number;
+}
+
+/**
+ * 운동 id → 걷기·달리기 한 줄씩 (`러닝 5.2km · 31분 11초 · 6'00"/km`, 사용자 요청 2026-12-26).
+ *
+ * 새 조회가 없다. 순위를 세려고 이미 받은 챌린지 기간 기록을 활동 목록에 이어 붙인다 —
+ * 그래서 사진이 필수인 방에서는 **사진을 올린 운동만** 나온다(순위에 들어가는 것과 같다).
+ */
+export function activityRunLines(
+  rows: readonly PeriodSessionRow[] | null,
+): Map<string, string[]> {
+  const lines = new Map<string, string[]>();
+  for (const row of rows ?? []) {
+    if (!row.sessionId) continue;
+    const runs = row.exercises.flatMap((ex) => {
+      if (!isPaceExercise({ name: ex.exerciseName, exerciseType: ex.exerciseType })) return [];
+      const sets = ex.sets
+        .filter((s) => s.isCompleted)
+        .map((s) => ({
+          weightKg: 0,
+          reps: 0,
+          distanceKm: Number(s.distanceMeters ?? 0) / 1000,
+          durationMin: 0,
+          durationSec: s.durationSeconds ?? 0,
+          done: true,
+        }));
+      if (!sets.some((s) => s.distanceKm > 0)) return [];
+      return [
+        `${ex.exerciseName} ${exerciseSetSummary({
+          name: ex.exerciseName,
+          exerciseType: ex.exerciseType,
+          measure: null,
+          sets,
+        })}`,
+      ];
+    });
+    if (runs.length > 0) lines.set(row.sessionId, runs);
+  }
+  return lines;
 }
 
 export function visibleActivity<T>(items: T[], expanded: boolean): T[] {

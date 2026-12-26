@@ -61,6 +61,32 @@ describe("ChallengeActivity", () => {
     expect(screen.getByLabelText("철수님 응원하기")).toBeTruthy();
   });
 
+  it("달린 운동에는 거리·시간·페이스가 붙고, 기록이 없는 운동에는 안 붙는다", async () => {
+    mocks.getChallengeActivity.mockResolvedValue([
+      item({ status: "completed" }),
+      item({ session_id: "s2", nickname: "영희", status: "completed" }),
+    ]);
+    const set = { weightKg: null, reps: null, distanceMeters: 5200, durationSeconds: 1872, isCompleted: true };
+    render(
+      <ChallengeActivity
+        challengeId="c1"
+        sessionRows={[
+          {
+            sessionId: "s1",
+            userId: "u1",
+            completedAt: new Date().toISOString(),
+            exercises: [
+              { exerciseType: "cardio", exerciseName: "러닝", bodyPart: null, sets: [set, { ...set, isCompleted: false }] },
+              { exerciseType: "cardio", exerciseName: "싸이클", bodyPart: null, sets: [set] },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(await screen.findByText(`러닝 5.2km · 31분 12초 · 6'00"/km`)).toBeTruthy();
+    expect(screen.getAllByText(/km/)).toHaveLength(1);
+  });
+
   it("⚠️ 자기 운동에는 응원 버튼을 그리지 않는다 — 눌러서 실패하는 버튼 금지", async () => {
     mocks.getChallengeActivity.mockResolvedValue([
       item({ is_mine: true, nickname: "내운동주인" }),

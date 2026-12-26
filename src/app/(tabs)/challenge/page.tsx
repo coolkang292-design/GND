@@ -581,6 +581,8 @@ function ChallengeScreen({ userId }: { userId: string }) {
     const eligible =
       challenge.status === "setup" &&
       challenge.myStatus === "joined" &&
+      // 함께 모으는 방에는 목표 단계가 없다 (0169)
+      !isTogetherChallenge(challenge) &&
       myGoals.length === 0;
     const justJoined = goalParam === "joined";
     goUrl(detailUrl(openId), "replace");
@@ -636,7 +638,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
     try {
       await acceptChallengeInvite(challenge.id);
       showToast("참가했어요! 🎉");
-      setGoalSheet({ justJoined: true });
+      if (!isTogetherChallenge(challenge)) setGoalSheet({ justJoined: true });
       reload();
     } catch (e) {
       showToast(errorMessage(e));
@@ -785,7 +787,10 @@ function ChallengeScreen({ userId }: { userId: string }) {
    */
   async function handleLeave() {
     if (!challenge || busy) return;
-    if (!window.confirm("이 챌린지에서 나갈까요? 세운 목표도 지워져요.")) return;
+    const ask = isTogetherChallenge(challenge)
+      ? "이 챌린지에서 나갈까요?"
+      : "이 챌린지에서 나갈까요? 세운 목표도 지워져요.";
+    if (!window.confirm(ask)) return;
     setBusy(true);
     try {
       await leaveSetupChallenge(challenge.id);

@@ -30,7 +30,9 @@ describe("creator member calendar (app stamp calendar + day detail)", () => {
     expect(html).toContain("2일</strong> 동안");
     // 날짜 상세는 피드 카드의 운동 요약 블록 그 자체다(사용자 지시 2026-10-25)
     expect(html).toContain("운동 상세\"");
-    expect(html).toContain("전체 세트");
+    // 달리기만 한 날이라 숫자 줄이 거리·달린 시간·페이스다 (2026-12-26)
+    expect(html).toContain("달린 시간");
+    expect(html).toContain("1km 페이스");
   });
 
   it("uses creator wording, not the crew profile's", () => {

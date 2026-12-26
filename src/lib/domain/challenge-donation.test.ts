@@ -120,9 +120,26 @@ describe("buildDonationSummary", () => {
   it("기록도 사람도 없으면 NaN이 아니라 0이다", () => {
     expect(summaryOf([], { participants: [] })).toEqual({
       totalKm: 0, todayKm: 0, estimatedWon: 0, participantCount: 0,
-      goalKm: 2000, goalRatePct: 0, myKm: null, mySharePct: 0,
+      goalKm: 2000, goalRatePct: 0, myKm: null, myRunDays: null, totalDays: 30, mySharePct: 0,
     });
     expect(summaryOf([]).myKm).toBe(0);
+  });
+
+  it("달린 날 — 같은 날 두 번은 하루, 0km와 기간 밖·싸이클은 안 센다", () => {
+    const rows = [
+      run("a", "2027-01-01T03:00:00Z", 3),
+      run("a", "2027-01-01T10:00:00Z", 2),
+      run("a", "2027-01-05T03:00:00Z", 4, "걷기"),
+      run("a", "2027-01-06T03:00:00Z", 0),
+      run("a", "2027-01-07T03:00:00Z", 9, "싸이클"),
+      run("a", "2026-12-31T03:00:00Z", 9),
+      run("b", "2027-01-08T03:00:00Z", 8),
+    ];
+    const s = summaryOf(rows);
+    expect(s.myRunDays).toBe(2);
+    expect(s.totalDays).toBe(30);
+    const ranking = buildDonationRanking({ challenge, rows, participants, myUserId: "a" })!;
+    expect(ranking.entries.map((e) => [e.userId, e.runDays])).toEqual([["a", 2], ["b", 1]]);
   });
 
   it("방장에게는 내 기여가 없다", () => {
@@ -246,8 +263,8 @@ describe("방장 정산표", () => {
       { totalKm: 62.2, estimatedWon: 6220 },
     );
     const lines = csv.split("\r\n");
-    expect(lines[0]).toBe("닉네임,걷기·달리기 거리(km),인증 일수,목표 수,달성 목표 수,달성률(%),목표 달성 여부,하루 최대(km),확인 필요");
-    expect(lines[1].startsWith('"달리는 ""곰"", 1호",52,1,2,1,')).toBe(true);
+    expect(lines[0]).toBe("닉네임,걷기·달리기 거리(km),달린 날,인증 일수,목표 수,달성 목표 수,달성률(%),목표 달성 여부,하루 최대(km),확인 필요");
+    expect(lines[1].startsWith('"달리는 ""곰"", 1호",52,1,1,2,1,')).toBe(true);
     expect(lines[1].endsWith("미달성,52,확인 필요")).toBe(true);
     expect(lines[2].startsWith("'=HYPERLINK(1),")).toBe(true);
     expect(lines[3].startsWith("'@me,")).toBe(true);

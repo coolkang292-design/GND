@@ -9,6 +9,7 @@ import {
 } from "@/lib/domain/program-load";
 import { planFromSets, summarizePlan } from "@/lib/domain/recommended-sets";
 import { imageIdForAddedExercise } from "@/lib/domain/exercise-images";
+import { cardioPaceLabel } from "@/lib/domain/cardio-pace";
 import { durationSecondsOf } from "@/lib/domain/set-timer";
 import { setVolumeKg } from "@/lib/domain/volume";
 import type { LocalExercise, LocalSet } from "@/lib/workout";
@@ -252,8 +253,18 @@ export function ExerciseCard({
 
       {isCardio ? (
         <div className="mt-3">
-          {exercise.sets.map((s, si) => (
-            <div key={s.key} className="flex items-end gap-2">
+          {exercise.sets.map((s, si) => {
+            const pace = planning
+              ? null
+              : cardioPaceLabel({
+                  name: exercise.name,
+                  exerciseType: exercise.exerciseType,
+                  distanceKm: s.distanceKm,
+                  durationSec: durationSecondsOf(s),
+                });
+            return (
+            <div key={s.key}>
+            <div className="flex items-end gap-2">
               <div className="flex-1">
                 <div className="mb-1 text-[11px] text-faint">거리 (km)</div>
                 {numInput(s.distanceKm, (v) => onUpdateSet(si, { distanceKm: v }), "decimal")}
@@ -281,7 +292,12 @@ export function ExerciseCard({
                 </button>
               )}
             </div>
-          ))}
+            {pace && (
+              <p className="mt-1.5 text-[12.5px] font-extrabold text-accent tabular-nums">페이스 {pace}</p>
+            )}
+            </div>
+            );
+          })}
         </div>
       ) : isTimeBodyweight ? (
         <div className="mt-3">

@@ -6,6 +6,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { challengeInviteUrl } from "@/lib/domain/challenge-invite";
 import { CREATOR_BASE_PATH, isDemoChallenge } from "@/lib/domain/creator-return";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { ATTENTION_INACTIVE_DAYS, type CreatorSnapshot } from "@/lib/domain/creator-studio";
 import type { Challenge } from "@/lib/types";
 import { card, CreatorChallengeCard, KpiCard, SectionTitle, type KpiDelta } from "./creator-ui";
@@ -34,7 +35,8 @@ function countDelta(n: number | null, unit: string): KpiDelta | null {
  * 운영 홈 (시안 4, 2026-10-24). 숫자는 전부 `buildCreatorSnapshot` 한 곳에서 온다.
  * ⚠️ 측정하지 않는 것(링크 클릭 · 유입 채널 · 재참여 의향)은 칸도 만들지 않는다 — 계획서 §5.4.
  * ⚠️ 진행 중·종료 챌린지에 "초대 링크 공유"를 주 버튼으로 두지 않는다. 서버가 setup에서만
- *    참가를 받는다(`join_discoverable_challenge` · `accept_challenge_invite`).
+ *    참가를 받는다(`join_discoverable_challenge` · `accept_challenge_invite`). 함께 모으는 방만 **링크로** 진행 중에도
+ *    받는데(0169), 그 버튼은 챌린지 상세의 `친구 초대하기`에 있다.
  */
 export function CreatorHome({
   challenge, snapshot, recent, viewerId,
@@ -48,6 +50,7 @@ export function CreatorHome({
   const base = `${CREATOR_BASE_PATH}/${encodeURIComponent(challenge.id)}`;
   const members = `${base}/members`;
   const tracked = snapshot.todayTracked;
+  const together = isTogetherChallenge(challenge);
 
   async function shareInvite() {
     if (challenge.status !== "setup" || !challenge.invite_code) return;
@@ -91,7 +94,9 @@ export function CreatorHome({
           {
             filter: "no-goal", icon: "target" as const,
             title: `목표 미설정 ${snapshot.noGoalCount}명`,
-            hint: "개인 목표를 정하도록 안내해 주세요.", count: snapshot.noGoalCount,
+            hint: "개인 목표를 정하도록 안내해 주세요.",
+            // 함께 모으는 방에는 목표 단계가 없다 — 0명이면 줄을 그리지 않는다 (0169)
+            count: together ? 0 : snapshot.noGoalCount,
           },
           {
             filter: "new", icon: "users" as const,
@@ -198,7 +203,11 @@ export function CreatorHome({
         </Link>
       )}
       {challenge.status === "active" && (
-        <p className="-mt-1.5 text-[11px] text-muted">진행 중에는 새 회원이 참가할 수 없어 초대 공유를 숨겼어요.</p>
+        <p className="-mt-1.5 text-[11px] text-muted">
+          {together
+            ? "끝나는 날까지 링크로 들어올 수 있어요. 챌린지 상세의 친구 초대하기에서 링크를 보내 주세요."
+            : "진행 중에는 새 회원이 참가할 수 없어 초대 공유를 숨겼어요."}
+        </p>
       )}
       {notice && <p role="status" className="-mt-1.5 text-xs font-bold text-accent">{notice}</p>}
 

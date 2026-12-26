@@ -65,6 +65,51 @@ describe("feedStatCells — 피드 카드 숫자 줄", () => {
   });
 });
 
+describe("달리기 피드 — 거리·시간·페이스 (2026-12-26)", () => {
+  const run = (name: string, sets: Parameters<typeof ex>[1]) => ({ ...ex("cardio", sets), name });
+  const cells = (breakdown: ReturnType<typeof run>[], durationMinutes = 0) =>
+    feedStatCells({
+      durationMinutes,
+      volume: { ...VOL, completedSetCount: 1, cardioDistanceMeters: 5200 },
+      breakdown,
+    }).map((c) => `${c.value} ${c.unit} ${c.label}`);
+
+  it("달리기만 했으면 세 칸이 거리·달린 시간·페이스다 — 서버 운동 시간이 0분이어도", () => {
+    expect(cells([run("러닝", [{ distanceKm: 5.2, durationSec: 1872 }])])).toEqual([
+      "5.2 KM 거리",
+      "31 MIN 달린 시간",
+      `6'00"  1km 페이스`,
+    ]);
+    expect(cells([run("걷기", [{ distanceKm: 3, durationSec: 2400 }])])[1]).toBe("40 MIN 걸은 시간");
+  });
+
+  it("걷기와 달리기를 섞으면 평균 페이스를 지어내지 않는다", () => {
+    const mixed = [
+      run("러닝", [{ distanceKm: 5, durationSec: 1800 }]),
+      run("걷기", [{ distanceKm: 3, durationSec: 2400 }]),
+    ];
+    expect(cells(mixed, 70)).toEqual(["70 MIN 운동 시간", "1 SETS 전체 세트", "5.2 KM 전체 거리"]);
+    expect(mixed.map((e) => exerciseSetSummary(e))).toEqual([
+      `5km · 30분 · 6'00"/km`,
+      `3km · 40분 · 13'20"/km`,
+    ]);
+  });
+
+  it("시간을 안 적은 세트의 거리는 페이스에 넣지 않는다", () => {
+    const e = run("러닝", [
+      { distanceKm: 5, durationSec: 1800 },
+      { distanceKm: 5, durationSec: 0 },
+    ]);
+    expect(exerciseSetSummary(e)).toBe(`10km · 30분 · 6'00"/km`);
+    expect(cells([e], 30)[0]).toBe("30 MIN 운동 시간");
+  });
+
+  it("싸이클과 말이 안 되는 값에는 페이스가 없다", () => {
+    expect(exerciseSetSummary(run("싸이클", [{ distanceKm: 20, durationSec: 3600 }]))).not.toContain("/km");
+    expect(exerciseSetSummary(run("러닝", [{ distanceKm: 52, durationSec: 1872 }]))).not.toContain("/km");
+  });
+});
+
 describe("exerciseSetSummary — 운동 한 줄 요약", () => {
   it("무게가 모두 같으면 `N세트 × kg`", () => {
     expect(exerciseSetSummary(ex("weight", Array(4).fill({ weightKg: 100, reps: 6 })))).toBe(

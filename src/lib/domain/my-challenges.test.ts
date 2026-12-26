@@ -115,6 +115,18 @@ describe("primaryActionOf — 한 화면에 대표 버튼 하나", () => {
     });
   });
 
+  it("함께 모으는 방 — 목표를 시키지 않고, 진행 중이면 달리러 간다 (0169)", () => {
+    const at = (c: Partial<MyChallengeLike>, where: "card" | "detail", together = true) =>
+      primaryActionOf({ ...ch({ id: "c", ...c }), ...base, together }, where).kind;
+    expect(at({ status: "setup" }, "card")).toBe("open_detail");
+    expect(at({ status: "setup" }, "detail")).toBe("share_invite");
+    expect(at({ status: "active" }, "card")).toBe("open_run");
+    expect(at({ status: "active" }, "detail")).toBe("none");
+    // 겨루기 방은 그대로다
+    expect(at({ status: "setup" }, "card", false)).toBe("open_goal_setup");
+    expect(at({ status: "active" }, "card", false)).toBe("goto_record");
+  });
+
   describe("상세", () => {
     const detail = (c: Partial<MyChallengeLike>, extra: Partial<typeof base> = {}) =>
       primaryActionOf({ ...ch({ id: "c", ...c }), ...base, ...extra }, "detail");

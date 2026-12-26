@@ -18,6 +18,7 @@ import { TeamWaitingRoom } from "@/components/challenge/team/team-waiting-room";
 import { ConsentRoomCard } from "@/components/challenge/consent/consent-room-card";
 import { BattleReadyCard } from "@/components/challenge/battle/battle-ready-card";
 import { DonationRankingCard } from "@/components/challenge/donation-ranking";
+import { RunPanel } from "@/components/run/run-panel";
 import { DonationStatusCard } from "@/components/challenge/donation-status-card";
 import { TeamScoreboard } from "@/components/challenge/team/team-scoreboard";
 import { teamSetupChecks } from "@/lib/domain/team-setup";
@@ -79,6 +80,12 @@ const ACTIVE_TABS: readonly { key: ActiveTab; label: string }[] = [
   { key: "ranking", label: "랭킹" },
   { key: "feed", label: "피드" },
   { key: "mission", label: "미션" },
+];
+/** 함께 모으는 방 — 점수·미션 없이 거리와 달린 날만 본다 (0169) */
+const TOGETHER_TABS: readonly { key: ActiveTab; label: string }[] = [
+  { key: "overview", label: "현황" },
+  { key: "ranking", label: "순위" },
+  { key: "feed", label: "피드" },
 ];
 
 function MilestoneCard({ m }: { m: ChallengeMilestone }) {
@@ -304,6 +311,7 @@ export function ChallengeDetail({
     allApproved,
     approvedCount,
     memberCount: members.length,
+    together,
   });
   /*
     단체전은 시작 규칙이 다르다(0157 `team_start_blocker`): 자동 시작도 6명·3:3·목표·확인을
@@ -383,7 +391,7 @@ export function ChallengeDetail({
       };
 
   const action = primaryActionOf(
-    { ...challenge, hasMyGoals: myGoals.length > 0, endedByDate },
+    { ...challenge, hasMyGoals: myGoals.length > 0, endedByDate, together },
     "detail",
   );
 
@@ -414,7 +422,11 @@ export function ChallengeDetail({
       todayKey,
     );
 
-  const canShare = challenge.status === "setup" && challenge.myStatus === "joined";
+  // 함께 모으는 방은 시작한 뒤에도 끝나는 날까지 들어올 수 있다 (0169)
+  const canShare =
+    challenge.myStatus === "joined" &&
+    (challenge.status === "setup" ||
+      (together && challenge.status === "active" && !endedByDate));
   /** 히어로 DAY 막대 — 목록 카드와 같은 날짜 진행 */
   const dayProgress = challengeDayProgress(todayKey, challenge.start_date, challenge.end_date);
   /** 히어로의 `N DAY STREAK` — 홈과 같은 원천(내 전체 완료 기록, `currentStreak`) */
@@ -629,8 +641,16 @@ export function ChallengeDetail({
             dday={Math.max(0, dday)}
             members={members}
           />
+          {/* 달리기 버튼이 거리 카드보다 먼저다 — 이 화면에 온 사람이 할 일은 하나다 (사용자 요청 2026-12-26) */}
+          {together && challenge.myStatus === "joined" && !endedByDate && (
+            <RunPanel
+              userId={userId}
+              photoRequired={challenge.photo_required}
+              onSaved={() => onRefresh?.()}
+            />
+          )}
           {donationCard}
-          <DetailTabs tabs={ACTIVE_TABS} value={activeTab} onChange={setActiveTab} />
+          <DetailTabs tabs={together ? TOGETHER_TABS : ACTIVE_TABS} value={activeTab} onChange={setActiveTab} />
         </>
       ) : (
         <>
@@ -752,7 +772,7 @@ export function ChallengeDetail({
           {challenge.photo_required && (
             <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12px] font-bold">
               <Icon name="camera" size={15} className="text-accent" />
-              사진 인증 필수 · 사진 없는 운동은 집계되지 않아요
+              {together ? "사진을 올려야 거리가 더해져요" : "사진 인증 필수 · 사진 없는 운동은 집계되지 않아요"}
             </span>
           )}
         </div>
@@ -791,8 +811,8 @@ export function ChallengeDetail({
             <Icon name="trophy" size={17} className="text-accent" /> 챌린지에 초대받았어요
           </p>
           <p className="mt-0.5 text-[12px] text-muted">
-            {formatMonthDay(challenge.start_date)}에 시작해요 · 참여하면 주 몇 번 운동할지만
-            정하면 돼요
+            {formatMonthDay(challenge.start_date)}에 시작해요 ·{" "}
+            {together ? "참가만 누르면 끝이에요" : "참여하면 주 몇 번 운동할지만 정하면 돼요"}
           </p>
         </section>
       )}
@@ -825,11 +845,13 @@ export function ChallengeDetail({
       {challenge.status === "setup" && !invited && !consentMode && (
         <section className="rounded-card border border-line bg-surface p-4 shadow-card">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-extrabold">시작 준비</h2>
+            <h2 className="text-sm font-extrabold">{together ? "함께하는 사람" : "시작 준비"}</h2>
             <span className="text-xs text-muted">
               {/* 단체전은 "목표 정함"만 세면 아래 체크리스트(확인 5/6)와 숫자가 어긋난다 —
                   시작 조건 다섯 개 중 몇 개를 채웠는지로 말한다 (2026-12-04 B 화면에서 발견) */}
-              {teamSetup
+              {together
+                ? `${members.length}명`
+                : teamSetup
                 ? `${teamSetup.checks.filter((c) => c.ok).length} / ${teamSetup.checks.length} 조건 완료`
                 : `${readyCount} / ${members.length} 준비 완료`}
             </span>
@@ -839,7 +861,7 @@ export function ChallengeDetail({
               (목표가 없는 사람만 dropped). 문구는 `challengeStartHint`가 만든다. */}
           <p className="mt-1 text-[12px] text-muted">{startHint.notice}</p>
 
-          {myGoals.length > 0 && (
+          {!together && myGoals.length > 0 && (
             <div className="mt-3 rounded-card-sm bg-surface-2 px-3 py-2.5">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-[12.5px] font-extrabold">
@@ -892,11 +914,13 @@ export function ChallengeDetail({
                         {m.id === userId && <span className="ml-1 text-faint">(나)</span>}
                       </span>
                     </button>
-                    <Chip dot={ready ? "good" : "muted"}>
-                      {ready ? "준비 완료" : "목표 정하는 중"}
-                    </Chip>
+                    {!together && (
+                      <Chip dot={ready ? "good" : "muted"}>
+                        {ready ? "준비 완료" : "목표 정하는 중"}
+                      </Chip>
+                    )}
                   </div>
-                  {theirs.length > 0 && (
+                  {!together && theirs.length > 0 && (
                     <p className="mt-1 ml-[42px] truncate text-[11px] text-muted">
                       {theirs
                         .map(
@@ -996,7 +1020,7 @@ export function ChallengeDetail({
           모여야 통과한다 — 이 동의는 **남의 목표에 하는 것**이라 목표 저장으로
           자동 처리하지 않는다(2026-09-18 결정 D3). 그래서 기본 흐름에서는 숨기고
           일찍 시작하고 싶을 때만 여기서 쓴다. */}
-      {challenge.status === "setup" && !invited && (
+      {challenge.status === "setup" && !invited && !together && (
         <details className="rounded-card border border-line bg-surface px-4 py-3">
           <summary className="cursor-pointer text-[13px] font-bold text-muted">
             시작일 전에 일찍 시작하기
@@ -1071,7 +1095,8 @@ export function ChallengeDetail({
               onProfile={onProfile}
             />
           )}
-          {activeTab === "ranking" && (
+          {activeTab === "ranking" && together && donationRankingCard}
+          {activeTab === "ranking" && !together && (
             <CompetitionTab
               rows={sessionRows ?? []}
               members={members}
@@ -1088,9 +1113,54 @@ export function ChallengeDetail({
             />
           )}
 
-          {activeTab === "overview" && (
+          {activeTab === "overview" && together && (
+            <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+              <h3 className="text-[15px] font-extrabold">함께하는 사람 ({members.length}명)</h3>
+              <ul className="mt-1">
+                {members.map((m) => {
+                  const mine = donationRanking?.entries.find((e) => e.userId === m.id);
+                  return (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => onProfile(m)}
+                        aria-label={`${m.nickname} 프로필 보기`}
+                        className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left"
+                      >
+                        <UserAvatar
+                          userId={m.id}
+                          src={m.avatar_url}
+                          className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-base"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">
+                          {m.nickname}
+                          {m.id === userId && <span className="ml-1 text-faint">(나)</span>}
+                        </span>
+                        <span className="flex-none text-[12px] text-muted tabular-nums">
+                          {mine ? `달린 날 ${mine.runDays}일` : "아직 시작 전"}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {canShare && (
+                <button
+                  type="button"
+                  onClick={onShare}
+                  className="mt-2 h-11 w-full rounded-card-sm border border-accent/50 text-[13.5px] font-extrabold text-accent"
+                >
+                  친구 초대하기
+                </button>
+              )}
+              <p className="mt-2 text-center text-[12px] break-keep text-muted">
+                {formatMonthDay(challenge.end_date)}까지 언제든 들어올 수 있어요.
+              </p>
+            </section>
+          )}
+
+          {activeTab === "overview" && !together && (
           <>
-          {donationRankingCard}
           {/* ── 내 진행 (2026-10-05) ─────────────────────────────
               시안의 `실시간 랭킹` 자리다. ⚠️⚠️ **진행 중에는 순위를 그리지 않는다**
               (사용자 확정 2026-10-05 "진행 중 챌린지는 내 목표·활동을 표시하고, TOP 3는
@@ -1334,13 +1404,13 @@ export function ChallengeDetail({
           )}
 
           {/* 챌린지 활동 (0095) — active일 때만. 끝나면 서버가 막아 자동으로 닫힌다. */}
-          {activeTab === "feed" && <ChallengeActivity challengeId={challenge.id} />}
+          {activeTab === "feed" && <ChallengeActivity challengeId={challenge.id} sessionRows={sessionRows} />}
 
           {/* ── 마일스톤 (2026-10-05 사용자 결정 "1번") ─────────────────
               시안의 `챌린지 보상` 자리. ⚠️ **지급이 없는 진행 표시다** — XP·배지를 주지
               않는다. 그래서 제목도 `보상`이 아니라 `마일스톤`이다. 계산은
               `challengeMilestones`(챌린지 기간 운동일, 서버 집계와 같은 원천). */}
-          {activeTab === "mission" && (
+          {activeTab === "mission" && !together && (
           <section className="rounded-card border border-line bg-surface p-4 shadow-card">
             <div className="mb-2.5 flex items-center justify-between">
               <h3 className="text-[15px] font-extrabold">챌린지 마일스톤</h3>

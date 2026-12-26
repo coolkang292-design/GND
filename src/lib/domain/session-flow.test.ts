@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canReplaceExercise,
+  cardioAutoStartDelayMs,
   cardioAutoStartReady,
   COMPLETION_AUTO_FINISH_MS,
   STAMP_REVEAL_DURATION_MS,
@@ -199,6 +200,19 @@ describe("skipExercise — 종목을 통째로 뺀다", () => {
     expect(out.exercises).toBe(list);
     expect(out.removedExercise).toBe(false);
     expect(out.discardedDoneSets).toBe(0);
+  });
+});
+
+describe("cardioAutoStartDelayMs — 유산소만 담았으면 시작이 곧 뛰기 시작", () => {
+  const cardio = { exerciseType: "cardio" as const };
+  const weight = { exerciseType: "weight" as const };
+  it("전부 유산소면 기다리지 않는다", () => {
+    expect(cardioAutoStartDelayMs({ exercises: [cardio, cardio], isInterval: false })).toBe(0);
+  });
+  it("근력이 섞였거나 인터벌이거나 빈 목록이면 5초 그대로다", () => {
+    expect(cardioAutoStartDelayMs({ exercises: [weight, cardio], isInterval: false })).toBe(5_000);
+    expect(cardioAutoStartDelayMs({ exercises: [cardio], isInterval: true })).toBe(5_000);
+    expect(cardioAutoStartDelayMs({ exercises: [], isInterval: false })).toBe(5_000);
   });
 });
 

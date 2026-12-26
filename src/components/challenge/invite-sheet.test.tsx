@@ -21,6 +21,19 @@ const html = (
     />,
   );
 
+describe("InviteSheet — 함께 모으는 방은 시작 뒤에도 링크로 들어온다 (0169)", () => {
+  const active = (lateJoin: boolean) =>
+    renderToStaticMarkup(
+      <InviteSheet challengeId="c1" myRole="host" status="active" discoverable={false} recruitNote={null} recruitImageUrl={null} onInvited={() => {}} lateJoin={lateJoin} />,
+    );
+  it("닫혔다고 하지 않고, 겨루기 방에만 닫혔다고 말한다", () => {
+    expect(active(true)).toContain("끝나는 날까지 링크로 들어올 수 있어요");
+    expect(active(true)).not.toMatch(/닫혔|공정/);
+    expect(active(false)).toContain("닫혔");
+    expect(active(false)).not.toContain("끝나는 날까지 링크로");
+  });
+});
+
 describe("InviteSheet — 노출 조건", () => {
   it("host + setup이면 초대 입력이 보인다", () => {
     const out = html("host", "setup");

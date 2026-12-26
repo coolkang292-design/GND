@@ -1,8 +1,9 @@
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { HomeBattleLobby } from "@/components/home/home-battle-lobby";
-import { needsBattleLobby } from "@/lib/domain/my-challenges";
+import { challengeDayProgress, needsBattleLobby } from "@/lib/domain/my-challenges";
 import { challengeDday } from "@/lib/domain/challenge-time";
 import { pickPrimaryRow } from "@/lib/domain/challenge-room";
 import { KING_DAYS } from "@/lib/domain/viewing-pass";
@@ -82,7 +83,12 @@ export function ChallengeSummaryCard({
   const now = new Date();
   const dday = challengeDday(dayKey(now, timeZone), challenge.end_date);
 
-  const pct = Math.min(100, Math.round(score?.achievement ?? 0));
+  // 함께 모으는 방에는 목표·점수가 없다 — 날짜가 얼마나 지났는지만 말한다 (0169)
+  const together = isTogetherChallenge(challenge);
+  const progress = challengeDayProgress(dayKey(now, timeZone), challenge.start_date, challenge.end_date);
+  const pct = together
+    ? Math.round(progress.ratio * 100)
+    : Math.min(100, Math.round(score?.achievement ?? 0));
   const href = `/challenge?open=${challenge.id}`;
 
   return (
@@ -135,10 +141,12 @@ export function ChallengeSummaryCard({
             </div>
             <div className="mt-2 flex items-center gap-3 text-[11px] text-muted">
               {/* ⚠️ `5`를 손으로 적지 마라 — `KING_DAYS`에서 온다 */}
-              <span className="flex min-w-0 items-center gap-1 truncate">
-                <Icon name="lock" size={13} />
-                {KING_DAYS}일 연속 시 성과 공개
-              </span>
+              {!together && (
+                <span className="flex min-w-0 items-center gap-1 truncate">
+                  <Icon name="lock" size={13} />
+                  {KING_DAYS}일 연속 시 성과 공개
+                </span>
+              )}
               <span className="flex flex-none items-center gap-1 font-bold text-text">
                 <Icon name="calendar" size={13} className="text-muted" />
                 {dday < 0 ? "종료" : `D-${dday}`}
@@ -147,6 +155,15 @@ export function ChallengeSummaryCard({
           </div>
         </div>
 
+        {together ? (
+          <div className="flex flex-col items-center justify-center gap-1.5 border-l border-line bg-surface-2 px-3 py-3 text-center">
+            <Icon name="shoe" size={24} className="text-accent" />
+            <p className="text-[13.5px] font-extrabold text-accent">달리러 가기</p>
+            <p className="text-[11px] text-muted tabular-nums">
+              DAY {progress.day} / {progress.total}
+            </p>
+          </div>
+        ) : (
         <div className="flex flex-col justify-between border-l border-line bg-surface-2 px-3 py-3">
           <div>
             <p className="flex items-center gap-1 text-[11px] font-extrabold text-accent">
@@ -167,6 +184,7 @@ export function ChallengeSummaryCard({
             </b>
           </p>
         </div>
+        )}
       </Link>
     </section>
   );

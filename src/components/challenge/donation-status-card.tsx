@@ -180,12 +180,22 @@ export function DonationStatusCard({
           )}
 
           {summary.myKm !== null && (
-            <p className="rounded-card-sm bg-surface-2 px-3 py-2.5 text-[12.5px]">
-              내가 보탠 거리 <strong className="text-accent">{formatKm(summary.myKm)}km</strong>
+            <div className="rounded-card-sm bg-accent-weak p-2.5">
+              <dl className="grid grid-cols-2 gap-2">
+                <Fact
+                  big
+                  accent
+                  label="내가 달린 날"
+                  value={`${summary.myRunDays ?? 0}일 / ${summary.totalDays}일`}
+                />
+                <Fact big accent label="내가 보탠 거리" value={`${formatKm(summary.myKm)}km`} />
+              </dl>
               {summary.myKm > 0 && (
-                <span className="text-muted"> · 전체의 {formatKm(summary.mySharePct)}%</span>
+                <p className="mt-1.5 px-1 text-[12px] text-muted">
+                  전체의 {formatKm(summary.mySharePct)}%를 내가 보탰어요
+                </p>
               )}
-            </p>
+            </div>
           )}
 
           {promise}

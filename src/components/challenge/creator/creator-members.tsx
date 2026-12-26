@@ -12,19 +12,21 @@ import {
   type CreatorSnapshot,
   type MemberFilter,
 } from "@/lib/domain/creator-studio";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import type { Challenge } from "@/lib/types";
 import { card, CreatorChallengeCard, StatusBadge } from "./creator-ui";
 
 type Sort = "activity" | "joined" | "name";
 
 /** 회원 한 줄의 사실 문구 — 판정어("미인증")가 아니라 날짜·횟수다. */
-function memberLine(m: CreatorMember, status: Challenge["status"]): string {
+function memberLine(m: CreatorMember, status: Challenge["status"], together: boolean): string {
+  if (status === "setup" && together) return "참가 완료";
   if (status === "setup") return m.hasGoals ? "목표 설정 완료" : "목표를 아직 정하지 않았어요";
   const last = m.lastProofDay ? `마지막 인증 ${formatMonthDay(m.lastProofDay)}` : "아직 인증 기록 없음";
   if (status === "ended") return `기간 인증 ${m.totalProofDays}일 · ${last}`;
   if (m.todayProof) return `오늘 인증 완료 · 최근 7일 ${m.recentProofDays}일`;
   if (m.inactiveDays >= ATTENTION_INACTIVE_DAYS) return `${m.inactiveDays}일째 기록 없음 · ${last}`;
-  if (!m.hasGoals) return `목표 미설정 · ${last}`;
+  if (!m.hasGoals && !together) return `목표 미설정 · ${last}`;
   return `최근 7일 ${m.recentProofDays}일 · ${last}`;
 }
 
@@ -40,6 +42,7 @@ export function CreatorMembers({
   initialFilter: MemberFilter;
 }) {
   const tracked = snapshot.todayTracked;
+  const together = isTogetherChallenge(challenge);
   // 진행 중이 아니면 오늘 기준 필터는 뜻이 없다 — 주소로 들어와도 전체로 되돌린다.
   const [filter, setFilter] = useState<MemberFilter>(
     !tracked && (initialFilter === "attention" || initialFilter === "no-proof") ? "all" : initialFilter,
@@ -72,7 +75,7 @@ export function CreatorMembers({
           { id: "no-proof" as const, label: "오늘 기록 없음" },
         ]
       : []),
-    { id: "no-goal", label: `목표 미설정 ${snapshot.noGoalCount}` },
+    ...(together ? [] : [{ id: "no-goal" as const, label: `목표 미설정 ${snapshot.noGoalCount}` }]),
     { id: "new", label: "신규" },
   ];
 
@@ -175,7 +178,7 @@ export function CreatorMembers({
             <UserAvatar userId={m.id} src={m.avatarUrl} label={m.nickname} className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-xl" />
             <span className="min-w-0 flex-1">
               <strong className="block truncate text-[15px]">{m.nickname}</strong>
-              <span className="mt-0.5 line-clamp-2 text-[12px] text-muted">{memberLine(m, challenge.status)}</span>
+              <span className="mt-0.5 line-clamp-2 text-[12px] text-muted">{memberLine(m, challenge.status, together)}</span>
             </span>
             {m.badge && <StatusBadge badge={m.badge} />}
             <Icon name="chevron" size={16} className="shrink-0 text-muted" />

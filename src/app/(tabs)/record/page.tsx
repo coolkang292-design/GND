@@ -103,12 +103,12 @@ import {
   type PlanExercise,
   type PlanSyncMark,
 } from "@/lib/domain/workout-plan";
-import {
-  exerciseImprovementNote,
-  exerciseMetric,
-  recordBeatenSummary,
-  type ExerciseImprovement,
-} from "@/lib/domain/record-beaten";
+import { cardioKindOf } from "@/lib/domain/cardio-kind";
+import { noteRecordBeaten } from "@/lib/record-beaten";
+import { RunPanel } from "@/components/run/run-panel";
+import { RUN_KIND, doneDistanceKm, isZeroDistance } from "@/lib/domain/run-log";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
+import { isRunSession, loadRun } from "@/lib/run-session";
 import { nextRoutineSlotLevel, routineSlotLimit } from "@/lib/domain/routines";
 import {
   deleteRoutine,
@@ -246,6 +246,7 @@ import {
 } from "@/lib/domain/workout-complete-message";
 import {
   canReplaceExercise,
+  cardioAutoStartDelayMs,
   cardioAutoStartReady,
   COMPLETION_AUTO_FINISH_MS,
   STAMP_REVEAL_DURATION_MS,
@@ -364,7 +365,6 @@ import {
   loadPlanSyncMark,
   loadSetTimer,
   localId,
-  markRecordBeaten,
   newSet,
   saveDraft,
   saveIntervalSyncMark,
@@ -527,7 +527,7 @@ type CompletedResult = {
   logText: string; // 완료 시점에 미리 생성 — draft가 비워진 뒤에도 공유 가능
   recordNote: string | null; // 기록 갱신 문구 (원본 세션 초과 시)
   /** All active, joined challenges, snapshotted before clearing the workout draft. */
-  challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[] }[];
+  challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[]; distanceKm: number }[];
   /** 완료 카드 사진 번호 — 완료 순간 한 번 뽑는다. 렌더마다 뽑으면 사진이 바뀐다 (2026-09-29) */
   heroImageIndex: number;
 };
@@ -910,6 +910,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     [challengeGoals],
   );
   const [challengePhotoRequired, setChallengePhotoRequired] = useState(false);
+  /** 챌린지 화면에서 시작한 달리기가 남아 있나 — 있으면 여기서도 이어 볼 수 있게 한다 (0169) */
+  const [hasSavedRun] = useState(() => loadRun(userId) !== null);
   /**
    * 챌린지 조회가 한 번 **성공**했는가 (2026-11-22). `challengeGoals`는 챌린지가 없어도 못 읽어도
    * `null`이라 "없다"와 "아직 모른다"를 못 가른다 — 모르는 동안 진화 미션을 깜빡 보였다가
@@ -2084,6 +2086,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             endDate: challenge.end_date,
             photoRequired: Boolean(challenge.photo_required),
             liveRanking: challenge.live_ranking === true,
+            together: isTogetherChallenge(challenge),
             goals: (await getChallengeGoals(challenge.id)).filter((g) => g.user_id === userId),
           })),
         );
@@ -2145,6 +2148,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
       } else {
         const s = await getMyActiveSession(userId).catch(() => null);
         if (cancelled || !s?.started_at) return;
+        // 챌린지 화면에서 시작한 달리기다 — 빈 운동으로 이어받지 않는다. 위의 달리기 카드가 이어 보여 준다
+        if (isRunSession(userId, s.id)) return;
         const startedAtMs = new Date(s.started_at).getTime();
         setDraft((d) => ({ ...d, sessionId: s.id, startedAtMs }));
         showToast("진행 중이던 운동을 이어서 기록해요");
@@ -3167,6 +3172,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     toggleDone(exercise.key, si);
   }
 
+  /** 0km라고 이미 알려 준 세트 */
+  const zeroKmWarnedRef = useRef<string | null>(null);
   function toggleDone(exKey: string, si: number) {
     if (!active) {
       showToast("운동을 먼저 시작하세요 💪");
@@ -3177,6 +3184,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
     if (!set) return;
 
     const willDone = !set.done;
+    // 거리를 모으는 방에서 0km로 끝내면 아무것도 안 더해진다 — 한 번 알려 주고, 또 누르면 그대로 끝낸다.
+    // ⚠️ `window.confirm`을 쓰지 마라: 앱 안 브라우저는 창 없이 "아니오"를 돌려줘 영영 못 끝낸다 (0169)
+    if (
+      willDone &&
+      inTogether &&
+      zeroKmWarnedRef.current !== `${exKey}:${set.key}` &&
+      isZeroDistance({
+        isDistanceCardio: ex.exerciseType === "cardio" && cardioKindOf(ex.name) === "distance",
+        distanceKm: set.distanceKm,
+      })
+    ) {
+      zeroKmWarnedRef.current = `${exKey}:${set.key}`;
+      showToast("거리가 0km예요. 거리를 적어 주세요. 그대로 끝내려면 한 번 더 눌러요");
+      return;
+    }
     const sourceKey = `${exKey}:${set.key}`;
     const restPlan = getRestCountdownTogglePlan(ex.exerciseType, willDone);
     if (restPlan.prepareAudio) prepareRestCountdownAudio();
@@ -3443,6 +3465,34 @@ function WorkoutScreen({ userId }: { userId: string }) {
     });
     setFocusIndex(moved.exerciseIndex);
     setFocusSetIndex(moved.setIndex);
+  }
+
+  /**
+   * `뛰고 왔어요`로 적은 종목을 오늘 목록에서 뺀다 — 이미 뛴 러닝이 "시작할 운동"으로 남지 않게.
+   * 달력 계획은 `completeRun`이 같은 규칙으로 정리했다(`settleOtherDayPlans`).
+   */
+  function dropLoggedRun(name: string) {
+    setDraft((d) => {
+      if (d.startedAtMs !== null) return d;
+      return d.exercises
+        .filter((ex) => ex.name === name && !isIntervalBlockExercise(d, ex.key))
+        .reduce(
+          (next, ex) => ({
+            ...next,
+            exercises: next.exercises.filter((item) => item.key !== ex.key),
+            ...(next.tabataMinutes !== null
+              ? {
+                  intervalStartIndex: startIndexAfterRemoval(
+                    next.intervalStartIndex,
+                    next.exercises.findIndex((item) => item.key === ex.key),
+                  ),
+                }
+              : {}),
+            intervalFollowUpKeys: (next.intervalFollowUpKeys ?? []).filter((key) => key !== ex.key),
+          }),
+          d,
+        );
+    });
   }
 
   function removeExercise(exKey: string) {
@@ -4343,43 +4393,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           draft.exercises,
           draft.intervalStartIndex,
         );
-        const names = comparable.map((ex) => ex.name);
-        const previousByName = await getPreviousExerciseRecords(
-          userId,
-          names,
-          sessionId,
-        );
-
-        const improvements: ExerciseImprovement[] = [];
-        for (const ex of comparable) {
-          const previous = previousByName.get(ex.name);
-          if (!previous) continue;
-
-          const current = {
-            name: ex.name,
-            exerciseType: ex.exerciseType,
-            measure: ex.measure,
-            sets: ex.sets.map((set) => ({
-              weightKg: set.weightKg,
-              reps: set.reps,
-              distanceKm: set.distanceKm,
-              durationMin: set.durationMin,
-              isCompleted: set.done,
-            })),
-          };
-
-          const note = exerciseImprovementNote(previous, current);
-          if (!note) continue;
-
-          const before = exerciseMetric(previous);
-          improvements.push({
-            note,
-            ratio: before > 0 ? (exerciseMetric(current) - before) / before : 0,
-          });
-        }
-
-        recordNote = recordBeatenSummary(improvements);
-        if (recordNote) await markRecordBeaten(sessionId, recordNote);
+        recordNote = await noteRecordBeaten({ userId, sessionId, exercises: comparable });
       } catch {
         recordNote = null;
       }
@@ -4400,6 +4414,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         // draft를 비우기 전에 계산한다 — 아래 setDraft(emptyDraft())가 지운다
         challengeResults: activeChallengeContexts.map((context) => ({
           context,
+          distanceKm: doneDistanceKm(draft.exercises),
           // This is only a provisional single-session estimate. Confirmed UI shows
           // authoritative PERIOD totals, never these guessed per-session increments.
           gains: sessionGoalContribution({
@@ -4548,6 +4563,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
     [sessionMinutes],
   );
 
+  /** 함께 모으는 방(걷기·달리기 거리)에 들어가 있는가 (0169) */
+  const inTogether = activeChallengeContexts.some((c) => c.together);
+
   const suggestionKind = useMemo(
     () =>
       // ⚠️ 재료가 다 오기 전에는 **아무 제안도 하지 않는다.** 반쯤 채워진 상태로
@@ -4559,6 +4577,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         hasHistory,
         lastSessionWasInterval,
         isInActiveChallenge: challengeGoals !== null,
+        isInTogetherChallenge: inTogether,
         signedUpDayKey,
         todayKey: dayKey(new Date(), resolveTimeZone()),
       }),
@@ -4570,6 +4589,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       hasHistory,
       lastSessionWasInterval,
       challengeGoals,
+      inTogether,
       signedUpDayKey,
     ],
   );
@@ -5144,6 +5164,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
       ? `${draft.sessionId}:${cardioSetKey}`
       : null;
 
+  /** 전부 유산소면 0 — `운동 시작`이 곧 뛰기 시작이다 (사용자 요청 2026-12-26) */
+  const cardioDelayMs = cardioAutoStartDelayMs({
+    exercises: draft.exercises,
+    isInterval: draft.tabataMinutes !== null,
+  });
+
   const startFocusedTimer = useCallback(
     (source: "auto" | "manual", scheduledAtMs?: number) => {
       const current = draftRef.current;
@@ -5222,25 +5248,25 @@ function WorkoutScreen({ userId }: { userId: string }) {
       cardioAutoDeadlineRef.current = null;
       return;
     }
-    const endsAtMs = Date.now() + 5_000;
+    const endsAtMs = Date.now() + cardioDelayMs;
     cardioAutoDeadlineRef.current = { key: cardioAutoKey, endsAtMs };
     const timeoutId = window.setTimeout(() => {
       if (cardioAutoDeadlineRef.current?.key !== cardioAutoKey) return;
       cardioAutoDeadlineRef.current = null;
       // iOS에서 화면이 잠들어 타이머 콜백이 늦게 실행돼도 실제 시작 예정시각을 적용한다.
       startFocusedTimer("auto", endsAtMs);
-    }, 5_000);
+    }, cardioDelayMs);
     return () => {
       window.clearTimeout(timeoutId);
       if (cardioAutoDeadlineRef.current?.key === cardioAutoKey) {
         cardioAutoDeadlineRef.current = null;
       }
     };
-  }, [cardioAutoKey, startFocusedTimer]);
+  }, [cardioAutoKey, cardioDelayMs, startFocusedTimer]);
   const cardioCountdownSeconds =
-    cardioAutoKey && cardioAutoDeadlineRef.current?.key === cardioAutoKey
+    cardioDelayMs > 0 && cardioAutoKey && cardioAutoDeadlineRef.current?.key === cardioAutoKey
       ? Math.max(1, Math.ceil((cardioAutoDeadlineRef.current.endsAtMs - nowMs) / 1_000))
-      : cardioAutoKey ? 5 : null;
+      : cardioDelayMs > 0 && cardioAutoKey ? 5 : null;
 
   const timerSeconds =
     timer !== null && timerRunning
@@ -5455,7 +5481,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         */}
         {result.challengeResults.length > 0 && (
           <section className="flex flex-col gap-2" aria-label="챌린지별 실적">
-            {result.challengeResults.map(({ context, gains }) => (
+            {result.challengeResults.map(({ context, gains, distanceKm }) => (
               <ChallengeWorkoutResultCard
                 key={context.id}
                 userId={userId}
@@ -5463,6 +5489,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 context={context}
                 photoDone={resultPhotoDone}
                 gains={gains}
+                distanceKm={distanceKm}
               />
             ))}
           </section>
@@ -5858,6 +5885,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
     null;
   // 퀘스트 카드가 떠 있을 땐 카드의 [퀘스트 시작]이 시작이다 — 하단 고정 버튼은 목록 화면에서만
   const fixedStartVisible = showFixedStart && !questListCollapsed;
+  /**
+   * `뛰고 왔어요 · 기록하기` — 시작을 안 누르고 뛰고 온 사람의 길 (사용자 요청 2026-12-26).
+   * 거리를 모으는 방에 있거나 담은 운동이 전부 유산소일 때만 — 웨이트만 하는 사람 화면은 늘리지 않는다.
+   */
+  const cardioOnlyList =
+    draft.exercises.length > 0 && draft.exercises.every((ex) => ex.exerciseType === "cardio");
+  const showRunLog = !active && (inTogether || cardioOnlyList || hasSavedRun);
 
   /**
    * 오늘 **일반 계획이 달력에 있는데 목록은 비어 있는** 날 (사용자 신고 2026-11-07 — 운영에서 카드
@@ -6077,6 +6111,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
         그린다 (사용자 지시 2026-08-06). 여기서 중요한 건 무엇을 더 그리느냐가
         아니라 무엇을 **안 그리느냐**다 — 지금 할 일은 하나다.
       */}
+          {showRunLog && (
+            <RunPanel
+              userId={userId}
+              variant="record"
+              photoRequired={activeChallengeContexts.some((c) => c.together && c.photoRequired)}
+              onSaved={(done) => {
+                if (done) dropLoggedRun(RUN_KIND[done.kind].exerciseName);
+                setDidWorkoutToday(true);
+                setPastLoaded(false);
+                void refreshTodaySessions();
+              }}
+              onToast={showToast}
+            />
+          )}
+
           {/* 오늘 이미 올린 운동이 있으면, 추가 운동이 그 피드에 합쳐진다고 시작 전에 알린다 */}
           {!active && <TodayFeedNotice count={todaySessions.length} />}
 

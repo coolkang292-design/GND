@@ -42,6 +42,8 @@ export type BriefingUser = {
   hasPlanToday: boolean;
   /** active 챌린지에 joined로 들어가 있나 */
   isInActiveChallenge: boolean;
+  /** 함께 모으는 방에 있는가 — 화면(`record/page.tsx`)과 같은 제안을 하려고 (0169) */
+  isInTogetherChallenge?: boolean;
   /** 가장 최근 완료 세션이 인터벌이었나 */
   lastSessionWasInterval: boolean;
 };
@@ -129,6 +131,7 @@ export function buildBriefings(
       hasHistory,
       lastSessionWasInterval: u.lastSessionWasInterval,
       isInActiveChallenge: u.isInActiveChallenge,
+      isInTogetherChallenge: u.isInTogetherChallenge,
       signedUpDayKey: dayKey(u.signedUpAt, u.timezone),
       todayKey,
     });

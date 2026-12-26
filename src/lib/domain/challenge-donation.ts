@@ -46,12 +46,18 @@ export type DonationSummary = {
   /** 내가 대상 참가자가 아니면(방장 등) null */
   myKm: number | null;
   mySharePct: number;
+  /** 내가 달린 날 — 걷기·달리기 거리가 있는 서울 날짜 수. 대상 참가자가 아니면 null (0169) */
+  myRunDays: number | null;
+  /** 챌린지 전체 날짜 수 */
+  totalDays: number;
 };
 
 export type DonationExportRow = {
   userId: string;
   nickname: string;
   totalKm: number;
+  /** 걷기·달리기 거리가 있는 날 수 (0169) */
+  runDays: number;
   proofDays: number;
   goalCount: number;
   achievedGoalCount: number;
@@ -119,6 +125,31 @@ function donationDistances(input: {
   return { stats, kmOf, totalKm };
 }
 
+/**
+ * 사람별 · 서울 날짜별 거리(0.1km). 달린 날 수와 하루 최대 거리가 여기서 나온다.
+ * ⚠️ 0km인 날은 넣지 않는다 — 웨이트만 한 날이나 거리를 안 적은 날은 "달린 날"이 아니다.
+ */
+function dailyDistances(
+  challenge: DonationChallenge,
+  rows: readonly PeriodSessionRow[],
+): Map<string, Map<string, number>> {
+  const byDay = new Map<string, PeriodSessionRow[]>();
+  for (const row of rows) {
+    const key = dayKey(new Date(row.completedAt), DEFAULT_TIMEZONE);
+    byDay.set(key, [...(byDay.get(key) ?? []), row]);
+  }
+  const out = new Map<string, Map<string, number>>();
+  for (const [day, dayRows] of byDay) {
+    const stats = foldPeriodStats(dayRows, challenge.start_date, challenge.end_date, DEFAULT_TIMEZONE);
+    for (const [id, s] of stats) {
+      const km = round1(s.cardioDistanceKm);
+      if (km <= 0) continue;
+      out.set(id, (out.get(id) ?? new Map<string, number>()).set(day, km));
+    }
+  }
+  return out;
+}
+
 export function buildDonationSummary(input: {
   challenge: DonationChallenge;
   rows: readonly PeriodSessionRow[];
@@ -145,6 +176,11 @@ export function buildDonationSummary(input: {
     goalRatePct: terms.goalKm ? Math.floor((totalKm / terms.goalKm) * 100 + 1e-9) : null,
     myKm,
     mySharePct: myKm !== null && totalKm > 0 ? (myKm / totalKm) * 100 : 0,
+    myRunDays:
+      myKm === null
+        ? null
+        : (dailyDistances(input.challenge, input.rows).get(input.myUserId)?.size ?? 0),
+    totalDays: inclusiveDays(input.challenge.start_date, input.challenge.end_date),
   };
 }
 
@@ -156,6 +192,8 @@ export type DonationRankEntry = {
   /** 기부 방이 아니면 null */
   won: number | null;
   sharePct: number;
+  /** 달린 날 수 (0169) */
+  runDays: number;
 };
 
 export type DonationRanking = {
@@ -180,6 +218,7 @@ export function buildDonationRanking(input: {
   if (!terms) return null;
   const memberIds = donationMemberIds(input.challenge, input.participants);
   const { kmOf, totalKm } = donationDistances({ ...input, memberIds });
+  const daily = dailyDistances(input.challenge, input.rows);
   const moved = [...kmOf].filter(([, km]) => km > 0).sort((a, b) => b[1] - a[1]);
   const entries = moved.map(([userId, km]) => ({
     userId,
@@ -187,6 +226,7 @@ export function buildDonationRanking(input: {
     km,
     won: terms.perKm === null ? null : Math.round(km * terms.perKm),
     sharePct: (km / totalKm) * 100,
+    runDays: daily.get(userId)?.size ?? 0,
   }));
   const mineKm = kmOf.get(input.myUserId) ?? null;
   const above = mineKm ? moved.filter(([, km]) => km > mineKm).at(-1) : undefined;
@@ -196,29 +236,6 @@ export function buildDonationRanking(input: {
     mineKm,
     gapKm: above && mineKm !== null ? round1(above[1] - mineKm) : null,
   };
-}
-
-/** 하루에 가장 많이 적은 거리 (사람별) */
-function maxDayDistances(
-  challenge: DonationChallenge,
-  rows: readonly PeriodSessionRow[],
-): Map<string, number> {
-  const byDay = new Map<string, PeriodSessionRow[]>();
-  for (const row of rows) {
-    const key = dayKey(new Date(row.completedAt), DEFAULT_TIMEZONE);
-    byDay.set(key, [...(byDay.get(key) ?? []), row]);
-  }
-  const max = new Map<string, number>();
-  for (const dayRows of byDay.values()) {
-    const stats = foldPeriodStats(
-      dayRows,
-      challenge.start_date,
-      challenge.end_date,
-      DEFAULT_TIMEZONE,
-    );
-    for (const [id, s] of stats) max.set(id, Math.max(max.get(id) ?? 0, round1(s.cardioDistanceKm)));
-  }
-  return max;
 }
 
 /** 방장 정산표 — 참가자 1명당 한 줄, 거리 많은 순 → 닉네임 순 */
@@ -232,7 +249,7 @@ export function buildDonationExportRows(input: {
   const { challenge } = input;
   const memberIds = donationMemberIds(input.challenge, input.participants);
   const { stats, kmOf } = donationDistances({ challenge, rows: input.rows, memberIds });
-  const maxDay = maxDayDistances(challenge, input.rows);
+  const daily = dailyDistances(challenge, input.rows);
   const nicknameOf = new Map(input.profiles.map((p) => [p.id, p.nickname]));
   const periodDays = inclusiveDays(challenge.start_date, challenge.end_date);
 
@@ -243,11 +260,13 @@ export function buildDonationExportRows(input: {
       const score = scoreParticipant(
         buildParticipantInput({ userId, goals, stats: mine, periodDays }),
       );
-      const maxDayKm = maxDay.get(userId) ?? 0;
+      const myDays = daily.get(userId);
+      const maxDayKm = Math.max(0, ...(myDays?.values() ?? []));
       return {
         userId,
         nickname: nicknameOf.get(userId) ?? "참가자",
         totalKm: kmOf.get(userId) ?? 0,
+        runDays: myDays?.size ?? 0,
         proofDays: mine.workoutDays,
         goalCount: goals.length,
         achievedGoalCount: score.completedGoalCount,
@@ -276,6 +295,7 @@ export function formatWon(n: number): string {
 const CSV_HEADER = [
   "닉네임",
   "걷기·달리기 거리(km)",
+  "달린 날",
   "인증 일수",
   "목표 수",
   "달성 목표 수",
@@ -302,6 +322,7 @@ export function toDonationCsv(
     ...rows.map((r) => [
       r.nickname,
       r.totalKm,
+      r.runDays,
       r.proofDays,
       r.goalCount,
       r.achievedGoalCount,

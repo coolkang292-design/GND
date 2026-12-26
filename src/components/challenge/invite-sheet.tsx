@@ -33,6 +33,7 @@ export function InviteSheet({
   recruitImageUrl,
   onInvited,
   recruitAllowed = true,
+  lateJoin = false,
 }: {
   challengeId: string;
   myRole: "host" | "member";
@@ -49,6 +50,8 @@ export function InviteSheet({
    * 정원 6명이라 모르는 사람이 7번째로 들어오려다 막히는 흐름을 안 만든다).
    */
   recruitAllowed?: boolean;
+  /** 함께 모으는 방 — 시작한 뒤에도 링크로 들어올 수 있다 (0169) */
+  lateJoin?: boolean;
 }) {
   const { userId } = useAuth();
   const [nickname, setNickname] = useState("");
@@ -230,7 +233,9 @@ export function InviteSheet({
           챌린지 초대
         </h3>
         <p className="mt-0.5 text-[11px] text-muted">
-          {status === "active"
+          {status === "active" && lateJoin
+            ? "끝나는 날까지 링크로 들어올 수 있어요. 챌린지 화면의 친구 초대하기를 눌러 링크를 보내 주세요."
+            : status === "active"
             ? "이미 시작해서 초대가 닫혔어요. 중간에 합류하면 점수가 공정하지 않아서예요."
             : "끝난 챌린지예요. 새 챌린지를 만들어 초대해 보세요."}
         </p>

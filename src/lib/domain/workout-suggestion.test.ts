@@ -21,6 +21,14 @@ const base = {
   todayKey: "2026-08-16",
 };
 
+describe("pickSuggestionKind — 함께 모으는 방", () => {
+  it("첫 운동은 인터벌이 아니라 걷기다 — 이 방은 거리만 센다 (0169)", () => {
+    const first = { ...base, hasHistory: false, isInActiveChallenge: true };
+    expect(pickSuggestionKind({ ...first, isInTogetherChallenge: true })).toBe("walk");
+    expect(pickSuggestionKind(first)).not.toBe("walk");
+  });
+});
+
 describe("pickSuggestionKind — 제안하지 않는 경우", () => {
   it("오늘 계획이 있으면 제안하지 않는다", () => {
     expect(pickSuggestionKind({ ...base, hasPlanToday: true })).toBeNull();

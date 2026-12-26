@@ -1,5 +1,6 @@
 "use client";
 
+import { formatKm } from "@/lib/domain/challenge-donation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { actualForGoal, foldPeriodStats, goalLabel, GOAL_TYPE_META, toPeriodSessionRow, type FinishedDraftExercise, type GoalContribution } from "@/lib/challenge";
@@ -82,7 +83,30 @@ function useSnapshot(userId: string, challengeId: string, scope: string, enabled
   return { read: read?.key === key ? read : null, refresh };
 }
 
-export function ChallengeWorkoutResultCard({ userId, sessionId, context, gains, photoDone }: {
+export function ChallengeWorkoutResultCard(props: {
+  userId: string; sessionId: string; context: ActiveChallengeContext; gains: readonly GoalContribution[]; photoDone: boolean;
+  /** 이번 운동의 걷기·달리기 거리 — 함께 모으는 방은 점수 대신 이것만 말한다 (0169) */
+  distanceKm?: number;
+}) {
+  return props.context.together
+    ? <TogetherResultCard context={props.context} distanceKm={props.distanceKm ?? 0} photoDone={props.photoDone} />
+    : <CompetitionResultCard {...props} />;
+}
+
+function TogetherResultCard({ context, distanceKm, photoDone }: { context: ActiveChallengeContext; distanceKm: number; photoDone: boolean }) {
+  if (distanceKm <= 0) return null;
+  const km = `${formatKm(distanceKm)}km`;
+  return (
+    <section className="rounded-card border border-accent/40 bg-surface p-4 text-center" aria-label={`${context.name} 챌린지 결과`}>
+      <p className="text-xs font-extrabold text-muted">{context.name}</p>
+      <p className="mt-1.5 text-[17px] font-black break-keep">
+        {context.photoRequired && !photoDone ? `사진을 올려야 ${km}가 더해져요` : `${km} 더했어요!`}
+      </p>
+    </section>
+  );
+}
+
+function CompetitionResultCard({ userId, sessionId, context, gains, photoDone }: {
   userId: string; sessionId: string; context: ActiveChallengeContext; gains: readonly GoalContribution[]; photoDone: boolean;
 }) {
   const pending = context.photoRequired && !photoDone;

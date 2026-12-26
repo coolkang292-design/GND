@@ -505,7 +505,8 @@ begin
   for c in
     select ch.id, ch.name,
            ch.competition_mode, ch.team_size, ch.start_date,          -- 0157
-           ch.created_by, ch.team_start_blocked_for                    -- 0157
+           ch.created_by, ch.team_start_blocked_for,                   -- 0157
+           (ch.goal_style = 'together' or ch.donation_enabled) as together  -- 0169
     from challenges ch
     where ch.status = 'setup' and ch.start_date <= v_today
     order by ch.start_date
@@ -536,11 +537,13 @@ begin
 
     -- 목표 0개인 joined는 명단에서 뺀다 (설계 §4.2). 행은 남긴다 — 지우면
     -- 수락 때 맺어진 crew_links의 근거가 사라진다.
+    -- 0169: 함께 모으는 방은 개인 목표가 없다 — 목표가 없다고 빼지 않는다.
     with dropped as (
       update challenge_participants cp
          set status = 'dropped'
        where cp.challenge_id = c.id
          and cp.status = 'joined'
+         and not c.together  -- 0169
          and not exists (
            select 1 from user_goals ug
            where ug.challenge_id = c.id and ug.user_id = cp.user_id
@@ -3189,7 +3192,14 @@ begin
   if not found or not public.is_challenge_participant(p_challenge_id, auth.uid()) then
     raise exception 'challenge_not_found';
   end if;
-  if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
+  -- 0169: 함께 모으는 방은 시작한 뒤에도 초대 링크를 만든다 (join_challenge_with_code와 같은 조건)
+  if c.status = 'active' and (c.goal_style = 'together' or c.donation_enabled) then
+    if c.end_date < (now() at time zone 'Asia/Seoul')::date then
+      raise exception 'invalid_status:ended';
+    end if;
+  elsif c.status <> 'setup' then
+    raise exception 'invalid_status:%', c.status;
+  end if;
 
   -- 0091: 방장 전용 해제. 방에 들어온 사람은 누구나 링크를 나눌 수 있다
   -- (카카오 단톡방·디스코드와 같은 방식, 사장님 결정 2026-08-31).
@@ -3410,7 +3420,15 @@ begin
   -- 0085: `for update` 추가. start_challenge가 advisory lock을 쓰지 않고
   --       challenges 행만 잠그기 때문에, 여기서도 같은 행을 잡아야 직렬화된다.
   select * into c from public.challenges where id = c.id for update;
-  if c.status <> 'setup' then raise exception 'invalid_status:%', c.status; end if;
+  -- 0169: 함께 모으는 방(공동 목표·기부)은 겨루지 않으므로 시작한 뒤에도 종료일까지 들어올 수 있다.
+  --       겨루기 방은 지금처럼 시작하면 닫힌다.
+  if c.status = 'active' and (c.goal_style = 'together' or c.donation_enabled) then
+    if c.end_date < (now() at time zone 'Asia/Seoul')::date then
+      raise exception 'invalid_status:ended';
+    end if;
+  elsif c.status <> 'setup' then
+    raise exception 'invalid_status:%', c.status;
+  end if;
 
   select * into v_row
   from public.challenge_participants
@@ -4560,12 +4578,15 @@ declare
   p record;
 begin
   for c in
-    select ch.id, ch.name from challenges ch
+    select ch.id, ch.name,
+           (ch.goal_style = 'together' or ch.donation_enabled) as together  -- 0169
+    from challenges ch
     where ch.status = 'setup' and ch.start_date = v_tomorrow
   loop
     for p in
       select cp.user_id,
-             exists (
+             -- 0169: 함께 모으는 방은 목표를 묻지 않으므로 "목표를 안 세우면 빠져요"를 보내지 않는다
+             c.together or exists (
                select 1 from user_goals ug
                where ug.challenge_id = c.id and ug.user_id = cp.user_id
              ) as has_goal

@@ -299,3 +299,16 @@ describe("ChallengeSummaryCard — 진행 중에는 순위를 말하지 않는�
     expect(container.textContent).not.toMatch(/1위까지/);
   });
 });
+
+describe("함께 모으는 방 (0169)", () => {
+  it("목표 진행률·점수 대신 며칠째인지와 달리러 가기를 보여 준다", () => {
+    renderCard([challengeOf({ goal_style: "together" })], SCORE);
+    expect(screen.getByText("달리러 가기")).toBeTruthy();
+    expect(screen.getByText(/DAY 13 \/ 28/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/목표 진행률|종합점수|연속 시 성과 공개|40%/);
+    cleanup();
+    renderCard([challengeOf()], SCORE);
+    expect(document.body.textContent).toMatch(/목표 진행률/);
+    expect(screen.queryByText("달리러 가기")).toBeNull();
+  });
+});

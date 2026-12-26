@@ -98,6 +98,8 @@ export function challengeStartHint(input: {
   allApproved: boolean;
   approvedCount: number;
   memberCount: number;
+  /** 함께 모으는 방 — 목표가 없어도 빠지지 않고, 시작한 뒤에도 들어올 수 있다 (0169) */
+  together?: boolean;
 }): ChallengeStartHint {
   const { startDateKey, todayKey, allSet, allApproved } = input;
 
@@ -105,7 +107,9 @@ export function challengeStartHint(input: {
   // 곧 처리하므로(크론 + 탭 진입) 날짜를 말하면 지난 날을 가리키게 된다.
   const notice =
     startDateKey > todayKey
-      ? `${formatMonthDay(startDateKey)}에 자동으로 시작돼요 · 그때까지 목표를 세우지 않으면 이번 챌린지에선 빠져요`
+      ? input.together
+        ? `${formatMonthDay(startDateKey)}에 자동으로 시작돼요 · 따로 준비할 것은 없어요`
+        : `${formatMonthDay(startDateKey)}에 자동으로 시작돼요 · 그때까지 목표를 세우지 않으면 이번 챌린지에선 빠져요`
       : "시작일이 됐어요 · 곧 자동으로 시작돼요";
 
   // 2026-09-18: 화면에서 "동의"라는 내부 용어를 뺐다(목표 단순화). 서버의 상호 동의

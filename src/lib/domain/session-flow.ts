@@ -179,3 +179,24 @@ export function cardioAutoStartReady(input: {
     !input.alreadyAutoStarted
   );
 }
+
+/** 유산소 시계를 자동으로 켜기 전에 기다리는 시간 — 다른 운동이 섞여 있을 때 */
+export const CARDIO_AUTO_START_DELAY_MS = 5_000;
+
+/**
+ * 유산소 시계를 몇 ms 뒤에 켤까 (사용자 요청 2026-12-26).
+ *
+ * 담은 운동이 **전부 유산소**면 `운동 시작`을 누른 순간이 곧 뛰기 시작한 순간이다 — 0.
+ * 웨이트가 섞였으면 러닝머신으로 옮겨 갈 시간이 있어야 하므로 예전처럼 5초를 센다.
+ * 인터벌은 음원이 시간을 이끄니 건드리지 않는다.
+ */
+export function cardioAutoStartDelayMs(input: {
+  exercises: readonly { exerciseType: string }[];
+  isInterval: boolean;
+}): number {
+  const cardioOnly =
+    !input.isInterval &&
+    input.exercises.length > 0 &&
+    input.exercises.every((ex) => ex.exerciseType === "cardio");
+  return cardioOnly ? 0 : CARDIO_AUTO_START_DELAY_MS;
+}

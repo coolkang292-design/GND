@@ -72,7 +72,8 @@ describe("기부 현황 카드", () => {
     expect(fact("오늘 거리")).toBe("10.0km");
     expect(card().getByText("20% 달성")).toBeTruthy();
     expect(card().getByRole("progressbar").getAttribute("aria-valuenow")).toBe("20");
-    expect(card().getByText(/내가 보탠 거리/).textContent).toContain("30.0km · 전체의 75.0%");
+    expect(fact("내가 보탠 거리")).toBe("30.0km");
+    expect(fact("내가 달린 날")).toBe("1일 / 30일");
     expect(card().getByText("1km마다 100원, 랩장님이 기부해요")).toBeTruthy();
     fireEvent.click(card().getByRole("button", { name: "기부 현황 새로고침" }));
     expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -110,11 +111,16 @@ describe("기부 현황 카드", () => {
       expect(screen.getByRole("heading", { level: 1, name: "함께 달리기" })).toBeTruthy();
       cleanup();
     }
+    // 진행 중 — 점수·미션 칸 없이 셋만 있고, 달리기 버튼이 바로 보인다 (0169)
     show({ goals, members });
-    expect(screen.getByRole("heading", { name: "내 진행" })).toBeTruthy(); // 첫 칸이 개요다
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["현황", "순위", "피드"]);
+    expect(screen.queryByRole("heading", { name: "내 진행" })).toBeNull();
+    expect(screen.getByRole("button", { name: /뛰고 왔어요/ })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/종합점수|미션/);
     cleanup();
     show({ goals, members }, { donation_enabled: false });
-    expect(screen.queryByRole("heading", { name: "내 진행" })).toBeNull();
+    expect(screen.getAllByRole("tab").length).toBeGreaterThan(3);
+    expect(screen.queryByRole("button", { name: /뛰고 왔어요/ })).toBeNull();
   });
 
   it("기여 순위 — 위 3명과 나만 보이고, 누르면 모두 보인다", () => {
@@ -124,10 +130,11 @@ describe("기부 현황 카드", () => {
     const sessionRows = [50, 40, 30, 20, 10].map((km, i) => run(ids[i], "2027-01-05T03:00:00Z", km));
     const onProfile = vi.fn();
     show({ members, participants, sessionRows, onProfile });
+    fireEvent.click(screen.getByRole("tab", { name: "순위" }));
     const box = within(screen.getByRole("region", { name: "기부 기여 순위" }));
     const names = () => box.getAllByRole("listitem").map((li) => li.textContent?.match(/이름-\w+?(?=\(|\d)/)?.[0]);
     expect(names()).toEqual(["이름-b", "이름-c", "이름-d", "이름-me"]);
-    expect(box.getByRole("button", { name: "5위 이름-me 10.0km 1,000원" })).toBeTruthy();
+    expect(box.getByRole("button", { name: "5위 이름-me 10.0km 달린 날 1일 1,000원" })).toBeTruthy();
     expect(box.getByText("10.0km만 더 보태면 바로 위 사람과 같아져요.")).toBeTruthy();
     expect(box.getByText("아직 시작 전 1명")).toBeTruthy();
     expect(box.queryByText(/이름-idle|이름-host/)).toBeNull();
@@ -140,8 +147,10 @@ describe("기부 현황 카드", () => {
     expect(within(screen.getByRole("region", { name: "기부 기여 순위" })).queryByText(/더 보태면/)).toBeNull();
     cleanup();
     show({ members, participants, sessionRows }, { donation_enabled: false });
-    fireEvent.click(screen.getByRole("tab", { name: "개요" }));
-    expect(screen.queryByRole("region", { name: "기부 기여 순위" })).toBeNull();
+    for (const tab of screen.getAllByRole("tab")) {
+      fireEvent.click(tab);
+      expect(screen.queryByRole("region", { name: "기부 기여 순위" })).toBeNull();
+    }
   });
 
   it("공동 목표 방 (0166) — 돈 이야기 없이 거리만, 방장도 함께 센다", () => {
@@ -153,7 +162,8 @@ describe("기부 현황 카드", () => {
     expect(value("목표까지")).toBe("61.0km");
     expect(value("함께하는 사람")).toBe("3명");
     expect(box.getByText("69% 달성")).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "기여 순위" })).getByRole("button", { name: "1위 방장 99.0km" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "순위" }));
+    expect(within(screen.getByRole("region", { name: "기여 순위" })).getByRole("button", { name: "1위 방장 99.0km 달린 날 1일" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/기부|\d원/);
     cleanup();
     // 사진이 없으면 어느 상태에서나 함께 모으는 방의 그림이다
@@ -177,7 +187,8 @@ describe("기부 현황 카드", () => {
       const box = within(screen.getByRole("region", { name: "함께 모은 거리" }));
       expect(box.getByText(status === "ended" ? "최종 누적 거리" : "전체 누적 거리").nextElementSibling?.textContent).toBe("139.0km");
       expect(box.getByText("함께하는 사람").nextElementSibling?.textContent).toBe("3명");
-      expect(box.getByText(/내가 보탠 거리/).textContent).toContain("30.0km");
+      expect(box.getByText("내가 보탠 거리").nextElementSibling?.textContent).toBe("30.0km");
+      expect(box.getByText("내가 달린 날").nextElementSibling?.textContent).toBe("1일 / 30일");
       expect(box.queryByRole("progressbar")).toBeNull();
       expect(document.body.textContent).not.toMatch(/목표까지|공동 목표|% 달성|2,000km/);
       cleanup();

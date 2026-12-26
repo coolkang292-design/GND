@@ -9,11 +9,11 @@ const challenge = {
   recruit_image_url: null, recruit_note: null,
 };
 const row = (nickname: string, totalKm: number, maxDayKm: number): DonationExportRow => ({
-  userId: nickname, nickname, totalKm, proofDays: 3, goalCount: 2, achievedGoalCount: 1, achievementPct: 60,
+  userId: nickname, nickname, totalKm, runDays: 4, proofDays: 3, goalCount: 2, achievedGoalCount: 1, achievementPct: 60,
   goalAchieved: "미달성", maxDayKm, needsCheck: maxDayKm >= 50,
 });
 const summary = {
-  totalKm: 70.5, todayKm: 0, estimatedWon: 7050, participantCount: 2, goalKm: 2000, goalRatePct: 3, myKm: null, mySharePct: 0,
+  totalKm: 70.5, todayKm: 0, estimatedWon: 7050, participantCount: 2, goalKm: 2000, goalRatePct: 3, myKm: null, myRunDays: null, totalDays: 30, mySharePct: 0,
 };
 
 afterEach(() => {
@@ -54,7 +54,7 @@ describe("방장 기부 정산 화면", () => {
     const bytes = new Uint8Array(await blob!.arrayBuffer());
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const text = new TextDecoder().decode(bytes);
-    expect(text).toContain("가람,60,3,2,1,60,미달성,52,확인 필요");
+    expect(text).toContain("가람,60,4,3,2,1,60,미달성,52,확인 필요");
     expect(text).toContain("합계 거리(km),70.5");
     expect(text).toContain("예상 기부금(원),7050");
   });

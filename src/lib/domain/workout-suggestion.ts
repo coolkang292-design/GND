@@ -59,6 +59,8 @@ export function pickSuggestionKind(input: {
   hasHistory: boolean;
   lastSessionWasInterval: boolean;
   isInActiveChallenge: boolean;
+  /** 진행 중인 챌린지에 함께 모으는 방(걷기·달리기 거리)이 있는가 (0169) */
+  isInTogetherChallenge?: boolean;
   signedUpDayKey: string;
   todayKey: string;
 }): SuggestionKind | null {
@@ -68,6 +70,8 @@ export function pickSuggestionKind(input: {
   if (!input.hasHistory) {
     // 되살릴 지난 운동이 없다. 챌린지 참가자는 창과 무관하게 인터벌로 보낸다 —
     // 이미 하겠다고 손 든 사람이라 "조용해지는" 규칙의 대상이 아니다.
+    // 함께 모으는 방은 걷기·달리기 거리만 센다 — 인터벌을 권하면 0km가 쌓인다 (0169)
+    if (input.isInTogetherChallenge) return "walk";
     if (input.isInActiveChallenge) return "interval";
     return daysBetween(input.signedUpDayKey, input.todayKey) <
       NEW_USER_GRACE_DAYS

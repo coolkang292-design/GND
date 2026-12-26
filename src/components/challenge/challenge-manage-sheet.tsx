@@ -77,6 +77,7 @@ export function ChallengeManageSheet({
         challengeId={challenge.id}
         myRole={challenge.myRole}
         status={challenge.status}
+        lateJoin={isTogetherChallenge(challenge)}
         discoverable={challenge.discoverable}
         recruitNote={challenge.recruit_note}
         recruitImageUrl={challenge.recruit_image_url}

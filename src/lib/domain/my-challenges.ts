@@ -98,6 +98,8 @@ export function groupMyChallenges<T extends MyChallengeLike>(
 
 export type ChallengeActionKind =
   | "goto_record"
+  /** 상세를 열어 그 자리에서 달린다 (0169) */
+  | "open_run"
   | "open_goal_setup"
   | "open_detail"
   | "accept_invite"
@@ -116,7 +118,12 @@ const NONE: ChallengeAction = { kind: "none", label: "" };
  *   그때 할 일은 운동이 아니라 결과다.
  */
 export function primaryActionOf(
-  c: MyChallengeLike & { hasMyGoals: boolean; endedByDate: boolean },
+  c: MyChallengeLike & {
+    hasMyGoals: boolean;
+    endedByDate: boolean;
+    /** 함께 모으는 방인가 — 목표를 정하지 않고, 상세 안에서 바로 달린다 (0169) */
+    together?: boolean;
+  },
   context: "card" | "detail",
 ): ChallengeAction {
   if (c.status === "cancelled") return NONE;
@@ -132,7 +139,7 @@ export function primaryActionOf(
   }
 
   if (c.status === "setup") {
-    if (!c.hasMyGoals) return { kind: "open_goal_setup", label: "내 목표 정하기" };
+    if (!c.hasMyGoals && !c.together) return { kind: "open_goal_setup", label: "내 목표 정하기" };
     return context === "card"
       ? { kind: "open_detail", label: "시작 준비 보기" }
       : { kind: "share_invite", label: "친구 초대하기" };
@@ -143,6 +150,10 @@ export function primaryActionOf(
       return context === "card"
         ? { kind: "open_detail", label: "결과 보기" }
         : { kind: "finalize", label: "결과 발표하기" };
+    }
+    if (c.together) {
+      // 상세에는 달리기 카드(`RunPanel`)가 대표 버튼이다 — 버튼을 둘로 만들지 않는다
+      return context === "card" ? { kind: "open_run", label: "달리러 가기" } : NONE;
     }
     return { kind: "goto_record", label: "오늘 운동하기" };
   }

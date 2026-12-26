@@ -39,6 +39,15 @@ describe("Creator Studio home (mockup 4)", () => {
     expect(html).not.toContain("3일 이상 기록 없음");
   });
 
+  it("함께 모으는 방에는 목표 미설정 할 일이 없다 (0169)", () => {
+    const snapshot = buildCreatorSnapshot({ ...base, goals: [], status: "active" });
+    expect(snapshot.noGoalCount).toBeGreaterThan(0);
+    const html = (goal_style?: "together") =>
+      renderToStaticMarkup(<CreatorHome challenge={{ ...challenge, status: "active", donation_enabled: false, goal_style }} snapshot={snapshot} recent={[]} viewerId="host" />);
+    expect(html()).toContain("목표 미설정");
+    expect(html("together")).not.toContain("목표 미설정");
+  });
+
   it("during the challenge, points to members and lists only non-empty to-dos", () => {
     const html = render("active");
     expect(html).not.toContain("초대 링크 공유"); // 서버가 진행 중 참가를 거부한다

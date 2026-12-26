@@ -16,6 +16,11 @@ describe("independent per-challenge verification", () => {
   it("zero provisional contribution still needs proof: combined daily sessions may qualify", () => {
     expect(hasPendingChallengeProof([{ context: { photoRequired: true, goals }, gains: [{ ...gain[0], delta: 0 }] }], false)).toBe(true);
     expect(hasPendingChallengeProof([{ context: { photoRequired: true, goals: [] }, gains: [] }], false)).toBe(false);
+    // 함께 모으는 방은 목표가 없어도, 보탤 거리가 있으면 사진을 부탁한다 (0169)
+    const room = { photoRequired: true, goals: [], together: true };
+    expect(hasPendingChallengeProof([{ context: room, gains: [], distanceKm: 5 }], false)).toBe(true);
+    expect(hasPendingChallengeProof([{ context: room, gains: [], distanceKm: 5 }], true)).toBe(false);
+    expect(hasPendingChallengeProof([{ context: room, gains: [], distanceKm: 0 }], false)).toBe(false);
   });
   it("upload alone never confirms a result if server did not respond", () => {
     expect(challengeConfirmationLabel(true, true, "checking")).toBe("checking");

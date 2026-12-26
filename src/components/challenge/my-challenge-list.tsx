@@ -100,7 +100,7 @@ function ChallengeCard({
 }) {
   const endedByDate = c.end_date < todayKey;
   const together = isTogetherChallenge(c);
-  const action = primaryActionOf({ ...c, hasMyGoals, endedByDate }, "card");
+  const action = primaryActionOf({ ...c, hasMyGoals, endedByDate, together }, "card");
   const progress = challengeDayProgress(todayKey, c.start_date, c.end_date);
   const pct = Math.round(progress.ratio * 100);
 
@@ -123,7 +123,7 @@ function ChallengeCard({
     }
   })();
 
-  const filled = action.kind === "goto_record" || action.kind === "open_goal_setup";
+  const filled = action.kind === "goto_record" || action.kind === "open_run" || action.kind === "open_goal_setup";
 
   if (hero) {
     const daysLeft = Math.max(0, progress.total - progress.day);
@@ -172,7 +172,7 @@ function ChallengeCard({
             className={`mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] text-[15px] font-extrabold ${
               filled ? "bg-accent text-accent-ink active:bg-accent-press" : "border border-line-strong bg-surface-2 text-text"
             }`}
-            withPlay={action.kind === "goto_record"}
+            withPlay={action.kind === "goto_record" || action.kind === "open_run"}
           />
         </div>
       </article>
@@ -238,7 +238,7 @@ function ChallengeCard({
         className={`flex h-8 flex-none items-center rounded-full px-3 text-[12px] font-extrabold whitespace-nowrap ${
           action.kind === "open_goal_setup"
             ? "bg-accent text-accent-ink"
-            : action.kind === "goto_record"
+            : action.kind === "goto_record" || action.kind === "open_run"
               ? "border border-accent/60 text-accent"
               : "border border-line-strong text-text"
         }`}
@@ -283,7 +283,7 @@ function CardAction({
       </button>
     );
   }
-  if (action.kind === "open_detail") {
+  if (action.kind === "open_detail" || action.kind === "open_run") {
     return (
       <button type="button" onClick={() => onOpen(id)} className={className}>
         {body}

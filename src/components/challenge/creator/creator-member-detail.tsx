@@ -8,6 +8,7 @@ import type { CreatorMemberDetailView } from "@/lib/creator-data";
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import { CREATOR_BASE_PATH, isDemoChallenge } from "@/lib/domain/creator-return";
 import { ATTENTION_INACTIVE_DAYS } from "@/lib/domain/creator-studio";
+import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import type { Challenge } from "@/lib/types";
 import { CreatorMemberCalendar } from "./creator-member-calendar";
 import { card, SectionTitle, StatusBadge } from "./creator-ui";
@@ -26,7 +27,7 @@ function lastProofText(daysSince: number | null): string {
 export function CreatorMemberDetailScreen({
   challenge, detail,
 }: {
-  challenge: Pick<Challenge, "id" | "status" | "start_date" | "end_date">;
+  challenge: Pick<Challenge, "id" | "status" | "start_date" | "end_date" | "goal_style" | "donation_enabled">;
   detail: CreatorMemberDetailView;
 }) {
   const { member } = detail;
@@ -79,6 +80,7 @@ export function CreatorMemberDetailScreen({
         ))}
       </section>
 
+      {!isTogetherChallenge(challenge) && (
       <section className={`${card} p-3.5`}>
         <SectionTitle icon="target" title="개인 목표" />
         {detail.goals.length === 0 ? (
@@ -103,6 +105,7 @@ export function CreatorMemberDetailScreen({
         )}
         <p className="mt-1 text-[11px] text-muted">회원이 정한 목표예요. 방장은 바꿀 수 없어요.</p>
       </section>
+      )}
 
       <CreatorMemberCalendar
         days={detail.workoutDays}

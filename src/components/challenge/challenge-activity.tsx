@@ -6,11 +6,13 @@ import { UiIcon } from "@/components/ui-icon";
 import {
   getChallengeActivity,
   type ChallengeActivityItem,
+  type PeriodSessionRow,
 } from "@/lib/challenge";
 import {
   ACTIVITY_PREVIEW_COUNT,
   ACTIVITY_ROW_LIMIT,
   activityLeaders,
+  activityRunLines,
   canExpandActivity,
   isActivityTruncated,
   visibleActivity,
@@ -33,7 +35,14 @@ import { sendCheer } from "@/lib/social";
  * 최근 5개만 보여주고 나머지는 '더 보기'로 펼친다. 활동 TOP 3는 받은 목록으로
  * 센다 — 둘 다 **추가 조회가 없다** (2026-09-18, `lib/domain/challenge-activity.ts`).
  */
-export function ChallengeActivity({ challengeId }: { challengeId: string }) {
+export function ChallengeActivity({
+  challengeId,
+  sessionRows = null,
+}: {
+  challengeId: string;
+  /** 순위용으로 이미 받은 기간 기록 — 걷기·달리기의 거리·시간·페이스를 여기서 읽는다 */
+  sessionRows?: readonly PeriodSessionRow[] | null;
+}) {
   const [items, setItems] = useState<ChallengeActivityItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -85,6 +94,7 @@ export function ChallengeActivity({ challengeId }: { challengeId: string }) {
   if (items === null) return null;
 
   const leaders = activityLeaders(items);
+  const runLines = activityRunLines(sessionRows);
 
   return (
     <section className="rounded-card border border-line bg-surface p-4 shadow-card">
@@ -136,6 +146,11 @@ export function ChallengeActivity({ challengeId }: { challengeId: string }) {
                   )}
                   {it.cheer_count > 0 ? ` · 응원 ${it.cheer_count}` : ""}
                 </p>
+                {runLines.get(it.session_id)?.map((line, i) => (
+                  <p key={i} className="mt-0.5 text-[12.5px] font-bold break-keep text-accent tabular-nums">
+                    {line}
+                  </p>
+                ))}
               </div>
 
               {/* ⚠️ 자기 운동에는 응원 버튼을 그리지 않는다 — 서버도 own_session으로

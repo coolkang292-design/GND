@@ -32,7 +32,7 @@ export const SIGNUP_NOTICE_COPY = {
   ageLabel: "[필수] 만 14세 이상이에요",
   ageMissing: "만 14세 이상인지 확인해 주세요.",
   under14: "만 14세 미만은 아직 보호자 동의 절차가 없어 가입할 수 없어요.",
-  notice: "「다음」을 누르면 GND가 서비스를 위해 닉네임과 운동 기록을 저장해요.",
+  notice: "아래 버튼을 누르면 GND가 서비스를 위해 닉네임과 운동 기록을 저장해요.",
   policyLink: "개인정보 처리방침 보기",
 } as const;
 
