@@ -185,9 +185,13 @@ export function WorkoutSummary({
                 <span className="flex h-5 w-5 flex-none items-center justify-center rounded-[6px] bg-surface-3 text-[11px] font-extrabold text-muted">
                   {i + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">{ex.name}</span>
-                <span className="flex-none text-[12.5px] text-muted">
-                  {exerciseSetSummary(ex, minutes.get(rows.indexOf(ex)))}
+                {/* 한 줄에 다 안 들어가면 숫자가 이름 아랫줄로 내려간다 (2026-12-26). 한 줄로 묶으면
+                    320px 폰에서 페이스에 밀려 `트레드밀`이 `트`만 남는다 */}
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2.5">
+                  <span className="max-w-full text-[13.5px] font-bold break-keep wrap-anywhere">{ex.name}</span>
+                  <span className="max-w-full text-[12.5px] text-muted">
+                    {exerciseSetSummary(ex, minutes.get(rows.indexOf(ex)))}
+                  </span>
                 </span>
                 <Icon
                   name="chevron"
