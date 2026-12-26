@@ -12,6 +12,7 @@ import { VerificationPhoto } from "@/components/record/verification-photo";
 import { Icon } from "@/components/ui/icon";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { formatKm } from "@/lib/domain/challenge-donation";
+import { countedKm, paceLimitLabel } from "@/lib/domain/challenge-pace";
 import {
   RUN_KIND,
   isUnusualKm,
@@ -53,6 +54,7 @@ import {
 export function RunPanel({
   userId,
   photoRequired,
+  paceLimit = null,
   variant = "challenge",
   onSaved,
   onToast,
@@ -60,6 +62,8 @@ export function RunPanel({
   userId: string;
   /** 사진이 있어야 거리가 더해지는 방인가 */
   photoRequired: boolean;
+  /** 1km당 이 초까지의 달리기만 더해지는 방 (0172). null = 기준 없음 */
+  paceLimit?: number | null;
   /** `record`는 기록 탭용 — 시작은 원래 버튼이 하므로 `뛰고 왔어요`만 둔다 */
   variant?: "challenge" | "record";
   /** 저장했거나 사진을 더 올렸다 — 화면의 거리를 다시 읽는다 */
@@ -204,12 +208,12 @@ export function RunPanel({
             aria-label="오늘 달리기"
             className="rounded-card border border-line-strong bg-surface p-4 shadow-card"
           >
-            <KindToggle value={kind} onChange={setKind} />
+            {paceLimit === null && <KindToggle value={kind} onChange={setKind} />}
             <button
               type="button"
               onClick={() => void start()}
               disabled={busy || !loaded}
-              className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent text-[17px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+              className="mt-3 first:mt-0 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent text-[17px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
             >
               <Icon name="play" size={18} filled />
               {busy && open === null ? "준비 중…" : `${RUN_KIND[kind].label} 시작`}
@@ -222,6 +226,11 @@ export function RunPanel({
             >
               <Icon name="shoe" size={18} /> 뛰고 왔어요 · 기록하기
             </button>
+            {paceLimit !== null && (
+              <p className="mt-3 text-center text-[13.5px] font-bold break-keep">
+                <span className="text-accent">1km {paceLimitLabel(paceLimit)} 이하</span> 달리기만 챌린지에 더해져요
+              </p>
+            )}
             <p className="mt-2.5 text-center text-[12px] break-keep text-muted">
               지난 날짜로는 적을 수 없어요. <b className="text-text">달린 날 바로 기록해 주세요.</b>
             </p>
@@ -289,6 +298,9 @@ export function RunPanel({
           }}
           initialSeconds={run && !run.logged ? seconds : null}
           photoRequired={photoRequired}
+          paceLimit={paceLimit}
+          // 기록 탭은 챌린지와 상관없는 걷기도 적는 곳이다. 이미 걷기로 시작한 것도 고칠 수 있어야 한다
+          kindFixed={paceLimit !== null && variant === "challenge" && kind === "run"}
           busy={busy}
           error={error}
           onSave={(input) => void save(input)}
@@ -320,6 +332,7 @@ export function RunPanel({
           userId={userId}
           result={result}
           photoRequired={photoRequired}
+          paceLimit={paceLimit}
           onPhoto={() => {
             setResult({ ...result, photoDone: true, photoFailed: false });
             onSaved();
@@ -330,6 +343,18 @@ export function RunPanel({
       )}
     </>
   );
+}
+
+/** 페이스 기준이 있는 방에 안 더해지는 기록인가 — 집계와 같은 함수로 정한다 (0172) */
+function isSkipped(r: { kind: RunKind; km: number; seconds: number }, paceLimit: number | null): boolean {
+  if (paceLimit === null) return false;
+  return countedKm({ exerciseName: RUN_KIND[r.kind].exerciseName, sets: [r], limit: paceLimit }) === 0;
+}
+
+function skipReason(kind: RunKind, paceLimit: number): string {
+  return kind === "walk"
+    ? "걷기는 챌린지 거리에 더해지지 않아요"
+    : `1km ${paceLimitLabel(paceLimit)}보다 느려서 챌린지 거리에 더해지지 않아요`;
 }
 
 /** 화면이 꺼지지 않게 — 못 해도 시계는 맞다(시작한 시각으로 센다) */
@@ -525,6 +550,8 @@ function RunForm({
   onKind,
   initialSeconds,
   photoRequired,
+  paceLimit,
+  kindFixed,
   busy,
   error,
   onSave,
@@ -536,6 +563,9 @@ function RunForm({
   /** 시계로 잰 시간. null = 직접 적는다 */
   initialSeconds: number | null;
   photoRequired: boolean;
+  paceLimit: number | null;
+  /** 달리기만 적는 자리 — 걷기 고르기를 숨긴다 */
+  kindFixed: boolean;
   busy: boolean;
   error: string | null;
   onSave: (input: { km: number; seconds: number; photo: RunPhoto | null }) => void;
@@ -551,7 +581,7 @@ function RunForm({
   );
   const [photo, setPhoto] = useState<(RunPhoto & { url: string }) | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"photo" | "distance" | null>(null);
+  const [asking, setAsking] = useState<"photo" | "distance" | "pace" | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
   const askRef = useRef<HTMLDivElement>(null);
@@ -568,6 +598,7 @@ function RunForm({
   const km = parseKm(kmText);
   const total = Number(minText || 0) * 60 + Number(secText || 0);
   const pace = paceSecondsPerKm({ distanceKm: km ?? 0, durationSec: total });
+  const skipped = km !== null && km > 0 && total > 0 && isSkipped({ kind, km, seconds: total }, paceLimit);
 
   function pick(e: React.ChangeEvent<HTMLInputElement>, source: RunPhoto["source"]) {
     const file = e.target.files?.[0];
@@ -577,7 +608,7 @@ function RunForm({
     setAsking(null);
   }
 
-  function submit(skip: { photo?: boolean; distance?: boolean } = {}) {
+  function submit(skip: { photo?: boolean; distance?: boolean; pace?: boolean } = {}) {
     const problem = runFormError({ km, minutes: total / 60 });
     setFormError(problem);
     setAsking(null);
@@ -586,7 +617,12 @@ function RunForm({
       setAsking("distance");
       return;
     }
-    if (photoRequired && !photo && !skip.photo) {
+    if (skipped && !skip.pace) {
+      setAsking("pace");
+      return;
+    }
+    // 어차피 안 더해지는 기록에는 사진을 조르지 않는다
+    if (photoRequired && !photo && !skip.photo && !skipped) {
       setAsking("photo");
       return;
     }
@@ -641,6 +677,20 @@ function RunForm({
               </div>
             </div>
           )}
+          {asking === "pace" && paceLimit !== null && (
+            <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
+              <p className="text-[14px] font-extrabold break-keep">{skipReason(kind, paceLimit)}</p>
+              <p className="mt-1 text-[12.5px] break-keep text-muted">운동 기록과 피드에는 그대로 남아요.</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-card border border-line-strong text-[14px] font-bold">
+                  고칠게요
+                </button>
+                <button type="button" onClick={() => submit({ distance: true, pace: true })} className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-accent-ink">
+                  그대로 저장
+                </button>
+              </div>
+            </div>
+          )}
           {asking === "photo" && (
             <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
               <p className="text-[14px] font-extrabold break-keep">
@@ -665,10 +715,20 @@ function RunForm({
         </>
       }
     >
-      <KindToggle value={kind} onChange={onKind} />
+      {!kindFixed && (
+        <div className="mb-3">
+          <KindToggle
+            value={kind}
+            onChange={(k) => {
+              onKind(k);
+              setAsking(null);
+            }}
+          />
+        </div>
+      )}
 
       {/* 계기판이 입력 칸 **위**에 있다 — 숫자를 적는 동안 자판이 아래를 가려도 바뀌는 게 보인다 */}
-      <div className="mt-3">
+      <div>
         <PaceGauge
           pace={pace}
           hint={km && total > 0 ? "거리나 시간이 맞는지 봐 주세요" : "거리와 시간을 적으면 눈금이 차올라요"}
@@ -720,6 +780,7 @@ function RunForm({
                     if (!/^\d*$/.test(next) || next.length > max) return;
                     if (unit === "초" && Number(next) > 59) return;
                     set(next);
+                    setAsking(null);
                   }}
                   placeholder={unit === "분" ? "30" : "0"}
                   disabled={busy}
@@ -733,12 +794,18 @@ function RunForm({
         </div>
       </div>
 
+      {skipped && paceLimit !== null && asking !== "pace" && (
+        <p role="status" className="mt-2 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2.5 text-[13px] font-bold break-keep text-warn">
+          {skipReason(kind, paceLimit)}
+        </p>
+      )}
+
       <div className="mt-4">
         <div className="flex min-h-8 items-center justify-between gap-2">
           <p className="text-[14px] font-extrabold break-keep">
-            {!photoRequired ? "사진 (안 올려도 돼요)" : photo ? "사진까지 준비됐어요" : "사진을 올려야 더해져요"}
+            {!photoRequired || skipped ? "사진 (안 올려도 돼요)" : photo ? "사진까지 준비됐어요" : "사진을 올려야 더해져요"}
           </p>
-          {photoRequired && km !== null && km > 0 && (
+          {photoRequired && km !== null && km > 0 && !skipped && (
             <span
               className={`flex flex-none items-center gap-1 rounded-full px-3 py-1 text-[15px] font-black tabular-nums ${
                 photo ? "bg-accent text-accent-ink" : "border border-dashed border-line-strong text-muted"
@@ -793,7 +860,8 @@ function RunForm({
 function RunResultSheet({
   userId,
   result,
-  photoRequired,
+  photoRequired: roomNeedsPhoto,
+  paceLimit,
   onPhoto,
   onToast,
   onClose,
@@ -801,11 +869,14 @@ function RunResultSheet({
   userId: string;
   result: RunResult;
   photoRequired: boolean;
+  paceLimit: number | null;
   onPhoto: () => void;
   onToast?: (message: string) => void;
   onClose: () => void;
 }) {
   const [note, setNote] = useState<string | null>(null);
+  const skipped = isSkipped(result, paceLimit);
+  const photoRequired = roomNeedsPhoto && !skipped;
   const pending = photoRequired && !result.photoDone;
   const km = `${formatKm(result.km)}km`;
   const pace = paceSecondsPerKm({ distanceKm: result.km, durationSec: result.seconds });
@@ -833,6 +904,9 @@ function RunResultSheet({
               ? `${km} 더했어요!`
               : "잘했어요!"}
         </p>
+        {skipped && paceLimit !== null && (
+          <p className="mt-1 text-[13px] break-keep text-muted">{skipReason(result.kind, paceLimit)}</p>
+        )}
         <dl className={`mt-4 grid w-full gap-2 ${pace !== null ? "grid-cols-2" : "grid-cols-1"}`}>
           <div className="rounded-card-sm border border-line bg-surface-2/60 px-2 py-2.5">
             <dt className="text-[13px] font-bold text-muted">{RUN_KIND[result.kind].label} 시간</dt>

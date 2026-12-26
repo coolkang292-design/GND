@@ -10,7 +10,7 @@ export { challengeStatusLabel } from "@/lib/domain/creator-studio";
 export type HostChallenge = Pick<
   Challenge,
   "id" | "name" | "status" | "start_date" | "end_date" | "invite_code" | "created_by" | "recruit_image_url" | "recruit_note"
-  | "goal_style" | "donation_enabled" | "donation_per_km" | "community_goal_km" | "donation_sponsor"
+  | "goal_style" | "donation_enabled" | "donation_per_km" | "community_goal_km" | "donation_sponsor" | "pace_limit_seconds"
 >;
 
 /**
@@ -33,7 +33,7 @@ export async function requireHostChallenge(id: string, returnPath: string) {
   const { db, user } = await requireCreatorUser(returnPath);
   const { data, error } = await db
     .from("challenges")
-    .select("id,name,status,start_date,end_date,invite_code,created_by,recruit_image_url,recruit_note,goal_style,donation_enabled,donation_per_km,community_goal_km,donation_sponsor")
+    .select("id,name,status,start_date,end_date,invite_code,created_by,recruit_image_url,recruit_note,goal_style,donation_enabled,donation_per_km,community_goal_km,donation_sponsor,pace_limit_seconds")
     .eq("id", id)
     .maybeSingle();
   if (error || !data || data.status === "cancelled") notFound();

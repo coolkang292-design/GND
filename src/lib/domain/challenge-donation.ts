@@ -4,6 +4,7 @@ import {
   foldPeriodStats,
   type PeriodSessionRow,
 } from "@/lib/challenge";
+import { rowsWithinPace } from "@/lib/domain/challenge-pace";
 import { inclusiveDays } from "@/lib/domain/challenge-time";
 import { scoreParticipant } from "@/lib/domain/goal-score";
 import { dayKey, DEFAULT_TIMEZONE } from "@/lib/domain/time";
@@ -17,12 +18,13 @@ import type { Challenge, UserGoal } from "@/lib/types";
  * ⚠️ **여기 숫자는 실제로 낼 돈의 근거다.** 참가자 카드와 방장 정산표가 다른 값을 말하면 안 되므로
  *    거리 합계는 `donationDistances` 한 곳에서만 만든다.
  * ⚠️ 거리 규칙을 새로 쓰지 않는다 — `foldPeriodStats`의 `cardioDistanceKm`(걷기·달리기만, 싸이클 제외).
+ *    페이스 기준이 있는 방(0172)은 세기 전에 `rowsWithinPace`로 걸러 낸다.
  * ⚠️ 날짜는 보는 사람의 시간대가 아니라 **언제나 서울**이다. 사람마다 합계가 달라지면 안 된다.
  */
 
 type DonationFields = Pick<
   Challenge,
-  "goal_style" | "donation_enabled" | "donation_per_km" | "community_goal_km" | "donation_sponsor"
+  "goal_style" | "donation_enabled" | "donation_per_km" | "community_goal_km" | "donation_sponsor" | "pace_limit_seconds"
 >;
 type DonationChallenge = DonationFields & Pick<Challenge, "start_date" | "end_date">;
 
@@ -30,7 +32,13 @@ export type DonationParticipant = { user_id: string; role: "host" | "member"; st
 
 /** perKm이 null이면 기부 없는 공동 목표 방이다 — 금액을 말하지 않는다 */
 /** goalKm이 null이면 목표 없이 모은 거리만 보여 주는 방이다 (0168) — 목표·남은 거리·달성률을 말하지 않는다 */
-export type DonationTerms = { perKm: number | null; goalKm: number | null; sponsor: string | null };
+/** paceLimit이 있으면 1km당 그 초까지의 달리기만 센다 (0172) */
+export type DonationTerms = {
+  perKm: number | null;
+  goalKm: number | null;
+  sponsor: string | null;
+  paceLimit: number | null;
+};
 
 export type DonationSummary = {
   totalKm: number;
@@ -96,6 +104,7 @@ export function donationTerms(challenge: DonationFields): DonationTerms | null {
     // ⚠️ 없는 목표를 2000으로 지어내지 않는다 — NULL은 "정하지 않음"이다 (0168)
     goalKm: challenge.community_goal_km == null ? null : Number(challenge.community_goal_km),
     sponsor: challenge.donation_sponsor ?? null,
+    paceLimit: challenge.pace_limit_seconds ?? null,
   };
 }
 
@@ -119,9 +128,15 @@ function donationDistances(input: {
   memberIds: readonly string[];
 }) {
   const { start_date: start, end_date: end } = input.challenge;
+  // 인증 일수·목표는 모든 기록으로, 거리는 페이스 기준에 맞는 기록으로만 센다
   const stats = foldPeriodStats([...input.rows], start, end, DEFAULT_TIMEZONE);
+  const limit = input.challenge.pace_limit_seconds;
+  const counted =
+    limit == null
+      ? stats
+      : foldPeriodStats([...rowsWithinPace(input.rows, limit)], start, end, DEFAULT_TIMEZONE);
   const kmOf = new Map(
-    input.memberIds.map((id) => [id, round1(stats.get(id)?.cardioDistanceKm ?? 0)]),
+    input.memberIds.map((id) => [id, round1(counted.get(id)?.cardioDistanceKm ?? 0)]),
   );
   const totalKm = round1([...kmOf.values()].reduce((a, b) => a + b, 0));
   return { stats, kmOf, totalKm };
@@ -136,7 +151,7 @@ function dailyDistances(
   rows: readonly PeriodSessionRow[],
 ): Map<string, Map<string, number>> {
   const byDay = new Map<string, PeriodSessionRow[]>();
-  for (const row of rows) {
+  for (const row of rowsWithinPace(rows, challenge.pace_limit_seconds)) {
     const key = dayKey(new Date(row.completedAt), DEFAULT_TIMEZONE);
     byDay.set(key, [...(byDay.get(key) ?? []), row]);
   }

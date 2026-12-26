@@ -45,6 +45,11 @@ export type Challenge = {
   donation_per_km?: number;
   /** 함께 모을 거리(km) — 기부 상한이 아니다. null = 목표 없이 모은 거리만 보여 준다 (0168) */
   community_goal_km?: number | null;
+  /**
+   * 거리로 인정하는 가장 느린 페이스(1km당 초, 0172). null = 기준 없음.
+   * 있으면 걷기와 더 느린 달리기는 거리에 넣지 않는다(`challenge-pace.ts`). 앱에서 바꿀 수 없다(SQL로만).
+   */
+  pace_limit_seconds?: number | null;
   /** 실제로 기부하는 사람 이름. null이면 이름 없이 표시 */
   donation_sponsor?: string | null;
   created_by: string;

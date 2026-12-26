@@ -133,6 +133,7 @@ function leadFor(
   applied: boolean,
   planned: boolean,
   focus: QuestFocus | null,
+  runOnly: boolean,
 ): string {
   const line = questNamesLine(names);
   // 내가 계획한 운동이면 "세팅해 뒀어요"가 아니라 내 계획이라고 말한다 (거짓 금지)
@@ -151,7 +152,7 @@ function leadFor(
     }
     return `챌린지 목표(${focus.goalLabel})에 맞춰 추천했어요`;
   }
-  if (kind === "walk") return "10분만 걸어도 퀘스트 완료예요";
+  if (kind === "walk") return `10분만 ${runOnly ? "달려도" : "걸어도"} 퀘스트 완료예요`;
   if (kind === "interval") return "시간 없는 날엔 4분이면 충분해요";
   if (applied) {
     return line
@@ -184,6 +185,8 @@ export function dailyQuestCopy(input: {
   planned?: boolean;
   /** 진행 중인 챌린지의 목표에 맞춘 퀘스트 — 있으면 그 목표를 겨냥해 말한다 */
   focus?: QuestFocus | null;
+  /** 달리기만 세는 챌린지에 있다 — `walk` 자리에 걷기 대신 달리기를 담고 그렇게 말한다 (0172) */
+  runOnly?: boolean;
 }): QuestCopy {
   const { kind, todayKey, streak } = input;
   const focus = input.focus ?? null;
@@ -200,13 +203,18 @@ export function dailyQuestCopy(input: {
   return {
     eyebrow: QUEST_EYEBROW,
     title: pickByDay(titles, todayKey),
-    headline: ["이 퀘스트 하나면", focus ? FOCUS_TAIL[focus.kind] : HEADLINE_TAIL[kind]],
+    headline: ["이 퀘스트 하나면", focus
+        ? FOCUS_TAIL[focus.kind]
+        : kind === "walk" && input.runOnly
+          ? "오늘 달리기 완료"
+          : HEADLINE_TAIL[kind]],
     lead: leadFor(
       kind,
       input.names ?? [],
       input.applied ?? false,
       input.planned ?? false,
       focus,
+      input.runOnly ?? false,
     ),
     hooks,
   };

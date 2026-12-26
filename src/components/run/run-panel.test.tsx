@@ -119,6 +119,39 @@ describe("RunPanel", () => {
     await waitFor(() => expect(api.cancelRun).toHaveBeenCalledTimes(2));
   });
 
+  it("페이스 기준이 있는 방 — 걷기를 숨기고, 느리면 저장 전에 알리고 사진을 조르지 않는다", async () => {
+    show({ paceLimit: 600 });
+    await ready();
+    expect(screen.queryByRole("button", { name: "걷기" })).toBeNull();
+    expect(screen.getByText("1km 10분 이하")).toBeTruthy();
+    click(/뛰고 왔어요/);
+    expect(screen.queryByRole("button", { name: "걷기" })).toBeNull();
+    type("거리 km", "3");
+    type("시간 분", "30");
+    expect(screen.queryByText(/느려서/)).toBeNull(); // 딱 10분은 인정
+    expect(screen.getByText("+3.0km")).toBeTruthy();
+    type("시간 분", "36");
+    expect(screen.getByText("1km 10분보다 느려서 챌린지 거리에 더해지지 않아요")).toBeTruthy();
+    expect(screen.queryByText("+3.0km")).toBeNull();
+    click(/저장하기/);
+    expect(api.beginRun).not.toHaveBeenCalled();
+    click(/그대로 저장/);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.getByText("잘했어요!")).toBeTruthy();
+    expect(screen.getByText(/느려서 챌린지 거리에 더해지지 않아요/)).toBeTruthy();
+    expect(screen.queryByText(/사진을 올려야/)).toBeNull();
+  });
+
+  it("기록 탭에서는 걷기도 적을 수 있고, 챌린지에 안 더해진다고 알린다", async () => {
+    show({ paceLimit: 600, variant: "record" });
+    await waitFor(() => screen.getByRole("button", { name: /뛰고 왔어요/ }));
+    click(/뛰고 왔어요/);
+    click(/^걷기$/);
+    type("거리 km", "3");
+    type("시간 분", "25");
+    expect(screen.getByText("걷기는 챌린지 거리에 더해지지 않아요")).toBeTruthy();
+  });
+
   it("기록 탭에서는 뛰고 왔어요 버튼 하나만 있다", async () => {
     show({ variant: "record" });
     await ready();

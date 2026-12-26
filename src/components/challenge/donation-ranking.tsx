@@ -48,7 +48,7 @@ export function DonationRankingCard({
       {!ended && mineKm !== null && (
         <p className="mt-1 text-[12px] text-muted">
           {mineKm === 0
-            ? "걷거나 달리면 여기에 내 이름이 올라가요."
+            ? "거리를 보태면 여기에 내 이름이 올라가요."
             : gapKm !== null
               ? `${formatKm(gapKm)}km만 더 보태면 바로 위 사람과 같아져요.`
               : "지금 가장 많이 보태고 있어요!"}

@@ -19,7 +19,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  *
  * ⚠️⚠️ **RLS를 우회하는 키다. 돌려주는 필드를 여기서 못 박는다.**
  *    `select("*")`를 쓰지 마라. 카드에 실리는 것은 설계 D3의 경계 그대로
- *    **챌린지 이름·모집 사진·초대자 닉네임**까지다. (0166: 어느 기본 그림을 쓸지 고르는 `together`, 2026-12-25: 시작일·종료일을 더했다.) 참가자 목록·이메일·
+ *    **챌린지 이름·모집 사진·초대자 닉네임**까지다. (0166: 어느 기본 그림을 쓸지 고르는 `together`, 2026-12-25: 시작일·종료일, 0172: 달리기만 세는 방인지를 더했다.) 참가자 목록·이메일·
  *    UUID·목표는 **어느 것도 나가지 않는다** — 카드는 링크를 안 누른 사람에게도
  *    보이고, 단톡방으로 전달된다.
  *
@@ -45,6 +45,8 @@ export interface ChallengeCardInfo {
   imageUrl: string | null;
   /** 함께 모으는 방 — 사진이 없을 때 그 방용 그림을 쓴다 (0166) */
   together: boolean;
+  /** 달리기만 세는 방 — 카드에서 "걷고"를 뺀다 (0172) */
+  runOnly: boolean;
   /** 카드에 실제 기간을 적는다 (YYYY-MM-DD) */
   startDate: string;
   endDate: string;
@@ -68,7 +70,7 @@ export async function lookupChallengeByInviteCode(
       supabase
         .from("challenges")
         .select(
-          "name, recruit_image_url, goal_style, donation_enabled, start_date, end_date",
+          "name, recruit_image_url, goal_style, donation_enabled, start_date, end_date, pace_limit_seconds",
         )
         .eq("invite_code", code)
         .maybeSingle(),
@@ -83,11 +85,13 @@ export async function lookupChallengeByInviteCode(
       | "donation_enabled"
       | "start_date"
       | "end_date"
+      | "pace_limit_seconds"
     >;
     return {
       name: row.name,
       imageUrl: row.recruit_image_url,
       together: isTogetherChallenge(row),
+      runOnly: row.pace_limit_seconds != null,
       startDate: row.start_date,
       endDate: row.end_date,
     };

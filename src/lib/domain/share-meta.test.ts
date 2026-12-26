@@ -77,6 +77,9 @@ describe("challengeShareMeta", () => {
     expect(challengeShareMeta({ ...dates, together: true }).description).toBe(
       "1월 1일 ~ 1월 31일, 31일 동안 함께 걷고 달린 거리를 모아요 💪 링크를 누르면 바로 참여돼요.",
     );
+    expect(challengeShareMeta({ ...dates, together: true, runOnly: true }).description).toBe(
+      "1월 1일 ~ 1월 31일, 31일 동안 함께 달린 거리를 모아요 💪 링크를 누르면 바로 참여돼요.",
+    );
     expect(challengeShareMeta({ ...dates, together: false }).description).toContain("친구와 목표를 걸고");
   });
 

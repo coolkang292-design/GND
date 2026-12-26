@@ -13,8 +13,22 @@ export type ActiveChallengeContext = {
   liveRanking?: boolean;
   /** 함께 모으는 방 — 목표가 없어도 사진이 있어야 거리가 더해진다 (0169) */
   together?: boolean;
+  /** 1km당 이 초까지의 달리기만 거리로 센다 (0172). 없으면 기준 없음 */
+  paceLimit?: number | null;
   goals: UserGoal[];
 };
+
+/**
+ * 함께 모으는 방들의 페이스 기준 (0172). 기준 없는 방에도 들어가 있으면 null —
+ * 그 방에는 걷기·느린 달리기도 더해지므로 "안 더해져요"라고 말하면 거짓이다.
+ */
+export function togetherPaceLimit(
+  contexts: readonly Pick<ActiveChallengeContext, "together" | "paceLimit">[],
+): number | null {
+  const limits = contexts.filter((c) => c.together).map((c) => c.paceLimit ?? null);
+  if (limits.length === 0 || limits.includes(null)) return null;
+  return Math.max(...(limits as number[]));
+}
 
 export type ChallengeConfirmation =
   | { status: "checking" }

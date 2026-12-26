@@ -66,6 +66,7 @@ export async function generateMetadata({
     startDate: challenge?.startDate,
     endDate: challenge?.endDate,
     together: challenge?.together,
+    runOnly: challenge?.runOnly,
   });
 
   return {

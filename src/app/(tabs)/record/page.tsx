@@ -272,7 +272,7 @@ import {
 } from "@/lib/domain/achievement-moment";
 import { ChallengeWorkoutResultCard, ChallengePlanFeedback, type DayPlanSession } from "@/components/record/challenge-workout-feedback";
 import { applyChallengePlanAddition } from "@/lib/domain/challenge-plan-addition";
-import { hasPendingChallengeProof, type ActiveChallengeContext } from "@/lib/domain/challenge-confirmation";
+import { hasPendingChallengeProof, togetherPaceLimit, type ActiveChallengeContext } from "@/lib/domain/challenge-confirmation";
 import { CompletionDetails } from "@/components/record/completion-details";
 import { pickNextCompletionHero } from "@/lib/completion-hero-pick";
 import { captionForEffort } from "@/lib/domain/session-caption";
@@ -527,7 +527,7 @@ type CompletedResult = {
   logText: string; // 완료 시점에 미리 생성 — draft가 비워진 뒤에도 공유 가능
   recordNote: string | null; // 기록 갱신 문구 (원본 세션 초과 시)
   /** All active, joined challenges, snapshotted before clearing the workout draft. */
-  challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[]; distanceKm: number }[];
+  challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[]; distanceKm: number; skippedKm: number }[];
   /** 완료 카드 사진 번호 — 완료 순간 한 번 뽑는다. 렌더마다 뽑으면 사진이 바뀐다 (2026-09-29) */
   heroImageIndex: number;
 };
@@ -2087,6 +2087,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             photoRequired: Boolean(challenge.photo_required),
             liveRanking: challenge.live_ranking === true,
             together: isTogetherChallenge(challenge),
+            paceLimit: challenge.pace_limit_seconds ?? null,
             goals: (await getChallengeGoals(challenge.id)).filter((g) => g.user_id === userId),
           })),
         );
@@ -2562,12 +2563,14 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }
 
     if (kind === "walk") {
-      const walk = catalog.find((item) => item.name === "걷기");
+      // 달리기만 세는 방의 참가자에게 걷기를 담아 주면 그 거리는 빠진다 (0172)
+      const walkName = togetherPaceLimit(activeChallengeContexts) === null ? "걷기" : RUN_KIND.run.exerciseName;
+      const walk = catalog.find((item) => item.name === walkName);
       if (!walk) {
         // ⚠️ 말없이 반환하지 않는다. 눌렀는데 아무 일도 안 일어나면 사용자는
         //    앱이 멈춘 줄 안다 — 인터벌 분기와 같은 규칙이다.
         //    (2026-08-16 확인: 카탈로그 104종에 '걷기'가 있다. 이름이 바뀌면 여기다.)
-        showToast("걷기 종목을 찾지 못했어요");
+        showToast(`${walkName} 종목을 찾지 못했어요`);
         return;
       }
       addExercises([walk]);
@@ -4414,7 +4417,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
         // draft를 비우기 전에 계산한다 — 아래 setDraft(emptyDraft())가 지운다
         challengeResults: activeChallengeContexts.map((context) => ({
           context,
-          distanceKm: doneDistanceKm(draft.exercises),
+          distanceKm: doneDistanceKm(draft.exercises, context.paceLimit),
+          skippedKm: doneDistanceKm(draft.exercises) - doneDistanceKm(draft.exercises, context.paceLimit),
           // This is only a provisional single-session estimate. Confirmed UI shows
           // authoritative PERIOD totals, never these guessed per-session increments.
           gains: sessionGoalContribution({
@@ -4565,6 +4569,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
 
   /** 함께 모으는 방(걷기·달리기 거리)에 들어가 있는가 (0169) */
   const inTogether = activeChallengeContexts.some((c) => c.together);
+  /** 1km당 이 초까지의 달리기만 더해지는 방에만 있다 (0172). 걷기를 권하지 않는다 */
+  const runPaceLimit = togetherPaceLimit(activeChallengeContexts);
 
   const suggestionKind = useMemo(
     () =>
@@ -5481,7 +5487,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         */}
         {result.challengeResults.length > 0 && (
           <section className="flex flex-col gap-2" aria-label="챌린지별 실적">
-            {result.challengeResults.map(({ context, gains, distanceKm }) => (
+            {result.challengeResults.map(({ context, gains, distanceKm, skippedKm }) => (
               <ChallengeWorkoutResultCard
                 key={context.id}
                 userId={userId}
@@ -5490,6 +5496,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 photoDone={resultPhotoDone}
                 gains={gains}
                 distanceKm={distanceKm}
+                skippedKm={skippedKm}
               />
             ))}
           </section>
@@ -6116,6 +6123,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
               userId={userId}
               variant="record"
               photoRequired={activeChallengeContexts.some((c) => c.together && c.photoRequired)}
+              paceLimit={runPaceLimit}
               onSaved={(done) => {
                 if (done) dropLoggedRun(RUN_KIND[done.kind].exerciseName);
                 setDidWorkoutToday(true);
@@ -6185,6 +6193,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                       todayKey: dayKey(new Date(), resolveTimeZone()),
                       streak: todayStatus?.streak ?? null,
                       focus: challengeFocus,
+                      runOnly: runPaceLimit !== null,
                     })
                   : emptyListPlan
                     ? dailyQuestCopy({
@@ -6234,7 +6243,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 exercises={questPreview}
                 quest={dailyQuestCopy({
                   kind:
-                    draft.exercises.length === 1 && draft.exercises[0].name === "걷기"
+                    draft.exercises.length === 1 &&
+                    (draft.exercises[0].name === "걷기" ||
+                      // 걷기 자리에 담아 준 달리기 — 지난 운동이 없으니 "지난 운동으로"라고 하면 거짓이다
+                      (runPaceLimit !== null && !hasHistory && draft.exercises[0].name === RUN_KIND.run.exerciseName))
                       ? "walk"
                       : "repeat",
                   todayKey: dayKey(new Date(), resolveTimeZone()),
@@ -6247,6 +6259,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                     companionIntervalPlan !== null ||
                     draft.suggestedForDayKey !== dayKey(new Date(), resolveTimeZone()),
                   focus: challengeFocus,
+                  runOnly: runPaceLimit !== null && draft.exercises[0]?.name !== "걷기",
                 })}
                 busy={busy}
                 onStart={() => {

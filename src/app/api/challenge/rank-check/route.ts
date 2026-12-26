@@ -101,7 +101,7 @@ export async function POST(req: Request) {
   const { data: rooms, error: roomError } = await admin
     .from("challenges")
     .select(
-      "id, name, photo_required, competition_mode, start_date, end_date, goal_style, donation_enabled, donation_per_km, community_goal_km, donation_sponsor",
+      "id, name, photo_required, competition_mode, start_date, end_date, goal_style, donation_enabled, donation_per_km, community_goal_km, donation_sponsor, pace_limit_seconds",
     )
     .in("id", challengeIds)
     .eq("status", "active")
@@ -327,7 +327,7 @@ export async function POST(req: Request) {
 type ContributionRoom = Pick<
   Challenge,
   | "id" | "name" | "start_date" | "end_date" | "goal_style" | "donation_enabled"
-  | "donation_per_km" | "community_goal_km" | "donation_sponsor"
+  | "donation_per_km" | "community_goal_km" | "donation_sponsor" | "pace_limit_seconds"
 >;
 
 /** 함께 모으는 방 — 화면의 기여 순위(거리)가 바뀐 사람에게만, 하루 한 번까지 알린다 */

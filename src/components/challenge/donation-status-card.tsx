@@ -8,6 +8,7 @@ import {
   type DonationSummary,
   type DonationTerms,
 } from "@/lib/domain/challenge-donation";
+import { paceLimitLabel } from "@/lib/domain/challenge-pace";
 import { formatPeriod } from "@/lib/domain/challenge-report";
 
 /**
@@ -47,7 +48,7 @@ export function DonationStatusCard({
   onRefresh?: () => void;
 }) {
   const donation = terms.perKm !== null;
-  const { goalKm } = terms;
+  const { goalKm, paceLimit } = terms;
   const topic = donation ? "기부 현황" : goalKm === null ? "함께 모은 거리" : "공동 목표 현황";
   const topicObject = topic === "함께 모은 거리" ? `${topic}를` : `${topic}을`;
   const promise = terms.perKm !== null && (
@@ -56,7 +57,13 @@ export function DonationStatusCard({
       {terms.sponsor ? `, ${terms.sponsor}님이 기부해요` : "이 기부금으로 쌓여요"}
     </p>
   );
-  const rule = (
+  const rule = paceLimit !== null ? (
+    <p className="text-[12.5px] leading-relaxed break-keep text-muted">
+      {photoRequired && "사진을 올린 기록 중에서 "}
+      <b className="text-text">1km {paceLimitLabel(paceLimit)} 이하 달리기만</b> 더해요. 더 느린 기록과 걷기는 여기에
+      더하지 않아요.
+    </p>
+  ) : (
     <p className="text-[11.5px] leading-relaxed text-muted">
       {photoRequired ? "사진을 올린 걷기·달리기만 세요." : "걷기·달리기만 세요."} 싸이클은 거리에 넣지
       않아요.
@@ -77,7 +84,7 @@ export function DonationStatusCard({
           <p className="mt-0.5 text-[12px] text-muted">
             {donation
               ? "우리의 한 걸음이 누군가에게 희망이 됩니다."
-              : "각자 걷고 달린 거리가 하나로 모여요."}
+              : `각자 ${paceLimit !== null ? "" : "걷고 "}달린 거리가 하나로 모여요.`}
           </p>
         </div>
         {phase === "active" && onRefresh && (

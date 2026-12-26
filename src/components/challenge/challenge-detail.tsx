@@ -642,6 +642,7 @@ export function ChallengeDetail({
             <RunPanel
               userId={userId}
               photoRequired={challenge.photo_required}
+              paceLimit={challenge.pace_limit_seconds ?? null}
               onSaved={() => onRefresh?.()}
             />
           )}

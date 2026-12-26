@@ -1,6 +1,8 @@
 import type { LocalExercise } from "@/lib/workout";
 import { cardioKindOf } from "./cardio-kind";
+import { countedKm } from "./challenge-pace";
 import { DONATION_CHECK_DAY_KM } from "./challenge-donation";
+import { durationSecondsOf } from "./set-timer";
 
 /**
  * 챌린지 화면 안에서 바로 달리고 저장하기 (사용자 요청 2026-12-26
@@ -136,11 +138,26 @@ export function isZeroDistance(input: {
   return input.isDistanceCardio && !(input.distanceKm > 0);
 }
 
-/** 이번 운동에서 끝낸 걷기·달리기 거리(km). 걷기·러닝만 세는 규칙이 챌린지 집계와 같다 */
-export function doneDistanceKm(exercises: readonly LocalExercise[]): number {
+/**
+ * 이번 운동에서 끝낸 걷기·달리기 거리(km). 걷기·러닝만 세는 규칙이 챌린지 집계와 같다.
+ * `paceLimit`을 주면 그 방에 실제로 더해질 거리만 센다 (0172).
+ */
+export function doneDistanceKm(
+  exercises: readonly LocalExercise[],
+  paceLimit: number | null = null,
+): number {
   return exercises
     .filter((ex) => ex.exerciseType === "cardio" && cardioKindOf(ex.name) === "distance")
-    .flatMap((ex) => ex.sets)
-    .filter((set) => set.done)
-    .reduce((sum, set) => sum + (set.distanceKm > 0 ? set.distanceKm : 0), 0);
+    .reduce(
+      (sum, ex) =>
+        sum +
+        countedKm({
+          exerciseName: ex.name,
+          limit: paceLimit,
+          sets: ex.sets
+            .filter((set) => set.done)
+            .map((set) => ({ km: set.distanceKm, seconds: durationSecondsOf(set) })),
+        }),
+      0,
+    );
 }
