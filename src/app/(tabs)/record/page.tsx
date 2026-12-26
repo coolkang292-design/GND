@@ -2563,8 +2563,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }
 
     if (kind === "walk") {
-      // 달리기만 세는 방의 참가자에게 걷기를 담아 주면 그 거리는 빠진다 (0172)
-      const walkName = togetherPaceLimit(activeChallengeContexts) === null ? "걷기" : RUN_KIND.run.exerciseName;
+      // 달리기만 세는 방의 참가자에게 걷기를 담아 주면 그 거리는 빠진다 (0172).
+      // ⚠️ 자동 세팅은 챌린지를 다 읽기 전에 올 수 있다 — 그때는 여기서 직접 읽는다.
+      let paceLimit = togetherPaceLimit(activeChallengeContexts);
+      if (!challengeLoaded) {
+        try {
+          paceLimit = togetherPaceLimit(
+            (await getMyChallenges(userId))
+              .filter((c) => c.status === "active" && c.myStatus === "joined")
+              .map((c) => ({ together: isTogetherChallenge(c), paceLimit: c.pace_limit_seconds })),
+          );
+        } catch {
+          // 못 읽으면 원래대로 걷기를 담는다
+        }
+      }
+      const walkName = paceLimit === null ? "걷기" : RUN_KIND.run.exerciseName;
       const walk = catalog.find((item) => item.name === walkName);
       if (!walk) {
         // ⚠️ 말없이 반환하지 않는다. 눌렀는데 아무 일도 안 일어나면 사용자는
