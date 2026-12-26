@@ -27,6 +27,9 @@ import {
 } from "@/lib/domain/run-log";
 import { BragPanel } from "@/components/feed/brag-panel";
 import { PaceFigure, PaceGauge } from "@/components/run/pace-gauge";
+import { RunDial, dialClockClass } from "@/components/run/run-dial";
+import { RUN_TILE_GRID, RUN_UNIT_CLASS, RunTile, runNumberClass } from "@/components/run/run-tiles";
+import { useScreenAwake } from "@/hooks/use-screen-awake";
 import { paceSecondsPerKm } from "@/lib/domain/cardio-pace";
 import { errorText } from "@/lib/domain/error-text";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
@@ -357,37 +360,6 @@ function skipReason(kind: RunKind, paceLimit: number): string {
     : `1km ${paceLimitLabel(paceLimit)}보다 느려서 챌린지 거리에 더해지지 않아요`;
 }
 
-/** 화면이 꺼지지 않게 — 못 해도 시계는 맞다(시작한 시각으로 센다) */
-function useScreenAwake(active: boolean) {
-  useEffect(() => {
-    if (!active) return;
-    let lock: { release: () => Promise<void> } | null = null;
-    let ended = false;
-    const request = async () => {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const nav = navigator as Navigator & {
-          wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
-        };
-        const next = (await nav.wakeLock?.request("screen")) ?? null;
-        if (ended) void next?.release().catch(() => undefined);
-        else lock = next;
-      } catch {
-        // 저전력 모드 등 — 무해하다
-      }
-    };
-    void request();
-    // 다른 앱에 다녀오면 풀린다 — 돌아올 때 다시 건다
-    const onVisible = () => void request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      ended = true;
-      document.removeEventListener("visibilitychange", onVisible);
-      void lock?.release().catch(() => undefined);
-    };
-  }, [active]);
-}
-
 function runErrorMessage(e: unknown): string {
   const msg = errorText(e);
   if (msg.includes("active_session_exists")) return "active_session_exists";
@@ -475,33 +447,14 @@ function ClockScreen({
         ← 챌린지로 (시계는 계속 가요)
       </button>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <div className="relative flex aspect-square w-full max-w-[300px] flex-col items-center justify-center">
-          {/* 1분에 한 바퀴 — 시계가 가고 있다는 것이 멀리서도 보인다 */}
-          <svg viewBox="0 0 300 300" aria-hidden="true" className="absolute inset-0 -rotate-90">
-            {Array.from({ length: 60 }, (_, i) => (
-              <line
-                key={i}
-                x1={i % 5 === 0 ? 274 : 279}
-                y1={150}
-                x2={294}
-                y2={150}
-                strokeWidth={5}
-                strokeLinecap="round"
-                transform={`rotate(${i * 6} 150 150)`}
-                className={i <= seconds % 60 ? (paused ? "stroke-muted" : "stroke-accent") : "stroke-surface-3"}
-              />
-            ))}
-          </svg>
+        <RunDial seconds={seconds} paused={paused}>
           <p className="text-[15px] font-extrabold text-accent">
             {paused ? "잠깐 멈췄어요" : `${label} 하는 중`}
           </p>
-          <p
-            role="timer"
-            className={`mt-2 leading-none font-black tabular-nums ${seconds >= 3600 ? "text-[54px]" : "text-[72px]"}`}
-          >
+          <p role="timer" className={`mt-2 ${dialClockClass(runClock(seconds))}`}>
             {runClock(seconds)}
           </p>
-        </div>
+        </RunDial>
         <p className="mt-5 text-[13px] leading-relaxed break-keep text-muted">
           화면이 꺼지거나 다른 앱을 써도 시간은 계속 맞게 가요.
         </p>
@@ -629,18 +582,6 @@ function RunForm({
     onSave({ km, seconds: total, photo: photo && { file: photo.file, source: photo.source } });
   }
 
-  // ⚠️ 글자 크기 뒤의 `!`를 빼지 마라 — globals.css가 모든 입력 칸을 16px로 고정해서
-  //    (아이폰 자동 확대 방지) `!`가 없으면 숫자가 조용히 16px로 줄어든다 (2026-12-26에 그랬다)
-  //    긴 숫자(12.34km · 125분)는 작은 폰에서 잘리지 않게 줄인다
-  const numberInput = (value: string, roomy: number) =>
-    `h-12 w-full min-w-0 bg-transparent text-center leading-none font-black tabular-nums outline-none placeholder:text-faint/60 disabled:opacity-60 ${
-      value.length > roomy ? "text-[24px]! tracking-tight" : "text-[34px]!"
-    }`;
-  const tile =
-    "min-w-0 rounded-[16px] border border-line-strong bg-surface-2 px-2.5 pt-2.5 pb-1.5 focus-within:border-accent";
-  const tileLabel = "flex items-center gap-1.5 text-[13px] font-extrabold text-muted";
-  const unitText = "flex-none text-[16px] font-extrabold";
-
   return (
     <BottomSheet
       titleId="run-form-title"
@@ -735,12 +676,9 @@ function RunForm({
         />
       </div>
 
-      <div className="mt-3 grid grid-cols-[5fr_7fr] gap-2">
-        <label className={tile}>
-          <span className={tileLabel}>
-            <Icon name="shoe" size={16} className="text-accent" /> 거리
-          </span>
-          <span className="flex items-center gap-1">
+      <div className={`mt-3 ${RUN_TILE_GRID}`}>
+        <RunTile icon="shoe" label="거리">
+          <label className="flex items-center gap-1">
             <input
               type="text"
               inputMode="decimal"
@@ -753,15 +691,12 @@ function RunForm({
               placeholder="5.2"
               disabled={busy}
               aria-label="거리 km"
-              className={numberInput(kmText, 3)}
+              className={runNumberClass(kmText, 3)}
             />
-            <span className={unitText}>km</span>
-          </span>
-        </label>
-        <div className={tile}>
-          <span className={tileLabel}>
-            <Icon name="timer" size={16} className="text-accent" /> {initialSeconds !== null ? "시계로 잰 시간" : "시간"}
-          </span>
+            <span className={RUN_UNIT_CLASS}>km</span>
+          </label>
+        </RunTile>
+        <RunTile icon="timer" label={initialSeconds !== null ? "시계로 잰 시간" : "시간"}>
           <div className="flex items-center gap-1">
             {(
               [
@@ -785,13 +720,13 @@ function RunForm({
                   placeholder={unit === "분" ? "30" : "0"}
                   disabled={busy}
                   aria-label={`시간 ${unit}`}
-                  className={numberInput(value, 2)}
+                  className={runNumberClass(value, 2)}
                 />
-                <span className={unitText}>{unit}</span>
+                <span className={RUN_UNIT_CLASS}>{unit}</span>
               </label>
             ))}
           </div>
-        </div>
+        </RunTile>
       </div>
 
       {skipped && paceLimit !== null && asking !== "pace" && (

@@ -91,7 +91,7 @@ export function LocalImagePickerQA({ catalog, broken, program }: { catalog: Cata
           paused={false} busy={false} canReplaceExercise={false} previousHint={null} onChallengeReps={noop}
           nextUpHint={null} onNextUpChallengeReps={noop} spreadOffer={null} onApplySpread={noop} onDismissSpread={noop}
           onChangeAmount={noop} onCompleteSet={noop} timerRunning={false} timerSeconds={0} timerTargetSeconds={0}
-          onStartTimer={noop} onStopTimer={noop} paceLabel={null} onReplaceExercise={noop} onSkipExercise={noop}
+          onStartTimer={noop} onStopTimer={noop} onReplaceExercise={noop} onSkipExercise={noop}
           onAdjustRest={noop} onPickRestPreset={noop} onStartNext={noop} onMinimize={() => setOverlay(null)}
           onCancel={() => setOverlay(null)} onFinish={() => setOverlay(null)} />
       )}

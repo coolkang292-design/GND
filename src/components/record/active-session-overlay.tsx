@@ -1,7 +1,7 @@
 "use client";
 
 import { RestSoundNotice } from "@/components/record/rest-sound-notice";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { UiIcon } from "@/components/ui-icon";
 import { Icon } from "@/components/ui/icon";
 import { guideForExercise } from "@/lib/domain/exercise-guides";
@@ -10,10 +10,11 @@ import type { ExercisePrescription } from "@/lib/domain/workout-plan";
 import {
   REST_PRESET_SECONDS,
   adjustAmount,
+  timedField,
   type AmountField,
   type AmountFieldKey,
 } from "@/lib/domain/set-input";
-import { countdownClock, formatSetClock, stopFinishesSet } from "@/lib/domain/set-timer";
+import { formatSetClock, stopFinishesSet } from "@/lib/domain/set-timer";
 import type { SpreadOffer } from "@/lib/domain/set-spread";
 import type { PreviousHint } from "@/lib/domain/previous-set";
 import type {
@@ -22,6 +23,8 @@ import type {
 } from "@/lib/domain/workout-progress";
 import type { BodyPart } from "@/lib/types";
 import type { StampVariant } from "@/lib/domain/workout-stamps";
+import { CardioSetCard } from "./cardio-set-card";
+import { RecordNumberInput } from "./record-number-input";
 import { WorkoutStampReveal } from "./workout-stamp-reveal";
 import { ExerciseThumbTile } from "./exercise-thumb";
 
@@ -63,54 +66,6 @@ function clock(seconds: number): string {
   return `${mm}:${ss}`;
 }
 
-/** 소수점 입력 중의 `5.`는 유지하되, 기록 값은 입력 즉시 부모에 전달한다. */
-function RecordNumberInput({
-  label, unit, value, decimal = false, max, busy, onChange,
-}: {
-  label: string;
-  unit: string;
-  value: number;
-  decimal?: boolean;
-  max?: number;
-  busy: boolean;
-  onChange: (value: number) => void;
-}) {
-  const [focused, setFocused] = useState(false);
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const display = value === 0 ? "" : String(value);
-  return (
-    <label className="min-w-0 flex-1 text-left">
-      <span className="text-[11px] font-bold text-muted">{unit}</span>
-      <input
-        type="text"
-        inputMode={decimal ? "decimal" : "numeric"}
-        aria-label={label}
-        aria-invalid={error !== null}
-        value={focused ? text : display}
-        placeholder="0"
-        disabled={busy}
-        onFocus={() => { setText(display); setFocused(true); }}
-        onBlur={() => setFocused(false)}
-        onChange={(event) => {
-          const next = event.target.value;
-          const valid = decimal ? /^\d*(?:\.\d*)?$/.test(next) : /^\d*$/.test(next);
-          const number = Number(next || 0);
-          if (!valid || !Number.isFinite(number) || (max !== undefined && number > max)) {
-            setError(max === undefined ? "0 이상 숫자를 입력해 주세요" : `0~${max} 사이로 입력해 주세요`);
-            return;
-          }
-          setError(null);
-          setText(next);
-          onChange(number);
-        }}
-        className="mt-1 h-11 w-full min-w-0 rounded-[12px] border border-line bg-surface-2 px-2 text-center text-lg font-black tabular-nums outline-none focus:border-accent disabled:opacity-60"
-      />
-      {error && <span role="alert" className="mt-1 block text-[10px] text-warn">{error}</span>}
-    </label>
-  );
-}
-
 /**
  * 세트 시계 — **시작하면 세고, 마치면 그 값이 기록된다** (사장님 지시 2026-08-28).
  *
@@ -122,12 +77,8 @@ function RecordNumberInput({
  * 카운트다운은 목표를 **상한**으로 만든다. 30초를 목표로 잡고 37초를 버텨도
  * 30초까지밖에 못 담는다. 근력 운동에서 목표는 하한이다 — 더 버틴 것이 기록이다.
  *
- * ## 왜 유산소는 정지와 완료를 나누는가
- *
- * 매달리기·플랭크는 시간 말고 적을 것이 없어서 `마침` 한 번이 곧 세트 완료다.
- * 유산소는 **거리가 남는다.** 뛰면서 거리를 넣을 수 없으니 멈춘 뒤에 넣어야 하고,
- * 정지가 곧 완료면 그 기회가 사라진다. 판정은 유형이 아니라 `stopFinishesSet()` —
- * 남은 칸이 몇 개냐로 정한다.
+ * ⚠️ 유산소는 이 카드가 아니라 `CardioSetCard`다 (2026-12-26) — 거리가 남아서
+ * 정지와 완료를 나눠야 한다. 여기는 시간 하나뿐인 종목(매달리기·플랭크)만 온다.
  *
  * ⚠️ **버튼 높이 `h-13`을 줄이지 마라.** 매달린 직후 손이 아픈 상태에서 누른다.
  */
@@ -136,45 +87,23 @@ function SetTimerCard({
   seconds,
   targetSeconds,
   running,
-  finishesSet,
   busy,
   onStart,
   onStop,
   onChangeSeconds,
-  countdownSeconds,
-  onCancelAutoStart,
-  onPause,
   resumes = false,
-  countsDown = false,
 }: {
   field: AmountField;
   seconds: number;
   /** 계획·설정에서 정한 목표 초. `0`이면 목표 없음 */
   targetSeconds: number;
   running: boolean;
-  /** 멈추면 세트까지 끝나는가 — 홀드는 `true`, 유산소는 `false` */
-  finishesSet: boolean;
   busy: boolean;
   onStart: () => void;
   onStop: () => void;
-  /** 유산소의 수동 입력만 연결한다. 시간형 맨몸의 기존 측정 카드는 유지한다. */
-  onChangeSeconds?: (seconds: number) => void;
-  countdownSeconds?: number | null;
-  /** 이 세트만 5초 자동 시작을 끈다. 직접 ▶ 시작은 그대로 쓸 수 있다. */
-  onCancelAutoStart?: () => void;
-  /**
-   * 유산소의 `⏸ 일시정지` — **맨 위 전체 일시정지와 같은 함수**다 (2026-11-28).
-   * 전체 운동 시간과 이 시계가 함께 멈추고, 기록은 확정하지 않는다.
-   */
-  onPause?: () => void;
+  onChangeSeconds: (seconds: number) => void;
   /** 시계로 잰 적 있는 세트 — 다시 켜면 잰 초에 이어서 센다(`measuredBaseSeconds`) */
   resumes?: boolean;
-  /**
-   * 목표가 있으면 **남은 시간**을 보여준다 — 유산소만 (사장님 지시 2026-12-13).
-   * 목표가 0이면 켜 있어도 예전처럼 올라가며 센다(`countdownClock`이 `null`).
-   * 저장되는 값은 바뀌지 않는다: 부모는 여전히 잰 초(`seconds`)를 기록한다.
-   */
-  countsDown?: boolean;
 }) {
   const amount = field.format ? field.format(seconds) : `${seconds}${field.unit}`;
   /*
@@ -188,24 +117,7 @@ function SetTimerCard({
   //    `seconds >= targetSeconds`가 늘 참이고, 목표 줄이 통째로 사라진다.
   const reached = running && targetSeconds > 0 && seconds >= targetSeconds;
   const targetLabel = field.format ? field.format(targetSeconds) : `${targetSeconds}`;
-  const clock = countsDown ? countdownClock({ seconds, targetSeconds }) : null;
-  /*
-    거꾸로 세기 (2026-12-13). ⚠️ **0에서 멈추지 않는다** — 위 B안 그대로다.
-    큰 숫자만 `남은 시간` → `+넘긴 시간`으로 바뀌고 기록은 실제로 뛴 시간이다.
-    - 도는 중: 큰 숫자 = 남은 시간, 아래 줄 = 실제로 뛴 시간 + 진행 막대
-    - 시작 전: 큰 숫자 = 목표 그대로(지금과 같다), 줄 = "시작하면 거꾸로 세요"
-    - 시간 확정 뒤: 큰 숫자 = 잰 시간(기록), 줄 = 남은 시간
-  */
-  const countingDown = running && clock !== null;
-  const goalLabel = targetSeconds <= 0
-    ? null
-    : clock && !running
-      ? resumes
-        ? clock.reached
-          ? `목표 ${targetLabel} · 달성했어요`
-          : `목표 ${targetLabel} · ${clock.label} 남았어요`
-        : `목표 ${targetLabel} · 시작하면 거꾸로 세요`
-      : `목표 ${targetLabel}`;
+  const goalLabel = targetSeconds > 0 ? `목표 ${targetLabel}` : null;
   return (
     <div
       data-testid="set-timer-card"
@@ -221,51 +133,20 @@ function SetTimerCard({
         {running
           ? reached
             ? "● 목표 달성 — 더 가요"
-            : countingDown
-              ? "● 남은 시간"
-              : "● 재는 중"
+            : "● 재는 중"
           : field.label}
       </p>
-      {goalLabel && !reached && !countingDown && (
+      {goalLabel && !reached && (
         <p className="text-[10.5px] font-bold text-faint">{goalLabel}</p>
       )}
       <p
         role="timer"
-        aria-label={
-          countingDown && clock
-            ? clock.reached
-              ? `목표보다 ${formatSetClock(clock.over)} 더 했어요`
-              : `남은 시간 ${clock.label}`
-            : `${field.label} ${amount}`
-        }
-        className={`mt-1 text-[40px] leading-none font-black tabular-nums ${
-          countingDown && reached ? "text-good" : running ? "text-accent" : ""
-        }`}
+        aria-label={`${field.label} ${amount}`}
+        className={`mt-1 text-[40px] leading-none font-black tabular-nums ${running ? "text-accent" : ""}`}
       >
-        {countingDown && clock ? clock.label : formatSetClock(seconds)}
+        {formatSetClock(seconds)}
       </p>
-      {countingDown && clock && (
-        <>
-          <div
-            role="progressbar"
-            aria-label="유산소 목표 진행"
-            aria-valuenow={Math.round(clock.progress * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3"
-          >
-            {/* ⚠️ `transition-[width]`를 붙이지 마라 — 전체 진행률 막대 주석 참조(폭이 0px에 머문다) */}
-            <div
-              className={`h-full rounded-full ${clock.reached ? "bg-good" : "bg-accent"}`}
-              style={{ width: `${Math.round(clock.progress * 100)}%` }}
-            />
-          </div>
-          <p className="mt-1 text-[10.5px] font-bold text-faint tabular-nums">
-            목표 {targetLabel} · {formatSetClock(seconds)} 뛰었어요
-          </p>
-        </>
-      )}
-      {!running && onChangeSeconds && (
+      {!running && (
         <div className="mt-2 flex gap-1.5">
           <RecordNumberInput
             label="운동 시간 분" unit="분" value={Math.floor(seconds / 60)} busy={busy}
@@ -277,45 +158,6 @@ function SetTimerCard({
           />
         </div>
       )}
-      {!running && countdownSeconds !== null && countdownSeconds !== undefined && (
-        <div className="mt-2 flex flex-col items-center gap-1.5">
-          <p role="status" className="text-center text-xs font-bold text-accent">
-            {countdownSeconds}초 뒤 자동 시작 · 시작 비프음
-          </p>
-          {onCancelAutoStart && (
-            <button
-              type="button"
-              onClick={onCancelAutoStart}
-              disabled={busy}
-              className="h-8 whitespace-nowrap rounded-full border border-line px-3 text-[11px] font-bold text-muted disabled:opacity-60"
-            >
-              자동 시작 취소
-            </button>
-          )}
-        </div>
-      )}
-      {/*
-        유산소가 도는 동안 버튼이 둘이다 (2026-11-28 사장님 확인).
-
-        예전에는 `■ 정지` 하나였고, 그 버튼은 **기록 확정**이었다. 사람은 잠깐
-        멈춤으로 알고 눌렀고 → 다시 재자 0부터 세어 앞 기록이 지워졌고 → 전체
-        운동 시간은 멈추지도 않았다. 멈춤과 확정을 나눈다:
-        - `⏸ 일시정지` = 맨 위 전체 일시정지와 **같은 함수**. 둘이 따로 놀 수 없다
-        - `■ 시간 확정` = 잰 시간을 굳히고 거리를 넣으러 간다
-
-        ⚠️ `■ 정지` 문구를 되살리지 마라. 이 사고를 만든 말이다.
-        ⚠️ 홀드(매달리기)는 그대로 버튼 하나다 — 버티다 놓으면 끝이라 멈출 일이 없다.
-      */}
-      {running && !finishesSet && onPause && (
-        <button
-          type="button"
-          onClick={onPause}
-          disabled={busy}
-          className="mt-2 h-13 w-full rounded-[14px] border border-accent bg-transparent py-3 text-[13px] font-extrabold text-accent disabled:opacity-60"
-        >
-          ⏸ 일시정지
-        </button>
-      )}
       {running ? (
         <button
           type="button"
@@ -323,7 +165,7 @@ function SetTimerCard({
           disabled={busy}
           className="mt-2 h-13 w-full rounded-[14px] bg-accent py-3 text-[13px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
         >
-          {finishesSet ? `✓ 마침 · ${amount} 기록` : "■ 시간 확정"}
+          {`✓ 마침 · ${amount} 기록`}
         </button>
       ) : (
         <button
@@ -332,7 +174,7 @@ function SetTimerCard({
           disabled={busy}
           className="mt-2 h-13 w-full rounded-[14px] border border-accent bg-transparent py-3 text-[13px] font-extrabold text-accent disabled:opacity-60"
         >
-          {resumes ? "▶ 이어서 재기" : onChangeSeconds ? "▶ 시간 재기" : "▶ 시작"}
+          {resumes ? "▶ 이어서 재기" : "▶ 시간 재기"}
         </button>
       )}
     </div>
@@ -432,7 +274,6 @@ export function ActiveSessionOverlay({
   onCancelCardioAutoStart,
   onStartTimer,
   onStopTimer,
-  paceLabel,
   onReplaceExercise,
   onSkipExercise,
   onAdjustRest,
@@ -545,14 +386,6 @@ export function ActiveSessionOverlay({
   onStartTimer: () => void;
   /** 멈춘다. 홀드(시간 칸 하나뿐)면 부모가 세트 완료까지 같이 한다 */
   onStopTimer: () => void;
-  /**
-   * 러닝 페이스 `6'17"/km` (2026-09-23) — 보여 줄 것이 없으면 `null`.
-   *
-   * 러닝 계열인지·말이 되는 값인지는 부모가 `cardioPaceLabel`로 정한다. 여기서는
-   * **시계가 도는 동안만 숨긴다** — 그때 거리 칸은 아직 계획값이라, 잰 시간과
-   * 나누면 매 초 바뀌는 엉뚱한 숫자가 된다.
-   */
-  paceLabel: string | null;
   /*
     ⚠️ **`onLoadLast`를 되살리지 마라** (2026-08-24 제거).
 
@@ -596,11 +429,36 @@ export function ActiveSessionOverlay({
   if (!open) return null;
 
   const resting = mode === "rest";
+  /** 시간 말고 거리도 적는 종목 = 유산소. 유형을 다시 나누지 않고 칸으로 정한다 */
+  const isCardio = timedField(fields) !== null && !stopFinishesSet(fields.length);
+  const cardioInput = !resting && isCardio;
+  const cardioRunning = cardioInput && timerRunning;
   // 안내가 있는 종목에만 낸다 — 없는데 내면 눌러도 아무 일 없는 죽은 버튼이다
   const guideName =
     onOpenGuide && exerciseName && guideForExercise(exerciseName) !== null
       ? exerciseName
       : null;
+  /*
+    마지막 세트 안내 + 응원 (2026-08-09 사용자 지시
+    "치얼업 메시지 운동중 세션 마지막 세트에 나타나게").
+
+    ⚠️ **알약과 응원은 둘 다 필요하다.** 알약은 사실("마지막이다"),
+    응원은 감정이다. 응원이 알약을 대체하면 몇 세트 남았는지가 사라지고,
+    알약만 두면 정작 제일 힘든 순간에 응원이 없다 — 2026-08-04부터
+    2026-08-09까지 그 상태였다(응원이 완료 화면에만 있었다).
+  */
+  const lastSetNote = isLastPendingSet && (
+    <div className="mt-2">
+      <p className="inline-flex items-center gap-1 rounded-full border border-accent/50 px-3 py-1 text-[11.5px] font-extrabold text-accent">
+        {/* 옛 표기는 `🏁`였다 (2026-08-07 2차 시안으로 교체) */}
+        <UiIcon name="finish" size={14} />
+        마지막 세트예요 — 이것만 하면 오늘 몫 끝!
+      </p>
+      <p className="mt-2 text-[12.5px] leading-5 font-bold text-muted">
+        {lastSetMessage}
+      </p>
+    </div>
+  );
   /** 쉬는 중인데 다음이 없다 = 담은 세트를 전부 끝냈다 */
   const allDone = resting && nextUp === null;
 
@@ -677,7 +535,8 @@ export function ActiveSessionOverlay({
             </div>
             {/* 경과 시간 — 시안처럼 오른쪽 위. ⚠️ 휴식 타이머보다 작게 둔다(아래 주석) */}
             <div className="flex flex-none items-center gap-2">
-              {!paused && !busy && !allDone && onPauseSession && (
+              {/* 유산소가 도는 동안엔 아래 `잠깐 멈춤`이 같은 일을 한다 */}
+              {!paused && !busy && !allDone && !cardioRunning && onPauseSession && (
                 <button type="button" onClick={onPauseSession}
                   className="rounded-lg border border-line px-2 py-1.5 text-[12px] font-bold text-fg"
                   aria-label="전체 운동 일시정지">
@@ -738,7 +597,27 @@ export function ActiveSessionOverlay({
             </p>
           </div>
 
-          {!resting && (
+          {/* 유산소는 이름을 한 줄로 줄인다 — 큰 그림 카드까지 두면 `운동 끝`·`이 세트 완료`가
+              화면 밖으로 밀린다 (2026-12-26 화면 확인) */}
+          {cardioInput && (
+            <div className="mt-2 flex items-center justify-center gap-2.5">
+              {exerciseImage && exerciseName && (
+                <ExerciseThumbTile
+                  id={exerciseImage.id}
+                  name={exerciseName}
+                  bodyPart={exerciseImage.bodyPart}
+                  size={40}
+                />
+              )}
+              <h2 className="min-w-0 text-[20px] leading-tight font-black">{exerciseName ?? "운동"}</h2>
+              {setPosition.total > 1 && (
+                <span className="flex-none text-[12.5px] font-bold text-muted tabular-nums">
+                  {setPosition.index + 1} / {setPosition.total}세트
+                </span>
+              )}
+            </div>
+          )}
+          {!resting && !cardioInput && (
             <div className="mt-4 flex items-center gap-3 rounded-[18px] border border-line bg-surface-2/60 p-3 text-left">
               {exerciseImage && exerciseName && (
                 <ExerciseThumbTile
@@ -759,7 +638,7 @@ export function ActiveSessionOverlay({
               </div>
             </div>
           )}
-          {!resting && guideName && (
+          {!resting && !cardioRunning && guideName && (
             <button
               type="button"
               onClick={() => onOpenGuide?.(guideName)}
@@ -891,7 +770,7 @@ export function ActiveSessionOverlay({
             </div>
           )}
 
-          <div className="my-4 border-t border-line" />
+          {!cardioInput && <div className="my-4 border-t border-line" />}
 
           {allDone ? (
             <>
@@ -1061,34 +940,38 @@ export function ActiveSessionOverlay({
             </>
           ) : (
             <>
-              <p className="text-[12.5px] font-bold text-muted">
-                현재 세트{" "}
-                <span className="font-extrabold text-accent tabular-nums">
-                  {setPosition.index + 1} / {Math.max(1, setPosition.total)}
-                </span>
-              </p>
-              {/*
-                마지막 세트 안내 + 응원 (2026-08-09 사용자 지시
-                "치얼업 메시지 운동중 세션 마지막 세트에 나타나게").
-
-                ⚠️ **알약과 응원은 둘 다 필요하다.** 알약은 사실("마지막이다"),
-                응원은 감정이다. 응원이 알약을 대체하면 몇 세트 남았는지가 사라지고,
-                알약만 두면 정작 제일 힘든 순간에 응원이 없다 — 2026-08-04부터
-                2026-08-09까지 그 상태였다(응원이 완료 화면에만 있었다).
-              */}
-              {isLastPendingSet && (
-                <div className="mt-2">
-                  <p className="inline-flex items-center gap-1 rounded-full border border-accent/50 px-3 py-1 text-[11.5px] font-extrabold text-accent">
-                    {/* 옛 표기는 `🏁`였다 (2026-08-07 2차 시안으로 교체) */}
-                    <UiIcon name="finish" size={14} />
-                    마지막 세트예요 — 이것만 하면 오늘 몫 끝!
-                  </p>
-                  <p className="mt-2 text-[12.5px] leading-5 font-bold text-muted">
-                    {lastSetMessage}
-                  </p>
-                </div>
+              {!cardioInput && (
+                <p className="text-[12.5px] font-bold text-muted">
+                  현재 세트{" "}
+                  <span className="font-extrabold text-accent tabular-nums">
+                    {setPosition.index + 1} / {Math.max(1, setPosition.total)}
+                  </span>
+                </p>
               )}
+              {!cardioInput && lastSetNote}
 
+              {isCardio ? (
+                <CardioSetCard
+                  // 세트가 바뀌면 적던 글자를 버린다 — 앞 세트 숫자가 남지 않게
+                  key={`${exerciseName}:${setPosition.index}`}
+                  exerciseName={exerciseName ?? ""}
+                  distanceKm={values.distanceKm}
+                  seconds={timerSeconds}
+                  targetSeconds={timerTargetSeconds}
+                  running={timerRunning}
+                  paused={paused}
+                  countsDown={timerCountsDown}
+                  resumes={timerResumes}
+                  busy={busy}
+                  countdownSeconds={cardioCountdownSeconds}
+                  onCancelAutoStart={onCancelCardioAutoStart}
+                  onStart={onStartTimer}
+                  onStop={onStopTimer}
+                  onPause={paused ? undefined : onPauseSession}
+                  onChangeDistance={(km) => onChangeAmount("distanceKm", km)}
+                  onChangeSeconds={(seconds) => onChangeAmount("durationSec", seconds)}
+                />
+              ) : (
               <div className="mt-3 flex gap-2.5">
                 {fields.map((field) =>
                   field.timed ? (
@@ -1098,15 +981,10 @@ export function ActiveSessionOverlay({
                       seconds={timerSeconds}
                       targetSeconds={timerTargetSeconds}
                       running={timerRunning}
-                      finishesSet={stopFinishesSet(fields.length)}
                       busy={busy}
                       onStart={onStartTimer}
                       onStop={onStopTimer}
-                      countdownSeconds={cardioCountdownSeconds}
-                      onCancelAutoStart={onCancelCardioAutoStart}
-                      onPause={paused ? undefined : onPauseSession}
                       resumes={timerResumes}
-                      countsDown={timerCountsDown}
                       onChangeSeconds={(seconds) => onChangeAmount(field.key, seconds)}
                     />
                   ) : (
@@ -1117,14 +995,6 @@ export function ActiveSessionOverlay({
                       <p className="text-[11.5px] font-bold text-muted">
                         {field.label}
                       </p>
-                      {field.key === "distanceKm" && !timerRunning && (
-                        <div className="mt-2 flex">
-                          <RecordNumberInput
-                            label="운동 거리 km" unit="km" value={values[field.key]} decimal busy={busy}
-                            onChange={(distance) => onChangeAmount(field.key, distance)}
-                          />
-                        </div>
-                      )}
                       <p className="mt-1.5 text-center text-[40px] leading-none font-black tabular-nums">
                         {values[field.key]}
                       </p>
@@ -1161,16 +1031,11 @@ export function ActiveSessionOverlay({
                   ),
                 )}
               </div>
-
-              {!timerRunning && fields.some((field) => field.timed) && (
-                <p className="mt-2 text-[11px] font-bold text-muted">
-                  시간을 재지 않았어도 직접 입력하고 완료할 수 있어요
-                </p>
               )}
 
-              {paceLabel && !timerRunning && (
-                <p className="mt-2 text-center text-[13px] font-extrabold tabular-nums text-accent">
-                  페이스 {paceLabel}
+              {!timerRunning && !(isCardio && timerResumes) && fields.some((field) => field.timed) && (
+                <p className="mt-2 text-[11px] font-bold text-muted">
+                  시간을 재지 않았어도 직접 입력하고 완료할 수 있어요
                 </p>
               )}
 
@@ -1182,7 +1047,7 @@ export function ActiveSessionOverlay({
                 다시 나와서 잰 값을 다듬는 데 쓴다.
               */}
               <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
-                {fields
+                {(cardioRunning ? [] : fields)
                   .filter((field) => !(field.timed && timerRunning))
                   .flatMap((field) =>
                     field.quickSteps.map((delta) => {
@@ -1226,15 +1091,22 @@ export function ActiveSessionOverlay({
                 />
               )}
 
-              <button
-                type="button"
-                onClick={onCompleteSet}
-                disabled={busy}
-                className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
-              >
-                <Icon name="check" size={17} strokeWidth={2.6} />
-                이 세트 완료
-              </button>
+              {/* 유산소 시계가 도는 동안엔 `운동 끝 · 거리 적기`가 이 자리다 — 둘은 같은 함수라
+                  (`finishTimedSet`) 같이 두면 초록 버튼 두 개가 같은 일을 한다 */}
+              {!cardioRunning && (
+                <button
+                  type="button"
+                  onClick={onCompleteSet}
+                  disabled={busy}
+                  className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+                >
+                  <Icon name="check" size={17} strokeWidth={2.6} />
+                  이 세트 완료
+                </button>
+              )}
+
+              {/* 유산소의 마지막 세트 응원은 버튼 아래다 — 위에 두면 버튼이 화면 밖으로 밀린다 */}
+              {cardioInput && lastSetNote}
 
               {/*
                 운동 중 종목 손보기 (2026-08-09 사용자 지시 "운동 중 운동 교체 혹은

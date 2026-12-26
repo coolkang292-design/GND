@@ -55,8 +55,6 @@ const base = {
   timerResumes: false,
   onStartTimer: vi.fn(),
   onStopTimer: vi.fn(),
-  // 러닝 페이스 — 기본은 없음(러닝 계열이 아니거나 거리가 아직 없다) (2026-09-23)
-  paceLabel: null as string | null,
   canReplaceExercise: true,
   onReplaceExercise: vi.fn(),
   onSkipExercise: vi.fn(),
@@ -147,7 +145,7 @@ describe("유산소 자동시작 및 전체 일시정지 UI", () => {
     expect(screen.queryByRole("button", { name: "자동 시작 취소" })).toBeNull();
   });
 
-  it("유산소 카드의 `⏸ 일시정지`는 맨 위 전체 일시정지와 같은 함수를 부른다", () => {
+  it("유산소의 `잠깐 멈춤`은 맨 위 전체 일시정지와 같은 함수를 부른다", () => {
     const onPause = vi.fn();
     const onStop = vi.fn();
     render(
@@ -161,13 +159,15 @@ describe("유산소 자동시작 및 전체 일시정지 UI", () => {
         onStopTimer={onStop}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "⏸ 일시정지" }));
+    // 같은 일을 하는 버튼이 둘 보이지 않는다
+    expect(screen.queryByRole("button", { name: "전체 운동 일시정지" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "잠깐 멈춤" }));
     expect(onPause).toHaveBeenCalledTimes(1);
     // 일시정지는 기록을 확정하지 않는다
     expect(onStop).not.toHaveBeenCalled();
   });
 
-  it("시계로 잰 적 있는 유산소는 `▶ 이어서 재기`로 다시 시작한다", () => {
+  it("시계로 잰 적 있는 유산소는 `이어서 재기`로 다시 시작한다", () => {
     const onStart = vi.fn();
     render(
       <ActiveSessionOverlay
@@ -180,8 +180,8 @@ describe("유산소 자동시작 및 전체 일시정지 UI", () => {
         onStartTimer={onStart}
       />,
     );
-    expect(screen.queryByText("▶ 시간 재기")).toBeNull();
-    fireEvent.click(screen.getByText("▶ 이어서 재기"));
+    expect(screen.queryByRole("button", { name: "시간 재기" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "이어서 재기" }));
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
@@ -229,7 +229,8 @@ describe("시간 수동 기록 — 측정 시작 없이 입력", () => {
     fireEvent.click(screen.getByText("이 세트 완료"));
     expect(onStart).not.toHaveBeenCalled();
     expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ durationSec: 1960, distanceKm: 5.2 }));
-    expect(screen.getByText("32:40")).toBeTruthy();
+    // 적는 대로 계기판이 바뀐다 — 32분 40초 ÷ 5.2km
+    expect(screen.getByTestId("run-pace").textContent).toContain("6분 17초");
   });
 
   it.each(["time", "distance"])("%s 한 항목만 알아도 입력값을 완료 경로에 보낸다", (kind) => {
@@ -264,7 +265,7 @@ describe("시간 수동 기록 — 측정 시작 없이 입력", () => {
     rerender(<ActiveSessionOverlay {...props} timerRunning={false} />);
     expect((screen.getByLabelText("운동 시간 분") as HTMLInputElement).value).toBe("32");
     expect((screen.getByLabelText("운동 시간 초") as HTMLInputElement).value).toBe("40");
-    expect(screen.getByText("▶ 시간 재기")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "시간 재기" })).toBeTruthy();
   });
 
   it("수동 입력은 자동 완료하지 않고, 지우면 0으로 전달한다", () => {
@@ -388,38 +389,43 @@ describe("ActiveSessionOverlay — 세트 시계", () => {
 
   /**
    * ⚠️ 유산소는 **거리가 남는다.** 정지가 곧 완료면 거리를 넣을 기회가 사라진다.
-   * 문구가 `마침`이 되면 안 된다.
+   * 문구가 `마침`이 되면 안 된다. 그림은 챌린지에서 바로 달릴 때와 같다 (2026-12-26).
    */
-  it("유산소는 `⏸ 일시정지`와 `■ 시간 확정`으로 나뉜다 — 거리를 아직 안 넣었다", () => {
+  it("유산소는 `잠깐 멈춤`과 `운동 끝 · 거리 적기`로 나뉜다 — 거리를 아직 안 넣었다", () => {
+    const onStopTimer = vi.fn();
     renderInput({
+      exerciseName: "트레드밀",
       fields: cardioFields,
       values: { ...holdValues, distanceKm: 5, durationSec: 1_960 },
       timerRunning: true,
       timerSeconds: 1_960,
       onPauseSession: vi.fn(),
+      onStopTimer,
     });
 
-    expect(screen.getByText("■ 시간 확정")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "⏸ 일시정지" })).toBeTruthy();
+    expect(screen.getByTestId("cardio-dial")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "잠깐 멈춤" })).toBeTruthy();
     // 2026-11-28: `■ 정지`를 잠깐 멈춤으로 알고 눌러 앞 기록이 지워졌다 — 이 문구는 다시 쓰지 않는다
     expect(screen.queryByText("■ 정지")).toBeNull();
     expect(screen.queryByText(/마침/)).toBeNull();
-    // 거리 스테퍼는 그대로 있어야 한다
-    expect(screen.getByLabelText("거리 늘리기")).toBeTruthy();
+    // 뛰는 동안에는 적는 것이 없다 — 끝을 누르면 거리 칸이 나온다
+    expect(screen.queryByLabelText("운동 거리 km")).toBeNull();
+    expect(screen.queryByText("이 세트 완료")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "운동 끝 · 거리 적기" }));
+    expect(onStopTimer).toHaveBeenCalledTimes(1);
   });
 
   /**
    * 러닝 페이스 (2026-09-23). 멈춘 뒤 계기판 거리를 넣으면 그 자리에서 보인다.
-   * 무엇을 보여 줄지(러닝 계열인가·말이 되는 값인가)는 부모가 `cardioPaceLabel`로
-   * 정해서 넘긴다.
+   * 러닝 계열인지는 `isPaceExercise`, 말이 되는 값인지는 `paceSecondsPerKm`이 정한다.
    */
   it("멈춘 뒤에는 1km당 시간을 보여준다", () => {
     renderInput({
+      exerciseName: "러닝",
       fields: cardioFields,
       values: { ...holdValues, distanceKm: 5.2, durationSec: 1_960 },
       timerRunning: false,
       timerSeconds: 1_960,
-      paceLabel: `6'17"/km`,
     });
 
     expect(screen.getByText(`페이스 6'17"/km`)).toBeTruthy();
@@ -427,18 +433,20 @@ describe("ActiveSessionOverlay — 세트 시계", () => {
 
   it("뛰는 동안에는 페이스를 숨긴다 — 거리는 아직 계획값이다", () => {
     renderInput({
+      exerciseName: "러닝",
       fields: cardioFields,
-      values: { ...holdValues, distanceKm: 5, durationSec: 600 },
+      values: { ...holdValues, distanceKm: 5, durationSec: 1_500 },
       timerRunning: true,
-      timerSeconds: 600,
-      paceLabel: `2'00"/km`,
+      timerSeconds: 1_500,
     });
 
-    expect(screen.queryByText(/페이스/)).toBeNull();
+    expect(screen.getByTestId("cardio-dial")).toBeTruthy();
+    expect(screen.queryByTestId("run-pace")).toBeNull();
   });
 
-  it("넘겨받은 것이 없으면 그리지 않는다", () => {
+  it("거리를 아직 안 적었으면 계기판이 무엇을 적을지 알려 준다", () => {
     renderInput({
+      exerciseName: "러닝",
       fields: cardioFields,
       values: { ...holdValues, durationSec: 1_960 },
       timerRunning: false,
@@ -446,6 +454,31 @@ describe("ActiveSessionOverlay — 세트 시계", () => {
     });
 
     expect(screen.queryByText(/페이스/)).toBeNull();
+    expect(screen.getByText("거리와 시간을 적으면 눈금이 차올라요")).toBeTruthy();
+  });
+
+  it.each(["싸이클", "로잉", "줄넘기"])("%s에는 1km 페이스를 붙이지 않고 동그란 시계를 둔다", (name) => {
+    renderInput({
+      exerciseName: name,
+      fields: cardioFields,
+      values: { ...holdValues, distanceKm: 5.2, durationSec: 1_960 },
+      timerSeconds: 1_960,
+    });
+
+    expect(screen.getByTestId("cardio-form")).toBeTruthy();
+    expect(screen.queryByTestId("run-pace")).toBeNull();
+    expect(screen.getByText("32:40")).toBeTruthy();
+  });
+
+  it("거리로 재지 않는 종목은 `거리 적기`라고 하지 않는다", () => {
+    renderInput({ exerciseName: "줄넘기", fields: cardioFields, values: holdValues, timerRunning: true, timerSeconds: 60 });
+    expect(screen.getByRole("button", { name: "운동 끝 · 기록 적기" })).toBeTruthy();
+  });
+
+  it("멈춰 있으면 시계도 멈췄다고 말한다", () => {
+    renderInput({ fields: cardioFields, values: holdValues, timerRunning: true, timerSeconds: 60, paused: true, onPauseSession: vi.fn() });
+    expect(screen.getByText("잠깐 멈췄어요")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "잠깐 멈춤" })).toBeNull();
   });
 
   it("32분 40초를 `32분 40초`로 읽는다 — 초를 잃지 않는다", () => {
@@ -486,16 +519,14 @@ describe("ActiveSessionOverlay — 세트 시계", () => {
     expect(screen.queryByText("+30초")).toBeNull();
   });
 
-  it("유산소는 시계가 도는 중에도 거리 칩은 남는다", () => {
-    renderInput({
-      fields: cardioFields,
-      values: holdValues,
-      timerRunning: true,
-      timerSeconds: 12,
-    });
-
+  it("유산소는 멈춘 뒤에 거리·시간 빠른 칩이 나온다 — 도는 동안엔 시계만 보인다", () => {
+    const props = { ...inputProps, exerciseName: "러닝", fields: cardioFields, values: holdValues };
+    const { rerender } = render(<ActiveSessionOverlay {...props} timerRunning timerSeconds={12} />);
+    expect(screen.queryByLabelText("거리 +1")).toBeNull();
+    rerender(<ActiveSessionOverlay {...props} timerRunning={false} timerSeconds={12} />);
     expect(screen.getByLabelText("거리 +1")).toBeTruthy();
-    expect(screen.queryByText("+5분")).toBeNull();
+    expect(screen.getByLabelText("거리 +0.1")).toBeTruthy();
+    expect(screen.getByText("+5분")).toBeTruthy();
   });
 
   /**
@@ -579,22 +610,23 @@ describe("ActiveSessionOverlay — 유산소 목표 거꾸로 세기 (2026-12-13
       timerRunning: true, timerSeconds: 760, timerTargetSeconds: 1800,
     });
 
-    expect(screen.getByText("● 남은 시간")).toBeTruthy();
+    expect(screen.getByText("남은 시간")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("17:20");
     // 실제로 뛴 시간도 같이 보인다 — 저장되는 값이 이것이다
-    expect(screen.getByText(/12:40 뛰었어요/)).toBeTruthy();
+    expect(screen.getByText(/12:40 했어요/)).toBeTruthy();
     expect(screen.getByRole("progressbar", { name: "유산소 목표 진행" })).toBeTruthy();
   });
 
   it("0에서 멈추지 않고 넘긴 시간을 +로 보여준다", () => {
     renderInput({
+      exerciseName: "트레드밀",
       fields: cardioFields, values: cardioValues, timerCountsDown: true,
       timerRunning: true, timerSeconds: 1845, timerTargetSeconds: 1800,
     });
 
-    expect(screen.getByText("● 목표 달성 — 더 가요")).toBeTruthy();
+    expect(screen.getByText("목표 달성! 더 가요")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("+00:45");
-    expect(screen.getByText("■ 시간 확정")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "운동 끝 · 거리 적기" })).toBeTruthy();
   });
 
   it("목표가 없으면 예전처럼 올라가며 센다", () => {
@@ -603,9 +635,9 @@ describe("ActiveSessionOverlay — 유산소 목표 거꾸로 세기 (2026-12-13
       timerCountsDown: true, timerRunning: true, timerSeconds: 760, timerTargetSeconds: 0,
     });
 
-    expect(screen.getByText("● 재는 중")).toBeTruthy();
+    expect(screen.getByText("운동하는 중")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toBe("12:40");
-    expect(screen.queryByText("● 남은 시간")).toBeNull();
+    expect(screen.queryByText("남은 시간")).toBeNull();
   });
 
   it("시작 전에는 거꾸로 센다고 미리 알려 준다", () => {
@@ -624,7 +656,7 @@ describe("ActiveSessionOverlay — 유산소 목표 거꾸로 세기 (2026-12-13
     });
 
     expect(screen.getByText("목표 30분 · 17:20 남았어요")).toBeTruthy();
-    expect(screen.getByText("▶ 이어서 재기")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "이어서 재기" })).toBeTruthy();
   });
 
   it("홀드(매달리기)는 거꾸로 세지 않는다 — 유산소만", () => {
@@ -693,7 +725,7 @@ describe("ActiveSessionOverlay — 운동 중(입력) 화면", () => {
     });
 
     expect(screen.getByText("거리")).toBeTruthy();
-    expect(screen.getByText("3.5")).toBeTruthy();
+    expect((screen.getByLabelText("운동 거리 km") as HTMLInputElement).value).toBe("3.5");
     expect(screen.getByText("시간")).toBeTruthy();
     expect(screen.queryByText("무게")).toBeNull();
   });

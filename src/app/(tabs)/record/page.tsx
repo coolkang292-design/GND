@@ -228,7 +228,6 @@ import {
   restoreSetTimer,
   setTimerFocusKey,
 } from "@/lib/domain/set-timer-restore";
-import { cardioPaceLabel } from "@/lib/domain/cardio-pace";
 import {
   buildSpreadOffer,
   type SpreadOffer,
@@ -5322,17 +5321,6 @@ function WorkoutScreen({ userId }: { userId: string }) {
       : 0;
   /** 유산소만 목표를 거꾸로 보여준다 (사장님 지시 2026-12-13). 홀드는 그대로 올라가며 센다 */
   const timerCountsDown = focusedExercise?.exerciseType === "cardio";
-  /** 러닝 페이스 (2026-09-23) — 러닝 계열이 아니거나 값이 말이 안 되면 `null` */
-  const focusedPaceLabel =
-    focusedExercise && focusedSet
-      ? cardioPaceLabel({
-          name: focusedExercise.name,
-          exerciseType: focusedExercise.exerciseType,
-          durationSec: timerSeconds,
-          distanceKm: focusedSet.distanceKm,
-        })
-      : null;
-
   /*
     목표 시간에 닿으면 **한 번 삐** (사장님 결정 2026-08-28, B안).
 
@@ -6935,7 +6923,6 @@ function WorkoutScreen({ userId }: { userId: string }) {
           if (!focusedExercise || !focusedSet) return;
           finishTimedSet(focusedExercise, setFocus.setIndex);
         }}
-        paceLabel={focusedPaceLabel}
         canReplaceExercise={canReplaceExercise(focusedExercise)}
         onReplaceExercise={() => {
           if (!focusedExercise) return;
