@@ -14,7 +14,8 @@ import type { Challenge, UserGoal } from "@/lib/types";
  * 공동 목표(0166) · 기부형(0165) 챌린지 계산 (2026-12-23 — 리부트랩 30일 기부 챌린지에서 시작).
  *
  * 공동 목표 = 걷기·달리기 거리를 다 같이 모으는 방. 기부 방은 거기에 1km당 금액이 붙은 것이다.
- * ⚠️ 방장: 공동 목표 방에서는 함께 달리는 한 사람이라 센다. 기부 방에서는 운영자라 뺀다.
+ * ⚠️ 방장도 센다 — 챌린지에 들어온 사람의 거리는 기부 방에서도 모두 더한다 (사용자 결정 2026-12-27).
+ *    예전에는 기부 방에서만 운영자라며 뺐다. 빠지는 것은 나간 사람(dropped)뿐이다.
  * ⚠️ **여기 숫자는 실제로 낼 돈의 근거다.** 참가자 카드와 방장 정산표가 다른 값을 말하면 안 되므로
  *    거리 합계는 `donationDistances` 한 곳에서만 만든다.
  * ⚠️ 거리 규칙을 새로 쓰지 않는다 — `foldPeriodStats`의 `cardioDistanceKm`(걷기·달리기만, 싸이클 제외).
@@ -51,7 +52,7 @@ export type DonationSummary = {
   goalKm: number | null;
   /** 100을 넘을 수 있다. 버림이다 — 99.6%를 "100% 달성"이라고 하지 않는다. 목표가 없으면 null */
   goalRatePct: number | null;
-  /** 내가 대상 참가자가 아니면(방장 등) null */
+  /** 내가 참가자가 아니면 null */
   myKm: number | null;
   mySharePct: number;
   /** 내가 달린 날 — 걷기·달리기 거리가 있는 서울 날짜 수. 대상 참가자가 아니면 null (0169) */
@@ -108,14 +109,9 @@ export function donationTerms(challenge: DonationFields): DonationTerms | null {
   };
 }
 
-/** 대상 참가자 — 기부 방은 Creator Studio의 참여자 수(`buildCreatorSnapshot`)와 같이 방장을 뺀다 */
-function donationMemberIds(
-  challenge: DonationFields,
-  participants: readonly DonationParticipant[],
-): string[] {
-  return participants
-    .filter((p) => p.status === "joined" && !(challenge.donation_enabled && p.role === "host"))
-    .map((p) => p.user_id);
+/** 대상 참가자 — 지금 참가 중인 모두(방장 포함). Creator Studio의 참여자 수는 방장을 빼므로 한 명 다를 수 있다 */
+function donationMemberIds(participants: readonly DonationParticipant[]): string[] {
+  return participants.filter((p) => p.status === "joined").map((p) => p.user_id);
 }
 
 /**
@@ -177,7 +173,7 @@ export function buildDonationSummary(input: {
 }): DonationSummary | null {
   const terms = donationTerms(input.challenge);
   if (!terms) return null;
-  const memberIds = donationMemberIds(input.challenge, input.participants);
+  const memberIds = donationMemberIds(input.participants);
   const { kmOf, totalKm } = donationDistances({ ...input, memberIds });
   const todayRows = input.rows.filter(
     (r) => dayKey(new Date(r.completedAt), DEFAULT_TIMEZONE) === input.todayKey,
@@ -218,7 +214,7 @@ export type DonationRanking = {
   entries: DonationRankEntry[];
   /** 아직 0km인 사람 수 — 이름을 줄 세우지 않는다 */
   idleCount: number;
-  /** 내 거리. 대상 참가자가 아니면(방장 등) null */
+  /** 내 거리. 참가자가 아니면 null */
   mineKm: number | null;
   /** 바로 위 사람까지 남은 거리. 1위거나 아직 0km면 null */
   gapKm: number | null;
@@ -233,7 +229,7 @@ export function buildDonationRanking(input: {
 }): DonationRanking | null {
   const terms = donationTerms(input.challenge);
   if (!terms) return null;
-  const memberIds = donationMemberIds(input.challenge, input.participants);
+  const memberIds = donationMemberIds(input.participants);
   const { kmOf, totalKm } = donationDistances({ ...input, memberIds });
   const daily = dailyDistances(input.challenge, input.rows);
   const moved = [...kmOf].filter(([, km]) => km > 0).sort((a, b) => b[1] - a[1]);
@@ -264,7 +260,7 @@ export function buildDonationExportRows(input: {
   rows: readonly PeriodSessionRow[];
 }): DonationExportRow[] {
   const { challenge } = input;
-  const memberIds = donationMemberIds(input.challenge, input.participants);
+  const memberIds = donationMemberIds(input.participants);
   const { stats, kmOf } = donationDistances({ challenge, rows: input.rows, memberIds });
   const daily = dailyDistances(challenge, input.rows);
   const nicknameOf = new Map(input.profiles.map((p) => [p.id, p.nickname]));

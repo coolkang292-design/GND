@@ -193,15 +193,7 @@ export function CreatorHome({
           <Icon name="chevron" size={16} className="ml-auto text-muted" />
         </Link>
       )}
-      {challenge.donation_enabled && (
-        <Link
-          href={`${base}/donation`}
-          className={`${card} flex min-h-12 items-center justify-center gap-2 px-3 text-[14.5px] font-bold`}
-        >
-          <Icon name="heart" size={18} className="text-accent" /> 기부 현황·내보내기
-          <Icon name="chevron" size={16} className="ml-auto text-muted" />
-        </Link>
-      )}
+      {/* 기부 정산표(`${base}/donation`)는 화면만 남기고 메뉴를 열지 않는다 — "기부 금액만 켠다" (사용자 결정 2026-12-27) */}
       {challenge.status === "active" && (
         <p className="-mt-1.5 text-[11px] text-muted">
           {together

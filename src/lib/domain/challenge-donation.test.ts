@@ -58,18 +58,18 @@ describe("buildDonationSummary", () => {
     ).toBeNull();
   });
 
-  it("참가자 거리만 더한다 — 방장과 빠진 사람은 뺀다", () => {
+  it("방장까지 참가자 모두의 거리를 더한다 — 나간 사람만 뺀다", () => {
     const s = summaryOf([
       run("a", "2027-01-05T03:00:00Z", 7.5),
       run("b", "2027-01-06T03:00:00Z", 2.5),
-      run("host", "2027-01-06T03:00:00Z", 100),
+      run("host", "2027-01-06T03:00:00Z", 20),
       run("out", "2027-01-06T03:00:00Z", 100),
     ]);
-    expect(s.totalKm).toBe(10);
-    expect(s.estimatedWon).toBe(1000);
-    expect(s.participantCount).toBe(2);
+    expect(s.totalKm).toBe(30);
+    expect(s.estimatedWon).toBe(3000);
+    expect(s.participantCount).toBe(3);
     expect(s.myKm).toBe(7.5);
-    expect(s.mySharePct).toBe(75);
+    expect(s.mySharePct).toBe(25);
   });
 
   it("페이스 기준(0172) — 느린 달리기와 걷기는 거리·달린 날·순위·정산표에서 모두 빠진다", () => {
@@ -88,7 +88,7 @@ describe("buildDonationSummary", () => {
     const ranking = buildDonationRanking({ challenge: limited, rows, participants, myUserId: "a" })!;
     expect(ranking.entries.map((e) => [e.userId, e.km, e.runDays])).toEqual([["a", 5, 1], ["b", 3, 1]]);
     const table = buildDonationExportRows({ challenge: limited, rows, participants, profiles: [], goals: [] });
-    expect(table.map((r) => [r.userId, r.totalKm, r.runDays, r.proofDays])).toEqual([["a", 5, 1, 3], ["b", 3, 1, 1]]);
+    expect(table.map((r) => [r.userId, r.totalKm, r.runDays, r.proofDays])).toEqual([["a", 5, 1, 3], ["b", 3, 1, 1], ["host", 0, 0, 0]]);
     // 기준 없는 방은 그대로 다 센다
     expect(summaryOf(rows).totalKm).toBe(14);
   });
@@ -164,8 +164,10 @@ describe("buildDonationSummary", () => {
     expect(ranking.entries.map((e) => [e.userId, e.runDays])).toEqual([["a", 2], ["b", 1]]);
   });
 
-  it("방장에게는 내 기여가 없다", () => {
-    expect(summaryOf([run("host", "2027-01-05T03:00:00Z", 5)], { myUserId: "host" }).myKm).toBeNull();
+  it("방장도 내 기여가 보이고, 나간 사람은 없다", () => {
+    const rows = [run("host", "2027-01-05T03:00:00Z", 5), run("out", "2027-01-05T03:00:00Z", 5)];
+    expect(summaryOf(rows, { myUserId: "host" })).toMatchObject({ myKm: 5, myRunDays: 1, totalKm: 5 });
+    expect(summaryOf(rows, { myUserId: "out" }).myKm).toBeNull();
   });
 });
 
@@ -179,17 +181,17 @@ describe("기부 기여 순위", () => {
   const rank = (myUserId: string, r = rows) =>
     buildDonationRanking({ challenge, rows: r, participants: people, myUserId })!;
 
-  it("많이 보탠 순서 · 같은 거리는 같은 순위 · 방장은 빠지고 0km는 인원만", () => {
+  it("많이 보탠 순서 · 같은 거리는 같은 순위 · 방장도 들어가고 0km는 인원만", () => {
     const r = rank("d");
-    expect(r.entries.map((e) => [e.userId, e.rank])).toEqual([["b", 1], ["a", 2], ["c", 2], ["d", 4]]);
-    expect(r.entries.map((e) => e.won)).toEqual([2000, 500, 500, 250]);
+    expect(r.entries.map((e) => [e.userId, e.rank])).toEqual([["host", 1], ["b", 2], ["a", 3], ["c", 3], ["d", 5]]);
+    expect(r.entries.map((e) => e.won)).toEqual([9000, 2000, 500, 500, 250]);
     expect(r.idleCount).toBe(1);
   });
 
   it("거리·금액·비율을 더하면 카드의 합계가 된다", () => {
     const { entries } = rank("a");
     const s = summaryOf(rows, { participants: people });
-    expect(s.totalKm).toBe(32.5);
+    expect(s.totalKm).toBe(122.5);
     expect(entries.reduce((n, e) => n + e.km, 0)).toBeCloseTo(s.totalKm);
     expect(entries.reduce((n, e) => n + (e.won ?? 0), 0)).toBe(s.estimatedWon);
     expect(entries.reduce((n, e) => n + e.sharePct, 0)).toBeCloseTo(100);
@@ -198,13 +200,13 @@ describe("기부 기여 순위", () => {
   it("바로 위 사람까지 남은 거리 — 동점인 사람은 위가 아니다", () => {
     expect(rank("d").gapKm).toBe(2.5);
     expect(rank("a").gapKm).toBe(15);
-    expect(rank("b").gapKm).toBeNull(); // 1위
+    expect(rank("b").gapKm).toBe(70);
     expect(rank("e")).toMatchObject({ mineKm: 0, gapKm: null });
-    expect(rank("host")).toMatchObject({ mineKm: null, gapKm: null });
+    expect(rank("host")).toMatchObject({ mineKm: 90, gapKm: null }); // 1위
   });
 
   it("기록이 없으면 빈 순위, 꺼진 방이면 null", () => {
-    expect(rank("a", [])).toEqual({ entries: [], idleCount: 5, mineKm: 0, gapKm: null });
+    expect(rank("a", [])).toEqual({ entries: [], idleCount: 6, mineKm: 0, gapKm: null });
     expect(buildDonationRanking({ challenge: { ...challenge, donation_enabled: false }, rows, participants: people, myUserId: "a" })).toBeNull();
   });
 });
@@ -227,10 +229,10 @@ describe("공동 목표 방 (0166) — 기부 없이 함께 모은다", () => {
     expect(summaryOf(rows, { challenge: free })).toMatchObject({ totalKm: 40, goalKm: null, goalRatePct: null, myKm: 10 });
   });
 
-  it("경쟁 방은 아무것도 계산하지 않고, 기부를 켜면 방장을 뺀다", () => {
+  it("경쟁 방은 아무것도 계산하지 않고, 기부를 켜도 같은 거리에 금액만 붙는다", () => {
     expect(donationTerms({ ...together, goal_style: "compete" })).toBeNull();
     const s = summaryOf(rows, { challenge: { ...together, donation_enabled: true, donation_per_km: 100 } });
-    expect(s).toMatchObject({ totalKm: 10, estimatedWon: 1000, participantCount: 2 });
+    expect(s).toMatchObject({ totalKm: 40, estimatedWon: 4000, participantCount: 3 });
   });
 });
 
@@ -249,9 +251,9 @@ describe("방장 정산표", () => {
   const build = (goals: UserGoal[] = [goal("a", 2), goal("b", 1), goal("b", 9)], r = rows) =>
     buildDonationExportRows({ challenge, participants, profiles, goals, rows: r });
 
-  it("거리 많은 순으로 참가자만 나온다", () => {
-    expect(build().map((r) => r.nickname)).toEqual(["가람", "나비"]);
-    expect(build([], []).map((r) => r.nickname)).toEqual(["가람", "나비"]); // 동률이면 가나다순
+  it("거리 많은 순으로 방장까지 참가자가 모두 나온다", () => {
+    expect(build().map((r) => r.nickname)).toEqual(["가람", "나비", "방장"]);
+    expect(build([], []).map((r) => r.nickname)).toEqual(["가람", "나비", "방장"]); // 동률이면 가나다순
   });
 
   it("목표를 전부 채워야 달성이다", () => {

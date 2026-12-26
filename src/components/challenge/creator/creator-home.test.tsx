@@ -64,9 +64,13 @@ describe("Creator Studio home (mockup 4)", () => {
     expect(html).not.toContain("오늘 할 일");
   });
 
-  it("links to the donation sheet only for donation challenges", () => {
-    expect(render("active", true)).toContain("/challenge/creator/c1/donation");
-    for (const s of ["setup", "active", "ended"] as const) expect(render(s)).not.toContain("/donation");
+  // 기부 방이어도 정산표 메뉴는 열지 않는다 — "기부 금액만 켠다" (사용자 결정 2026-12-27)
+  it("never links to the donation sheet, even for donation challenges", () => {
+    for (const s of ["setup", "active", "ended"] as const) {
+      expect(render(s, true)).toContain("/challenge/creator/c1/members"); // 화면이 비어서 통과하는 것을 막는다
+      expect(render(s, true)).not.toContain("/donation");
+      expect(render(s)).not.toContain("/donation");
+    }
   });
 
   // 시안의 예시 수치는 측정하지 않는다 — 칸 자체가 없어야 한다.

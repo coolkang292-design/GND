@@ -81,7 +81,7 @@ export function DonationStatusCard({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-black">{title}</h2>
-          <p className="mt-0.5 text-[12px] text-muted">
+          <p className="mt-0.5 text-[12px] break-keep text-muted">
             {donation
               ? "우리의 한 걸음이 누군가에게 희망이 됩니다."
               : `각자 ${paceLimit !== null ? "" : "걷고 "}달린 거리가 하나로 모여요.`}
@@ -160,7 +160,7 @@ export function DonationStatusCard({
             )}
             <Fact
               wide={phase === "ended"}
-              label={donation ? "참가자 (방장 제외)" : "함께하는 사람"}
+              label="함께하는 사람"
               value={`${summary.participantCount}명`}
             />
             {phase === "active" && (

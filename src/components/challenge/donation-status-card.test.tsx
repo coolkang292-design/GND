@@ -63,15 +63,15 @@ afterEach(() => {
 });
 
 describe("기부 현황 카드", () => {
-  it("진행 중 — 방장을 뺀 합계·금액·오늘 거리·내 기여를 보여 준다", () => {
+  it("진행 중 — 방장까지 모두 더한 합계·금액·오늘 거리·내 기여를 보여 준다", () => {
     const onRefresh = vi.fn();
     show({ onRefresh });
-    expect(fact("전체 누적 거리")).toBe("40.0km");
-    expect(fact("예상 기부금")).toBe("4,000원");
-    expect(fact("참가자 (방장 제외)")).toBe("2명");
-    expect(fact("오늘 거리")).toBe("10.0km");
-    expect(card().getByText("20% 달성")).toBeTruthy();
-    expect(card().getByRole("progressbar").getAttribute("aria-valuenow")).toBe("20");
+    expect(fact("전체 누적 거리")).toBe("139.0km");
+    expect(fact("예상 기부금")).toBe("13,900원");
+    expect(fact("함께하는 사람")).toBe("3명");
+    expect(fact("오늘 거리")).toBe("109.0km");
+    expect(card().getByText("69% 달성")).toBeTruthy();
+    expect(card().getByRole("progressbar").getAttribute("aria-valuenow")).toBe("69");
     expect(fact("내가 보탠 거리")).toBe("30.0km");
     expect(fact("내가 달린 날")).toBe("1일 / 30일");
     expect(card().getByText("1km마다 100원, 랩장님이 기부해요")).toBeTruthy();
@@ -81,8 +81,8 @@ describe("기부 현황 카드", () => {
 
   it("내 몫과 달린 날 도장 — 거리를 보탠 날에만 찍힌다", () => {
     show();
-    expect(card().getByRole("img", { name: "다 같이 40.0km 가운데 나 30.0km" })).toBeTruthy();
-    expect(card().getByText("75.0%")).toBeTruthy();
+    expect(card().getByRole("img", { name: "다 같이 139.0km 가운데 나 30.0km" })).toBeTruthy();
+    expect(card().getByText("21.6%")).toBeTruthy();
     const days = () => within(card().getByRole("region", { name: "달린 날 도장" })).getAllByRole("img").map((e) => e.getAttribute("aria-label"));
     expect(days()).toHaveLength(31);
     expect(days().filter((d) => d?.includes("달림"))).toEqual(["1월 5일 30.0km 달림"]);
@@ -160,7 +160,7 @@ describe("기부 현황 카드", () => {
     expect(names()).toEqual(["이름-b", "이름-c", "이름-d", "이름-me"]);
     expect(box.getByRole("button", { name: "5위 이름-me 10.0km 달린 날 1일 1,000원" })).toBeTruthy();
     expect(box.getByText("10.0km만 더 보태면 바로 위 사람과 같아져요.")).toBeTruthy();
-    expect(box.getByText("아직 시작 전 1명")).toBeTruthy();
+    expect(box.getByText("아직 시작 전 2명")).toBeTruthy(); // idle + 방장
     expect(box.queryByText(/이름-idle|이름-host/)).toBeNull();
     fireEvent.click(box.getByRole("button", { name: "5명 모두 보기" }));
     expect(box.getAllByRole("listitem")).toHaveLength(5);
@@ -224,15 +224,15 @@ describe("기부 현황 카드", () => {
     cleanup();
     // 기부 방도 목표 없이 쓸 수 있다 — 금액은 그대로 나온다
     show({}, { community_goal_km: null });
-    expect(fact("예상 기부금")).toBe("4,000원");
+    expect(fact("예상 기부금")).toBe("13,900원");
     expect(card().queryByRole("progressbar")).toBeNull();
   });
 
   it("종료 — 결과 화면에도 최종 숫자가 남는다", () => {
     show({}, { status: "ended" });
     expect(screen.getByText("챌린지 결과")).toBeTruthy();
-    expect(fact("최종 누적 거리")).toBe("40.0km");
-    expect(fact("최종 예상 기부금")).toBe("4,000원");
+    expect(fact("최종 누적 거리")).toBe("139.0km");
+    expect(fact("최종 예상 기부금")).toBe("13,900원");
     expect(card().queryByText("오늘 거리")).toBeNull();
     expect(card().queryByRole("button")).toBeNull();
   });
@@ -252,7 +252,7 @@ describe("기부 현황 카드", () => {
   });
 
   it("공동 목표를 넘기면 막대는 꽉 차고 숫자는 넘은 대로 보인다", () => {
-    show({}, { community_goal_km: 32 });
+    show({}, { community_goal_km: 111.2 });
     expect(card().getByText("125% 달성")).toBeTruthy();
     expect(card().getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
   });
