@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { CREATOR_BASE_PATH } from "@/lib/domain/creator-return";
+import { ManageLink } from "@/components/challenge/creator/manage-link";
 import { UserAvatar } from "@/components/user-avatar";
 import { ChallengeActivity } from "@/components/challenge/challenge-activity";
 import { ResultView } from "@/components/challenge/challenge-result";
@@ -514,6 +513,7 @@ export function ChallengeDetail({
       title={challenge.name}
       startDate={challenge.start_date}
       endDate={challenge.end_date}
+      todayKey={dayKey(new Date(), DEFAULT_TIMEZONE)}
       photoRequired={challenge.photo_required}
       terms={terms}
       summary={
@@ -613,11 +613,7 @@ export function ChallengeDetail({
               <Icon name="back" size={22} />
             </button>
             <p className="min-w-0 flex-1 truncate text-center text-[15px] font-extrabold">챌린지 상세</p>
-            {isHost && (
-              <Link href={`${CREATOR_BASE_PATH}/${encodeURIComponent(challenge.id)}`} className="flex min-h-10 items-center rounded-card-sm border border-accent px-2.5 text-xs font-extrabold text-accent">
-                운영 관리
-              </Link>
-            )}
+            <ManageLink challengeId={challenge.id} userId={userId} isHost={isHost} />
             {isHost ? (
               <button
                 type="button"
@@ -675,11 +671,7 @@ export function ChallengeDetail({
             <Icon name="users" size={21} />
           </button>
         )}
-        {isHost && (
-          <Link href={`${CREATOR_BASE_PATH}/${encodeURIComponent(challenge.id)}`} className="flex min-h-10 items-center rounded-card-sm border border-accent px-2.5 text-xs font-extrabold text-accent">
-            운영 관리
-          </Link>
-        )}
+        <ManageLink challengeId={challenge.id} userId={userId} isHost={isHost} />
         {isHost && (
           <button
             type="button"

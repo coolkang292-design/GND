@@ -4,6 +4,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { ProgressBadge } from "./progress-badge";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BragPanel } from "@/components/feed/brag-panel";
 import { CaptionPicker } from "@/components/feed/caption-picker";
 import { FeedPhotoEditor } from "@/components/feed/feed-photo-editor";
 import {
@@ -131,7 +132,8 @@ export function WorkoutSummary({
         </div>
       )}
 
-      {/* 인터벌·기록 갱신 줄 (2026-10-05 사용자 지시 "색상 팔레트에 맞게").
+      {/* ⚠️ 기록 갱신은 자랑거리라 `BragPanel`이 크게 보여 준다 (사용자 지시 2026-12-26). 나머지 줄은 아래 톤 그대로다.
+          인터벌·기록 갱신 줄 (2026-10-05 사용자 지시 "색상 팔레트에 맞게").
           금색·라임 테두리 알약을 걷고 숫자 줄·운동 목록과 **같은 상자 톤**(어두운 바탕 +
           얇은 회색 테두리 + 흰 글자)으로 맞췄다. 색은 아이콘 하나에만 — 라임. */}
       {(item.tabataMinutes || item.recordNote || progressBadge || progressChip) && (
@@ -142,15 +144,7 @@ export function WorkoutSummary({
               <span className="font-extrabold">전신 인터벌 {item.tabataMinutes}분</span>
             </p>
           )}
-          {item.recordNote && (
-            <p className="flex items-start gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12.5px] leading-snug">
-              <Icon name="pr" size={16} className="mt-px flex-none text-accent" />
-              <span className="min-w-0">
-                <span className="font-extrabold">기록 갱신</span>
-                <span className="text-muted"> · {item.recordNote}</span>
-              </span>
-            </p>
-          )}
+          {item.recordNote && <BragPanel note={item.recordNote} />}
           {/* 레벨업·진화 (0142·0143) — 알림을 누르면 이 카드로 온다 */}
           {progressBadge && <ProgressBadge event={progressBadge} userId={item.userId} />}
           {progressChip && (

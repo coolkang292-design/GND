@@ -19,7 +19,8 @@ export type HostChallenge = Pick<
  *
  * - No session → `/login?next=<this page>` (사용자 결정 2026-10-24, §9-③).
  *   After login the server checks again, so a non-host still gets 404.
- * - Not the host, cancelled, or missing → 404 (do not disclose existence).
+ * - 방장 또는 함께 운영하는 사람(`challenge_managers`, 0170)만 들어온다. 이 화면들은 읽기 전용이다.
+ * - Neither of those, cancelled, or missing → 404 (do not disclose existence).
  */
 export async function requireCreatorUser(returnPath: string) {
   const db = await getSupabaseServerClient();
@@ -35,6 +36,15 @@ export async function requireHostChallenge(id: string, returnPath: string) {
     .select("id,name,status,start_date,end_date,invite_code,created_by,recruit_image_url,recruit_note,goal_style,donation_enabled,donation_per_km,community_goal_km,donation_sponsor")
     .eq("id", id)
     .maybeSingle();
-  if (error || !data || data.created_by !== user.id || data.status === "cancelled") notFound();
+  if (error || !data || data.status === "cancelled") notFound();
+  if (data.created_by !== user.id) {
+    const { data: manager, error: managerError } = await db
+      .from("challenge_managers")
+      .select("challenge_id")
+      .eq("challenge_id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (managerError || !manager) notFound();
+  }
   return { db, user, challenge: data as HostChallenge };
 }

@@ -4,6 +4,7 @@ import {
   exerciseImprovementNote,
   exerciseMetric,
   recordBeatenSummary,
+  runBrags,
 } from "./record-beaten";
 
 function weightEx(
@@ -163,7 +164,7 @@ describe("exerciseImprovementNote", () => {
   it("유산소 거리", () => {
     expect(
       exerciseImprovementNote(cardioEx("러닝", [[3, 20]]), cardioEx("러닝", [[3.5, 20]])),
-    ).toBe("러닝을 0.5km 더 뛰었어요");
+    ).toBe("러닝을 0.5km 더, 1km에 57초 더 빠르게 뛰었어요");
   });
 
   it("유산소 시간 (거리 없음)", () => {
@@ -211,7 +212,7 @@ describe("exerciseImprovementNote", () => {
   it("소수는 2자리까지만 남긴다", () => {
     expect(
       exerciseImprovementNote(cardioEx("러닝", [[3, 20]]), cardioEx("러닝", [[3.333, 20]])),
-    ).toBe("러닝을 0.33km 더 뛰었어요");
+    ).toBe("러닝을 0.33km 더, 1km에 40초 더 빠르게 뛰었어요");
   });
 });
 
@@ -251,5 +252,52 @@ describe("recordBeatenSummary", () => {
     const summary = recordBeatenSummary([long, bench, squat]);
     expect(summary).not.toBeNull();
     expect(summary!.length).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("달리기·걷기 자랑거리 (2026-12-26)", () => {
+  const note = (name: string, before: [number, number][], after: [number, number][]) =>
+    exerciseImprovementNote(cardioEx(name, before), cardioEx(name, after));
+
+  it("거리·시간·빠르기가 모두 좋아지면 셋 다 말하고, 피드 조각으로 그대로 읽힌다", () => {
+    const text = note("러닝", [[4, 26]], [[5.2, 31]]);
+    expect(text).toBe("러닝을 1.2km 더, 5분 더, 1km에 32초 더 빠르게 뛰었어요");
+    expect(runBrags(text)).toEqual([
+      { key: "distance", value: "+1.2km", label: "더 멀리", unit: "거리" },
+      { key: "time", value: "+5분", label: "더 오래", unit: "시간" },
+      { key: "pace", value: "-32초", label: "더 빨리", unit: "1km마다" },
+    ]);
+  });
+
+  it("거리가 줄어도 빨라졌으면 빠르기만 자랑한다", () => {
+    const text = note("러닝", [[5, 35]], [[3, 18]]);
+    expect(text).toBe("러닝을 1km에 1분 더 빠르게 뛰었어요");
+    expect(runBrags(text)).toEqual([{ key: "pace", value: "-1분", label: "더 빨리", unit: "1km마다" }]);
+  });
+
+  it("같은 거리를 더 오래 뛴 것은 자랑이 아니다 — 느려진 것이다", () => {
+    expect(note("러닝", [[5, 30]], [[5, 35]])).toBeNull();
+  });
+
+  it("1km가 안 되는 전력 질주는 빨라졌다고 하지 않는다", () => {
+    expect(note("러닝", [[5, 30]], [[0.5, 2]])).toBeNull();
+  });
+
+  it("시간을 안 적은 거리가 섞이면 빠르기를 말하지 않는다", () => {
+    expect(note("러닝", [[5, 35]], [[3, 18], [3, 0]])).toBe("러닝을 1km 더 뛰었어요");
+  });
+
+  it("걷기는 걸었다고 말한다", () => {
+    const text = note("걷기", [[2, 30]], [[3, 45]]);
+    expect(text).toBe("걷기를 1km 더, 15분 더 걸었어요");
+    expect(runBrags(text).map((b) => b.value)).toEqual(["+1km", "+15분"]);
+  });
+
+  it("옛 문구도 읽고, 근력 문구는 조각내지 않는다", () => {
+    expect(runBrags("러닝을 0.5km 더 뛰었어요 외 1종목 갱신")).toEqual([
+      { key: "distance", value: "+0.5km", label: "더 멀리", unit: "거리" },
+    ]);
+    expect(runBrags("벤치프레스를 5kg 더 무겁게 드셨어요")).toEqual([]);
+    expect(runBrags(null)).toEqual([]);
   });
 });

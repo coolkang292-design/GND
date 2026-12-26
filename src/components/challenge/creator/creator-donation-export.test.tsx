@@ -13,7 +13,7 @@ const row = (nickname: string, totalKm: number, maxDayKm: number): DonationExpor
   goalAchieved: "미달성", maxDayKm, needsCheck: maxDayKm >= 50,
 });
 const summary = {
-  totalKm: 70.5, todayKm: 0, estimatedWon: 7050, participantCount: 2, goalKm: 2000, goalRatePct: 3, myKm: null, myRunDays: null, totalDays: 30, mySharePct: 0,
+  totalKm: 70.5, todayKm: 0, estimatedWon: 7050, participantCount: 2, goalKm: 2000, goalRatePct: 3, myKm: null, myRunDays: null, myDailyKm: new Map(), totalDays: 30, mySharePct: 0,
 };
 
 afterEach(() => {

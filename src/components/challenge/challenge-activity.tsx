@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { BragPanel } from "@/components/feed/brag-panel";
 import { UserAvatar } from "@/components/user-avatar";
 import { UiIcon } from "@/components/ui-icon";
 import {
@@ -119,7 +120,7 @@ export function ChallengeActivity({
           {visibleActivity(items, expanded).map((it) => (
             <li
               key={it.session_id}
-              className="flex items-center gap-2.5 border-t border-line/60 py-2 first:border-t-0"
+              className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-line/60 py-2 first:border-t-0"
             >
               <UserAvatar userId={it.user_id}
                 src={it.avatar_url}
@@ -167,6 +168,11 @@ export function ChallengeActivity({
                   📣 응원
                   {it.my_cheers > 0 ? ` ${it.my_cheers}/3` : ""}
                 </button>
+              )}
+              {it.record_note && (
+                <div className="w-full">
+                  <BragPanel note={it.record_note} />
+                </div>
               )}
             </li>
           ))}

@@ -238,6 +238,23 @@ export async function getChallengeParticipants(
   return data ?? [];
 }
 
+/** 내가 이 방을 함께 운영하는 사람인가 (0170). RLS도 **내 줄만** 준다 */
+export async function isChallengeManager(
+  challengeId: string,
+  userId: string,
+  client?: SupabaseClient,
+): Promise<boolean> {
+  const supabase = client ?? getSupabaseBrowserClient();
+  const { data, error } = await supabase
+    .from("challenge_managers")
+    .select("challenge_id")
+    .eq("challenge_id", challengeId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
 export type ChallengeParticipantProfile = Pick<
   Profile,
   "id" | "nickname" | "avatar_url"
@@ -1978,6 +1995,8 @@ export interface ChallengeActivityItem {
   has_photo: boolean;
   cheer_count: number;
   my_cheers: number;
+  /** 지난번보다 나아진 점 (0171). 0171 전 응답에는 없다 */
+  record_note?: string | null;
   is_mine: boolean;
 }
 

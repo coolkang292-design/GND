@@ -79,6 +79,30 @@ describe("기부 현황 카드", () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it("내 몫과 달린 날 도장 — 거리를 보탠 날에만 찍힌다", () => {
+    show();
+    expect(card().getByRole("img", { name: "다 같이 40.0km 가운데 나 30.0km" })).toBeTruthy();
+    expect(card().getByText("75.0%")).toBeTruthy();
+    const days = () => within(card().getByRole("region", { name: "달린 날 도장" })).getAllByRole("img").map((e) => e.getAttribute("aria-label"));
+    expect(days()).toHaveLength(31);
+    expect(days().filter((d) => d?.includes("달림"))).toEqual(["1월 5일 30.0km 달림"]);
+    expect(card().queryByRole("button", { name: "다음 달" })).toBeNull();
+    cleanup();
+    // 두 달에 걸치면 달을 넘길 수 있고, 기간 밖 달로는 못 간다
+    show({ sessionRows: [run("me", "2027-02-02T03:00:00Z", 4)] }, { end_date: "2027-02-05" });
+    expect(card().getByText("1월 달린 날 도장")).toBeTruthy();
+    expect((card().getByRole("button", { name: "이전 달" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(card().getByRole("button", { name: "다음 달" }));
+    expect(days()).toHaveLength(28);
+    expect(days().filter((d) => d?.includes("달림"))).toEqual(["2월 2일 4.0km 달림"]);
+    expect((card().getByRole("button", { name: "다음 달" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    // 아직 안 달렸으면 도장도 퍼센트도 없다
+    show({ sessionRows: [run("b", "2027-01-05T03:00:00Z", 9)] });
+    expect(card().getByText("아직 보탠 거리가 없어요")).toBeTruthy();
+    expect(days().filter((d) => d?.includes("달림"))).toEqual([]);
+  });
+
   it("일반 챌린지에는 어느 상태에서도 카드가 없다", () => {
     for (const status of ["setup", "active", "ended"]) {
       show({}, { status, donation_enabled: false });

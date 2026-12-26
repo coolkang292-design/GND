@@ -34,6 +34,7 @@ export async function noteRecordBeaten(input: {
         reps: set.reps,
         distanceKm: set.distanceKm,
         durationMin: set.durationMin,
+        durationSec: set.durationSec,
         isCompleted: set.done,
       })),
     };
@@ -42,7 +43,8 @@ export async function noteRecordBeaten(input: {
     const before = exerciseMetric(previous);
     improvements.push({
       note,
-      ratio: before > 0 ? (exerciseMetric(current) - before) / before : 0,
+      // 빠르기만 좋아진 달리기는 거리가 줄었을 수 있다 — 음수로 내려가지 않게 한다
+      ratio: before > 0 ? Math.max(0, (exerciseMetric(current) - before) / before) : 0,
     });
   }
   const summary = recordBeatenSummary(improvements);

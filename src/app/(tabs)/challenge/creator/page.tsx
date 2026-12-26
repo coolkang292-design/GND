@@ -5,10 +5,14 @@ export const dynamic = "force-dynamic";
 
 export default async function CreatorIndexPage() {
   const { db, user } = await requireCreatorUser(CREATOR_BASE_PATH);
+  // 함께 운영하는 방(0170)도 같은 목록에. 못 읽으면 내가 만든 방만 보여 준다
+  const { data: managed } = await db.from("challenge_managers").select("challenge_id").eq("user_id", user.id);
+  const mine = [`created_by.eq.${user.id}`];
+  if (managed?.length) mine.push(`id.in.(${managed.map((m) => m.challenge_id).join(",")})`);
   const { data, error } = await db
     .from("challenges")
     .select("id,name,status,start_date,end_date")
-    .eq("created_by", user.id)
+    .or(mine.join(","))
     .neq("status", "cancelled")
     .order("created_at", { ascending: false });
   if (error) throw new Error("Creator challenges could not be loaded");

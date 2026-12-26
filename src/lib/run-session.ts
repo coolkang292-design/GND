@@ -122,6 +122,8 @@ export type RunResult = {
   photoDone: boolean;
   /** 사진을 골랐는데 올리지 못했다 — 기록은 저장됐다 */
   photoFailed: boolean;
+  /** 지난번보다 나아진 점 (`러닝을 1.2km 더, 5분 더 뛰었어요`). 없으면 null */
+  recordNote: string | null;
 };
 
 /**
@@ -180,9 +182,9 @@ export async function completeRun(input: {
       photoDone = false;
     }
   }
-  await Promise.allSettled([
-    claimWorkoutStamp(run.sessionId),
+  const [record] = await Promise.allSettled([
     noteRecordBeaten({ userId, sessionId: run.sessionId, exercises }),
+    claimWorkoutStamp(run.sessionId),
     settleOtherDayPlans({
       userId,
       planDate: dayKey(new Date(run.startedAtMs), resolveTimeZone()),
@@ -201,5 +203,6 @@ export async function completeRun(input: {
     xp: xp.xpAwarded ?? null,
     photoDone,
     photoFailed: input.photo !== null && !photoDone,
+    recordNote: record.status === "fulfilled" ? record.value : null,
   };
 }

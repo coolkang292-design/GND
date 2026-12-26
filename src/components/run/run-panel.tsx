@@ -24,7 +24,9 @@ import {
   type RunKind,
   type RunState,
 } from "@/lib/domain/run-log";
-import { cardioPaceLabel, formatPace, paceSecondsPerKm, paceWords } from "@/lib/domain/cardio-pace";
+import { BragPanel } from "@/components/feed/brag-panel";
+import { PaceFigure, PaceGauge } from "@/components/run/pace-gauge";
+import { paceSecondsPerKm } from "@/lib/domain/cardio-pace";
 import { errorText } from "@/lib/domain/error-text";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 import {
@@ -448,12 +450,33 @@ function ClockScreen({
         ← 챌린지로 (시계는 계속 가요)
       </button>
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <p className="text-[15px] font-extrabold text-accent">
-          {paused ? "잠깐 멈췄어요" : `${label} 하는 중`}
-        </p>
-        <p role="timer" className="mt-2 text-[76px] leading-none font-black tabular-nums">
-          {runClock(seconds)}
-        </p>
+        <div className="relative flex aspect-square w-full max-w-[300px] flex-col items-center justify-center">
+          {/* 1분에 한 바퀴 — 시계가 가고 있다는 것이 멀리서도 보인다 */}
+          <svg viewBox="0 0 300 300" aria-hidden="true" className="absolute inset-0 -rotate-90">
+            {Array.from({ length: 60 }, (_, i) => (
+              <line
+                key={i}
+                x1={i % 5 === 0 ? 274 : 279}
+                y1={150}
+                x2={294}
+                y2={150}
+                strokeWidth={5}
+                strokeLinecap="round"
+                transform={`rotate(${i * 6} 150 150)`}
+                className={i <= seconds % 60 ? (paused ? "stroke-muted" : "stroke-accent") : "stroke-surface-3"}
+              />
+            ))}
+          </svg>
+          <p className="text-[15px] font-extrabold text-accent">
+            {paused ? "잠깐 멈췄어요" : `${label} 하는 중`}
+          </p>
+          <p
+            role="timer"
+            className={`mt-2 leading-none font-black tabular-nums ${seconds >= 3600 ? "text-[54px]" : "text-[72px]"}`}
+          >
+            {runClock(seconds)}
+          </p>
+        </div>
         <p className="mt-5 text-[13px] leading-relaxed break-keep text-muted">
           화면이 꺼지거나 다른 앱을 써도 시간은 계속 맞게 가요.
         </p>
@@ -570,8 +593,17 @@ function RunForm({
     onSave({ km, seconds: total, photo: photo && { file: photo.file, source: photo.source } });
   }
 
-  const numberBox =
-    "h-14 w-full min-w-0 rounded-[14px] border border-line-strong bg-surface-2 px-3 text-center text-[24px] font-black tabular-nums outline-none focus:border-accent disabled:opacity-60";
+  // ⚠️ 글자 크기 뒤의 `!`를 빼지 마라 — globals.css가 모든 입력 칸을 16px로 고정해서
+  //    (아이폰 자동 확대 방지) `!`가 없으면 숫자가 조용히 16px로 줄어든다 (2026-12-26에 그랬다)
+  //    긴 숫자(12.34km · 125분)는 작은 폰에서 잘리지 않게 줄인다
+  const numberInput = (value: string, roomy: number) =>
+    `h-12 w-full min-w-0 bg-transparent text-center leading-none font-black tabular-nums outline-none placeholder:text-faint/60 disabled:opacity-60 ${
+      value.length > roomy ? "text-[24px]! tracking-tight" : "text-[34px]!"
+    }`;
+  const tile =
+    "min-w-0 rounded-[16px] border border-line-strong bg-surface-2 px-2.5 pt-2.5 pb-1.5 focus-within:border-accent";
+  const tileLabel = "flex items-center gap-1.5 text-[13px] font-extrabold text-muted";
+  const unitText = "flex-none text-[16px] font-extrabold";
 
   return (
     <BottomSheet
@@ -635,88 +667,87 @@ function RunForm({
     >
       <KindToggle value={kind} onChange={onKind} />
 
-      <label className="mt-4 block">
-        <span className="text-[13px] font-extrabold">거리 (km)</span>
-        <input
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          value={kmText}
-          onChange={(e) => {
-            if (/^[\d.,]*$/.test(e.target.value)) setKmText(e.target.value);
-            setAsking(null);
-          }}
-          placeholder="5.2"
-          disabled={busy}
-          aria-label="거리 km"
-          className={`mt-1.5 ${numberBox}`}
+      {/* 계기판이 입력 칸 **위**에 있다 — 숫자를 적는 동안 자판이 아래를 가려도 바뀌는 게 보인다 */}
+      <div className="mt-3">
+        <PaceGauge
+          pace={pace}
+          hint={km && total > 0 ? "거리나 시간이 맞는지 봐 주세요" : "거리와 시간을 적으면 눈금이 차올라요"}
         />
-      </label>
+      </div>
 
-      <div className="mt-4">
-        <span className="text-[13px] font-extrabold">시간</span>
-        {initialSeconds !== null && (
-          <span className="ml-1.5 text-[12px] text-muted">시계로 잰 시간이에요. 고칠 수 있어요.</span>
-        )}
-        <div className="mt-1.5 grid grid-cols-2 gap-2">
-          {(
-            [
-              ["분", minText, setMinText, 3],
-              ["초", secText, setSecText, 2],
-            ] as const
-          ).map(([unit, value, set, max]) => (
-            <label key={unit} className="flex items-center gap-2">
-              <input
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                value={value}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  if (!/^\d*$/.test(next) || next.length > max) return;
-                  if (unit === "초" && Number(next) > 59) return;
-                  set(next);
-                }}
-                placeholder={unit === "분" ? "30" : "0"}
-                disabled={busy}
-                aria-label={`시간 ${unit}`}
-                className={numberBox}
-              />
-              <span className="flex-none text-[14px] font-bold">{unit}</span>
-            </label>
-          ))}
-        </div>
-        {/* 페이스는 적는 대로 바로 바뀐다 (사용자 요청 2026-12-26). 피드·세트 상세와 같은 계산 */}
-        <div
-          data-testid="run-pace"
-          className="mt-2.5 flex min-h-[52px] items-center justify-between gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3.5 py-2"
-        >
-          <span className="flex-none text-[13px] font-extrabold">페이스</span>
-          {pace !== null ? (
-            <span className="text-right">
-              <b className="block text-[20px] leading-tight font-black text-accent tabular-nums">
-                {formatPace(pace)}
-              </b>
-              <span className="block text-[11.5px] text-muted tabular-nums">1km에 {paceWords(pace)}</span>
-            </span>
-          ) : (
-            <span className="text-right text-[12px] break-keep text-muted">
-              {km && total > 0
-                ? "거리나 시간이 맞는지 봐 주세요"
-                : "거리와 시간을 적으면 바로 계산돼요"}
-            </span>
-          )}
+      <div className="mt-3 grid grid-cols-[5fr_7fr] gap-2">
+        <label className={tile}>
+          <span className={tileLabel}>
+            <Icon name="shoe" size={16} className="text-accent" /> 거리
+          </span>
+          <span className="flex items-center gap-1">
+            <input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              value={kmText}
+              onChange={(e) => {
+                if (/^[\d.,]*$/.test(e.target.value)) setKmText(e.target.value);
+                setAsking(null);
+              }}
+              placeholder="5.2"
+              disabled={busy}
+              aria-label="거리 km"
+              className={numberInput(kmText, 3)}
+            />
+            <span className={unitText}>km</span>
+          </span>
+        </label>
+        <div className={tile}>
+          <span className={tileLabel}>
+            <Icon name="timer" size={16} className="text-accent" /> {initialSeconds !== null ? "시계로 잰 시간" : "시간"}
+          </span>
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ["분", minText, setMinText, 3],
+                ["초", secText, setSecText, 2],
+              ] as const
+            ).map(([unit, value, set, max]) => (
+              <label key={unit} className={`flex min-w-0 items-center gap-0.5 ${unit === "분" ? "flex-[6]" : "flex-[5]"}`}>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={value}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    if (!/^\d*$/.test(next) || next.length > max) return;
+                    if (unit === "초" && Number(next) > 59) return;
+                    set(next);
+                  }}
+                  placeholder={unit === "분" ? "30" : "0"}
+                  disabled={busy}
+                  aria-label={`시간 ${unit}`}
+                  className={numberInput(value, 2)}
+                />
+                <span className={unitText}>{unit}</span>
+              </label>
+            ))}
+          </div>
         </div>
       </div>
 
       <div className="mt-4">
-        <p className="text-[13px] font-extrabold break-keep">
-          {photoRequired
-            ? km !== null && km > 0
-              ? `사진을 올려야 ${formatKm(km)}km가 더해져요`
-              : "사진을 올려야 거리가 더해져요"
-            : "사진 (안 올려도 돼요)"}
-        </p>
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <p className="text-[14px] font-extrabold break-keep">
+            {!photoRequired ? "사진 (안 올려도 돼요)" : photo ? "사진까지 준비됐어요" : "사진을 올려야 더해져요"}
+          </p>
+          {photoRequired && km !== null && km > 0 && (
+            <span
+              className={`flex flex-none items-center gap-1 rounded-full px-3 py-1 text-[15px] font-black tabular-nums ${
+                photo ? "bg-accent text-accent-ink" : "border border-dashed border-line-strong text-muted"
+              }`}
+            >
+              <Icon name={photo ? "check" : "lock"} size={14} />+{formatKm(km)}km
+            </span>
+          )}
+        </div>
         {photo ? (
           <div className="relative mt-1.5 aspect-[4/3] overflow-hidden rounded-card bg-surface-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -777,12 +808,7 @@ function RunResultSheet({
   const [note, setNote] = useState<string | null>(null);
   const pending = photoRequired && !result.photoDone;
   const km = `${formatKm(result.km)}km`;
-  const pace = cardioPaceLabel({
-    name: RUN_KIND[result.kind].exerciseName,
-    exerciseType: "cardio",
-    distanceKm: result.km,
-    durationSec: result.seconds,
-  });
+  const pace = paceSecondsPerKm({ distanceKm: result.km, durationSec: result.seconds });
   return (
     <BottomSheet
       titleId="run-result-title"
@@ -807,11 +833,28 @@ function RunResultSheet({
               ? `${km} 더했어요!`
               : "잘했어요!"}
         </p>
-        <p className="mt-1.5 text-[13px] text-muted tabular-nums">
-          {RUN_KIND[result.kind].label} {runClock(result.seconds)}
-          {pace && ` · 페이스 ${pace}`}
-          {result.xp ? ` · +${result.xp} XP` : ""}
-        </p>
+        <dl className={`mt-4 grid w-full gap-2 ${pace !== null ? "grid-cols-2" : "grid-cols-1"}`}>
+          <div className="rounded-card-sm border border-line bg-surface-2/60 px-2 py-2.5">
+            <dt className="text-[13px] font-bold text-muted">{RUN_KIND[result.kind].label} 시간</dt>
+            <dd className="mt-1 text-[26px] leading-none font-black tabular-nums">{runClock(result.seconds)}</dd>
+          </div>
+          {pace !== null && (
+            <div className="rounded-card-sm border border-line bg-surface-2/60 px-2 py-2.5">
+              <dt className="text-[13px] font-bold text-muted">1km에</dt>
+              <dd className="mt-1">
+                <PaceFigure pace={pace} className="text-[26px]" />
+              </dd>
+            </div>
+          )}
+        </dl>
+        {result.recordNote && (
+          <div className="mt-2 w-full">
+            <BragPanel note={result.recordNote} />
+          </div>
+        )}
+        {result.xp ? (
+          <p className="mt-2 text-[14px] font-bold text-muted tabular-nums">+{result.xp} XP</p>
+        ) : null}
         {result.photoFailed && (
           <p role="alert" className="mt-2 text-[13px] font-bold break-keep text-warn">
             기록은 저장했지만 사진은 올리지 못했어요. 한 번만 다시 올려 주세요.

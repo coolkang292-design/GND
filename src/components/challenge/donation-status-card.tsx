@@ -1,5 +1,6 @@
 "use client";
 
+import { RunStampCalendar } from "@/components/challenge/run-stamp-calendar";
 import { Icon } from "@/components/ui/icon";
 import {
   formatKm,
@@ -23,6 +24,7 @@ export function DonationStatusCard({
   title,
   startDate,
   endDate,
+  todayKey,
   photoRequired,
   terms,
   summary,
@@ -33,6 +35,8 @@ export function DonationStatusCard({
   title: string;
   startDate: string;
   endDate: string;
+  /** 서울 기준 오늘 — 도장 달력이 오늘 칸을 짚는다 */
+  todayKey: string;
   /** 사진 필수 방인가 — 아닌 방에서 "사진을 올린 것만"이라고 하면 거짓이다 */
   photoRequired: boolean;
   terms: DonationTerms;
@@ -190,11 +194,15 @@ export function DonationStatusCard({
                 />
                 <Fact big accent label="내가 보탠 거리" value={`${formatKm(summary.myKm)}km`} />
               </dl>
-              {summary.myKm > 0 && (
-                <p className="mt-1.5 px-1 text-[12px] text-muted">
-                  전체의 {formatKm(summary.mySharePct)}%를 내가 보탰어요
-                </p>
-              )}
+              <ShareBar myKm={summary.myKm} totalKm={summary.totalKm} pct={summary.mySharePct} />
+              <div className="mt-2">
+                <RunStampCalendar
+                  startDate={startDate}
+                  endDate={endDate}
+                  todayKey={todayKey}
+                  dailyKm={summary.myDailyKm}
+                />
+              </div>
             </div>
           )}
 
@@ -203,6 +211,35 @@ export function DonationStatusCard({
         </>
       )}
     </section>
+  );
+}
+
+/** 다 같이 모은 거리 가운데 내 몫 (사용자 요청 2026-12-26). 아주 작아도 보이게 최소 폭을 둔다 */
+function ShareBar({ myKm, totalKm, pct }: { myKm: number; totalKm: number; pct: number }) {
+  return (
+    <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-3">
+      {myKm > 0 ? (
+        <p className="text-[14px] font-extrabold break-keep">
+          전체의 <strong className="text-[26px] leading-none font-black text-accent tabular-nums">{formatKm(pct)}%</strong>를 내가
+          보탰어요
+        </p>
+      ) : (
+        <p className="text-[14px] font-extrabold break-keep">아직 보탠 거리가 없어요</p>
+      )}
+      <div
+        role="img"
+        aria-label={`다 같이 ${formatKm(totalKm)}km 가운데 나 ${formatKm(myKm)}km`}
+        className="mt-2.5 h-4 overflow-hidden rounded-full bg-surface-3"
+      >
+        {myKm > 0 && (
+          <div className="h-full min-w-4 rounded-full bg-accent" style={{ width: `${Math.min(100, pct)}%` }} />
+        )}
+      </div>
+      <p aria-hidden className="mt-1.5 flex justify-between text-[12px] font-bold tabular-nums">
+        <span className="text-accent">나 {formatKm(myKm)}km</span>
+        <span className="text-muted">다 같이 {formatKm(totalKm)}km</span>
+      </p>
+    </div>
   );
 }
 
@@ -224,7 +261,7 @@ function Fact({
     <div className={`min-w-0 rounded-card-sm bg-surface-2 px-3 py-2.5 ${wide ? "col-span-2" : ""}`}>
       <dt className="text-[11.5px] font-bold text-muted">{label}</dt>
       <dd
-        className={`mt-0.5 font-black break-words tabular-nums ${big ? "text-[20px] leading-tight" : "text-[14px]"} ${
+        className={`mt-0.5 font-black break-words break-keep tabular-nums ${big ? "text-[20px] leading-tight" : "text-[14px]"} ${
           accent ? "text-accent" : ""
         }`}
       >

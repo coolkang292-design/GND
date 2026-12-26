@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 135개 · 정책 96개 · 인덱스 126개
+-- 함수 135개 · 정책 97개 · 인덱스 128개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -2520,6 +2520,8 @@ begin
         'completed_at', s.completed_at,
         'has_photo',    exists (select 1 from public.workout_images wi where wi.session_id = s.id),
         'cheer_count',  (select count(*) from public.cheers ch where ch.session_id = s.id),
+        -- 0171: 지난번보다 나아진 점. 늘어난 만큼만 말하고, 비교한 옛 기록 자체는 주지 않는다
+        'record_note',  s.record_note,
         'my_cheers',    (select count(*) from public.cheers ch
                           where ch.session_id = s.id and ch.sender_id = v_me),
         'is_mine',      s.user_id = v_me
@@ -6111,6 +6113,9 @@ end $function$;
 --   using  : (is_challenge_participant(challenge_id, auth.uid()) OR (EXISTS ( SELECT 1
    FROM challenges c
   WHERE ((c.id = challenge_goal_approvals.challenge_id) AND is_group_member(c.group_id, auth.uid())))))
+-- ── challenge_managers ──
+-- challenge_managers_select_own  [SELECT]  roles=authenticated
+--   using  : ((user_id = ( SELECT auth.uid() AS uid)) AND is_challenge_participant(challenge_id, ( SELECT auth.uid() AS uid)))
 -- ── challenge_participants ──
 -- challenge_participants_select_member  [SELECT]  roles=authenticated
 --   using  : is_challenge_participant(challenge_id, auth.uid())
@@ -6386,6 +6391,8 @@ end $function$;
 -- CREATE INDEX bug_reports_status_time_idx ON public.bug_reports USING btree (status, created_at DESC);
 -- CREATE INDEX bug_reports_user_time_idx ON public.bug_reports USING btree (user_id, created_at DESC);
 -- CREATE UNIQUE INDEX challenge_goal_approvals_pkey ON public.challenge_goal_approvals USING btree (challenge_id, approver_id);
+-- CREATE UNIQUE INDEX challenge_managers_pkey ON public.challenge_managers USING btree (challenge_id, user_id);
+-- CREATE INDEX challenge_managers_user_idx ON public.challenge_managers USING btree (user_id);
 -- CREATE UNIQUE INDEX challenge_participants_one_host ON public.challenge_participants USING btree (challenge_id) WHERE (role = 'host'::text);
 -- CREATE UNIQUE INDEX challenge_participants_pkey ON public.challenge_participants USING btree (challenge_id, user_id);
 -- CREATE INDEX challenge_participants_team_idx ON public.challenge_participants USING btree (challenge_id, team_id) WHERE (team_id IS NOT NULL);

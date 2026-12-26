@@ -48,6 +48,8 @@ export type DonationSummary = {
   mySharePct: number;
   /** 내가 달린 날 — 걷기·달리기 거리가 있는 서울 날짜 수. 대상 참가자가 아니면 null (0169) */
   myRunDays: number | null;
+  /** 내가 달린 날마다의 거리(`2027-01-05` → 5.2) — 도장 달력의 재료. `myRunDays`와 같은 곳에서 나온다 */
+  myDailyKm: ReadonlyMap<string, number>;
   /** 챌린지 전체 날짜 수 */
   totalDays: number;
 };
@@ -167,6 +169,8 @@ export function buildDonationSummary(input: {
   );
   const today = donationDistances({ ...input, rows: todayRows, memberIds });
   const myKm = kmOf.get(input.myUserId) ?? null;
+  const myDailyKm: ReadonlyMap<string, number> =
+    (myKm === null ? null : dailyDistances(input.challenge, input.rows).get(input.myUserId)) ?? new Map();
   return {
     totalKm,
     todayKm: today.totalKm,
@@ -176,10 +180,8 @@ export function buildDonationSummary(input: {
     goalRatePct: terms.goalKm ? Math.floor((totalKm / terms.goalKm) * 100 + 1e-9) : null,
     myKm,
     mySharePct: myKm !== null && totalKm > 0 ? (myKm / totalKm) * 100 : 0,
-    myRunDays:
-      myKm === null
-        ? null
-        : (dailyDistances(input.challenge, input.rows).get(input.myUserId)?.size ?? 0),
+    myRunDays: myKm === null ? null : myDailyKm.size,
+    myDailyKm,
     totalDays: inclusiveDays(input.challenge.start_date, input.challenge.end_date),
   };
 }

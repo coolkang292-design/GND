@@ -1,5 +1,6 @@
 import type { ExerciseType } from "@/lib/types";
 
+import { isPaceExercise, paceSecondsPerKm } from "./cardio-pace";
 import { durationSecondsOf, formatDurationAmount } from "./set-timer";
 
 /** 판정 입력 — 종목 하나의 완료 실적 (설계 2026-07-21) */
@@ -60,6 +61,68 @@ export function exerciseMetric(exercise: ComparableExercise): number {
   return distance > 0 ? distance : sum(sets.map(durationSecondsOf));
 }
 
+/** 빠르기를 자랑으로 말하는 최소 차이(1km에 3초)와 최소 거리 — 잠깐 전력 질주한 것을 "빨라졌다"고 하지 않는다 */
+const PACE_GAIN_SECONDS = 3;
+const PACE_MIN_KM = 1;
+
+/**
+ * 걷기·달리기 — 거리·시간·빠르기 가운데 **나아진 것을 모두** 말한다 (사용자 요청 2026-12-26).
+ *
+ * ⚠️ 시간은 **거리도 늘었을 때만** 자랑이다. 같은 5km를 더 오래 뛴 것은 느려진 것이다.
+ * ⚠️ 이 문구를 `runBrags`가 도로 읽어 피드에 크게 그린다. 모양을 바꾸면 거기도 같이 고쳐라
+ *    (`record-beaten.test.ts`가 짝을 지킨다).
+ */
+function runImprovementNote(
+  previous: ComparableExercise,
+  current: ComparableExercise,
+): string | null {
+  const totals = (exercise: ComparableExercise) => {
+    const sets = completedSets(exercise);
+    return {
+      km: sum(sets.map((set) => set.distanceKm)),
+      seconds: sum(sets.map(durationSecondsOf)),
+      // 시간을 안 적은 거리가 섞이면 실제보다 빨라 보인다 — 그때는 빠르기를 말하지 않는다
+      timed: sets.every((set) => set.distanceKm > 0 && durationSecondsOf(set) > 0),
+    };
+  };
+  const before = totals(previous);
+  const after = totals(current);
+  const paceOf = (t: typeof before) =>
+    t.timed && t.km >= PACE_MIN_KM ? paceSecondsPerKm({ distanceKm: t.km, durationSec: t.seconds }) : null;
+  const farther = before.km > 0 && Number(trimNumber(after.km - before.km)) > 0;
+  const longer = before.seconds > 0 && after.seconds > before.seconds && (farther || (before.km <= 0 && after.km <= 0));
+  const paceBefore = paceOf(before);
+  const paceAfter = paceOf(after);
+
+  const parts: string[] = [];
+  if (farther) parts.push(`${trimNumber(after.km - before.km)}km 더`);
+  if (longer) parts.push(`${formatDurationAmount(after.seconds - before.seconds)} 더`);
+  if (paceBefore !== null && paceAfter !== null && paceBefore - paceAfter >= PACE_GAIN_SECONDS) {
+    parts.push(`1km에 ${formatDurationAmount(paceBefore - paceAfter)} 더 빠르게`);
+  }
+  if (parts.length === 0) return null;
+  const verb = /걷기|워킹/.test(current.name) ? "걸었어요" : "뛰었어요";
+  return `${current.name}${objectParticle(current.name)} ${parts.join(", ")} ${verb}`;
+}
+
+export type RunBrag = { key: "distance" | "time" | "pace"; value: string; label: string; unit: string };
+
+/** 저장된 기록 갱신 문구 → 피드에 크게 보여 줄 조각. 달리기·걷기가 아니면 빈 배열(문구 그대로 보여 준다) */
+export function runBrags(note: string | null | undefined): RunBrag[] {
+  const text = note ?? "";
+  if (!/(뛰|걸)었어요/.test(text)) return [];
+  const end = "(?=,| 뛰었어요| 걸었어요)";
+  const amount = "(?:\\d+분(?: \\d+초)?|\\d+초)";
+  const km = text.match(new RegExp(`([\\d.]+km) 더${end}`))?.[1];
+  const time = text.match(new RegExp(`(?:^|[ ,])(${amount}) 더${end}`))?.[1];
+  const pace = text.match(new RegExp(`1km에 (${amount}) 더 빠르게`))?.[1];
+  const brags: RunBrag[] = [];
+  if (km) brags.push({ key: "distance", value: `+${km}`, label: "더 멀리", unit: "거리" });
+  if (time) brags.push({ key: "time", value: `+${time}`, label: "더 오래", unit: "시간" });
+  if (pace) brags.push({ key: "pace", value: `-${pace}`, label: "더 빨리", unit: "1km마다" });
+  return brags;
+}
+
 /**
  * 종목 하나가 직전보다 나아졌으면 사람 말 문구, 아니면 null.
  * 판정은 지표로 하고, 문구는 실제로 변한 항목으로 쓴다.
@@ -68,6 +131,8 @@ export function exerciseImprovementNote(
   previous: ComparableExercise,
   current: ComparableExercise,
 ): string | null {
+  if (isPaceExercise(current)) return runImprovementNote(previous, current);
+
   const before = exerciseMetric(previous);
   const after = exerciseMetric(current);
   if (before <= 0 || after <= before) return null;

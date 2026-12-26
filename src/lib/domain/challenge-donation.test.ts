@@ -120,7 +120,7 @@ describe("buildDonationSummary", () => {
   it("기록도 사람도 없으면 NaN이 아니라 0이다", () => {
     expect(summaryOf([], { participants: [] })).toEqual({
       totalKm: 0, todayKm: 0, estimatedWon: 0, participantCount: 0,
-      goalKm: 2000, goalRatePct: 0, myKm: null, myRunDays: null, totalDays: 30, mySharePct: 0,
+      goalKm: 2000, goalRatePct: 0, myKm: null, myRunDays: null, myDailyKm: new Map(), totalDays: 30, mySharePct: 0,
     });
     expect(summaryOf([]).myKm).toBe(0);
   });
@@ -137,6 +137,7 @@ describe("buildDonationSummary", () => {
     ];
     const s = summaryOf(rows);
     expect(s.myRunDays).toBe(2);
+    expect([...s.myDailyKm]).toEqual([["2027-01-01", 5], ["2027-01-05", 4]]);
     expect(s.totalDays).toBe(30);
     const ranking = buildDonationRanking({ challenge, rows, participants, myUserId: "a" })!;
     expect(ranking.entries.map((e) => [e.userId, e.runDays])).toEqual([["a", 2], ["b", 1]]);

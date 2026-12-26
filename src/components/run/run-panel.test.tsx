@@ -51,6 +51,24 @@ describe("RunPanel", () => {
     expect(screen.getByText("사진 올리는 자리")).toBeTruthy(); // 끝난 뒤에도 바로 올릴 수 있다
   });
 
+  it("적는 숫자는 크게, 1km 시간은 분·초로 보인다", async () => {
+    show();
+    await ready();
+    click(/뛰고 왔어요/);
+    // globals.css가 입력 칸을 16px !important로 고정한다. `!`가 빠지면 숫자가 다시 작아진다
+    for (const label of ["거리 km", "시간 분", "시간 초"]) {
+      expect(screen.getByLabelText(label).className).toMatch(/text-\[3\dpx\]!/);
+    }
+    type("거리 km", "5.2");
+    type("시간 분", "31");
+    type("시간 초", "13");
+    expect(screen.getByTestId("run-pace").textContent).toContain("6분 00초");
+    click(/저장하기/);
+    click(/사진 없이 저장하기/);
+    await screen.findByText("31:13");
+    expect(screen.getByText("1km에").parentElement?.textContent).toBe("1km에6분 00초");
+  });
+
   it("52km는 맞는지 되묻는다", async () => {
     show({ photoRequired: false });
     await ready();

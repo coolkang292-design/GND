@@ -40,12 +40,6 @@ export function formatPace(secondsPerKm: number): string {
   return `${min}'${sec}"/km`;
 }
 
-/** `6분 17초` — `6'17"`이 낯선 사람이 읽는 모양. 입력 화면에서 페이스 옆에 붙인다 */
-export function paceWords(secondsPerKm: number): string {
-  const total = Math.round(secondsPerKm);
-  return `${Math.floor(total / 60)}분 ${String(total % 60).padStart(2, "0")}초`;
-}
-
 /**
  * 1km당 시간으로 읽는 종목 — 러닝·트레드밀·걷기, 그리고 이름이 그런 직접 만든 종목.
  *
