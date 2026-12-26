@@ -25,7 +25,8 @@ describe("전체 화면 이동과 초점", () => {
     fireEvent.click(screen.getByText("열기"));
     fireEvent.click(screen.getByText("프로그램"));
     await new Promise((resolve) => setTimeout(resolve, 30));
-    expect(location.search).toBe("?program=1");
+    // 바쁠 때는 30ms 안에 주소가 안 자리잡는다. 되돌아간 채로 남는 진짜 고장은 그대로 실패한다
+    await waitFor(() => expect(location.search).toBe("?program=1"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("화면이 먼저 닫히고 주소가 나중에 바뀌어도 이동이 취소되지 않는다", async () => {

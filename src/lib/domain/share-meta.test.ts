@@ -72,6 +72,14 @@ describe("challengeShareMeta", () => {
     );
   });
 
+  it("함께 모으는 방은 목표 이야기를 하지 않는다 — 일반 방은 그대로다", () => {
+    const dates = { startDate: "2027-01-01", endDate: "2027-01-31" };
+    expect(challengeShareMeta({ ...dates, together: true }).description).toBe(
+      "1월 1일 ~ 1월 31일, 31일 동안 함께 걷고 달린 거리를 모아요 💪 링크를 누르면 바로 참여돼요.",
+    );
+    expect(challengeShareMeta({ ...dates, together: false }).description).toContain("친구와 목표를 걸고");
+  });
+
   it("날짜를 못 읽으면 기간을 지어내지 않는다", () => {
     for (const p of [{}, { startDate: "2027-01-01" }, { startDate: "2027-01-31", endDate: "2027-01-01" }, { startDate: "x", endDate: "y" }]) {
       const d = challengeShareMeta(p).description;

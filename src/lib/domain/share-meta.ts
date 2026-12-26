@@ -114,6 +114,8 @@ export function challengeShareMeta(input: {
   inviterNickname?: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  /** 함께 모으는 방 — 목표를 정하지 않으므로 "목표를 걸고"라고 하지 않는다 (2026-12-26) */
+  together?: boolean;
 }): ShareMeta {
   const name = cleanChallengeName(input.challengeName);
   const who = cleanNickname(input.inviterNickname);
@@ -129,7 +131,7 @@ export function challengeShareMeta(input: {
 
   return {
     title,
-    description: `${periodPhrase(input.startDate, input.endDate)}친구와 목표를 걸고 같이 운동해요 💪 링크를 누르면 바로 참여돼요.`,
+    description: `${periodPhrase(input.startDate, input.endDate)}${input.together ? "함께 걷고 달린 거리를 모아요" : "친구와 목표를 걸고 같이 운동해요"} 💪 링크를 누르면 바로 참여돼요.`,
     image: OG_IMAGES.challenge,
   };
 }
