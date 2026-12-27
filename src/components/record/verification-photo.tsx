@@ -46,6 +46,7 @@ export function VerificationPhoto({
   onToast,
   onUploaded,
   emphasis = "optional",
+  optionalNote = "선택",
   collapsedInitially = false,
 }: {
   userId: string;
@@ -58,6 +59,8 @@ export function VerificationPhoto({
   onUploaded?: () => void;
   /** `required` = 챌린지 인증 대기 — 사진 인증이 주 CTA (이슈 #16) */
   emphasis?: "required" | "optional";
+  /** 지금은 안 올려도 될 때 제목 옆에 붙는 말. 곧 사진 필수 방이 시작하면 "선택"이라고 하지 않는다 */
+  optionalNote?: string;
   /** Hide optional camera/album choices until the user requests a photo. */
   collapsedInitially?: boolean;
 }) {
@@ -178,9 +181,9 @@ export function VerificationPhoto({
           type="button"
           onClick={() => setOptionalExpanded(true)}
           className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold text-muted"
-          aria-label="운동 사진 추가 (선택)"
+          aria-label={`운동 사진 추가 (${optionalNote})`}
         >
-          <span className="flex items-center gap-2"><UiIcon name="camera" size={17} /> 운동 사진 추가 · 선택</span>
+          <span className="flex items-center gap-2"><UiIcon name="camera" size={17} /> <span className="text-left break-keep">운동 사진 추가 · {optionalNote}</span></span>
           <span aria-hidden="true">＋</span>
         </button>
       </section>
@@ -191,7 +194,7 @@ export function VerificationPhoto({
     <section className="rounded-card border border-line bg-surface p-4 shadow-card">
       <p className="text-xs font-bold text-accent">
         인증 사진
-        {emphasis === "optional" && <span className="ml-1 font-bold text-faint">· 선택</span>}
+        {emphasis === "optional" && <span className="ml-1 font-bold text-faint">· {optionalNote}</span>}
       </p>
 
       {/* 미리보기 + 화면 오버레이 스탬프 (§11 — 파일에 굽지 않음).

@@ -12,7 +12,9 @@ import { VerificationPhoto } from "@/components/record/verification-photo";
 import { Icon } from "@/components/ui/icon";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { formatKm } from "@/lib/domain/challenge-donation";
+import type { UpcomingPhotoRoom } from "@/lib/domain/challenge-confirmation";
 import { countedKm, paceLimitLabel } from "@/lib/domain/challenge-pace";
+import { formatMonthDay } from "@/lib/domain/challenge-time";
 import {
   RUN_KIND,
   isUnusualKm,
@@ -58,6 +60,7 @@ export function RunPanel({
   userId,
   photoRequired,
   paceLimit = null,
+  upcoming = null,
   variant = "challenge",
   onSaved,
   onToast,
@@ -67,6 +70,8 @@ export function RunPanel({
   photoRequired: boolean;
   /** 1km당 이 초까지의 달리기만 더해지는 방 (0172). null = 기준 없음 */
   paceLimit?: number | null;
+  /** 곧 시작할 사진 필수 방 — 지금은 안 올려도 되지만 시작하면 꼭 필요하다고 미리 말한다 */
+  upcoming?: UpcomingPhotoRoom | null;
   /** `record`는 기록 탭용 — 시작은 원래 버튼이 하므로 `뛰고 왔어요`만 둔다 */
   variant?: "challenge" | "record";
   /** 저장했거나 사진을 더 올렸다 — 화면의 거리를 다시 읽는다 */
@@ -302,6 +307,7 @@ export function RunPanel({
           initialSeconds={run && !run.logged ? seconds : null}
           photoRequired={photoRequired}
           paceLimit={paceLimit}
+          upcoming={upcoming}
           // 기록 탭은 챌린지와 상관없는 걷기도 적는 곳이다. 이미 걷기로 시작한 것도 고칠 수 있어야 한다
           kindFixed={paceLimit !== null && variant === "challenge" && kind === "run"}
           busy={busy}
@@ -336,6 +342,7 @@ export function RunPanel({
           result={result}
           photoRequired={photoRequired}
           paceLimit={paceLimit}
+          upcoming={upcoming}
           onPhoto={() => {
             setResult({ ...result, photoDone: true, photoFailed: false });
             onSaved();
@@ -352,6 +359,18 @@ export function RunPanel({
 function isSkipped(r: { kind: RunKind; km: number; seconds: number }, paceLimit: number | null): boolean {
   if (paceLimit === null) return false;
   return countedKm({ exerciseName: RUN_KIND[r.kind].exerciseName, sets: [r], limit: paceLimit }) === 0;
+}
+
+/** 시작하면 사진이 꼭 필요한 기록에만 붙는 말. 어차피 안 더해질 걷기·느린 달리기에는 null */
+function upcomingPhotoFrom(
+  r: { kind: RunKind; km: number; seconds: number },
+  upcoming: UpcomingPhotoRoom | null,
+): string | null {
+  if (!upcoming) return null;
+  // 아직 숫자를 다 안 적었으면 느린지 모른다 — 걷기만 거른다
+  const typed = r.km > 0 && r.seconds > 0;
+  if (typed ? isSkipped(r, upcoming.paceLimit) : r.kind === "walk" && upcoming.paceLimit !== null) return null;
+  return `${formatMonthDay(upcoming.startDate)}부터는`;
 }
 
 function skipReason(kind: RunKind, paceLimit: number): string {
@@ -504,6 +523,7 @@ function RunForm({
   initialSeconds,
   photoRequired,
   paceLimit,
+  upcoming,
   kindFixed,
   busy,
   error,
@@ -517,6 +537,7 @@ function RunForm({
   initialSeconds: number | null;
   photoRequired: boolean;
   paceLimit: number | null;
+  upcoming: UpcomingPhotoRoom | null;
   /** 달리기만 적는 자리 — 걷기 고르기를 숨긴다 */
   kindFixed: boolean;
   busy: boolean;
@@ -552,6 +573,8 @@ function RunForm({
   const total = Number(minText || 0) * 60 + Number(secText || 0);
   const pace = paceSecondsPerKm({ distanceKm: km ?? 0, durationSec: total });
   const skipped = km !== null && km > 0 && total > 0 && isSkipped({ kind, km, seconds: total }, paceLimit);
+
+  const photoFrom = photoRequired ? null : upcomingPhotoFrom({ kind, km: km ?? 0, seconds: total }, upcoming);
 
   function pick(e: React.ChangeEvent<HTMLInputElement>, source: RunPhoto["source"]) {
     const file = e.target.files?.[0];
@@ -738,7 +761,13 @@ function RunForm({
       <div className="mt-4">
         <div className="flex min-h-8 items-center justify-between gap-2">
           <p className="text-[14px] font-extrabold break-keep">
-            {!photoRequired || skipped ? "사진 (안 올려도 돼요)" : photo ? "사진까지 준비됐어요" : "사진을 올려야 더해져요"}
+            {photoFrom
+              ? `${photoFrom} 사진을 올려야 챌린지에 더해져요`
+              : !photoRequired || skipped
+                ? "사진 (안 올려도 돼요)"
+                : photo
+                  ? "사진까지 준비됐어요"
+                  : "사진을 올려야 더해져요"}
           </p>
           {photoRequired && km !== null && km > 0 && !skipped && (
             <span
@@ -797,6 +826,7 @@ function RunResultSheet({
   result,
   photoRequired: roomNeedsPhoto,
   paceLimit,
+  upcoming,
   onPhoto,
   onToast,
   onClose,
@@ -805,6 +835,7 @@ function RunResultSheet({
   result: RunResult;
   photoRequired: boolean;
   paceLimit: number | null;
+  upcoming: UpcomingPhotoRoom | null;
   onPhoto: () => void;
   onToast?: (message: string) => void;
   onClose: () => void;
@@ -813,6 +844,7 @@ function RunResultSheet({
   const skipped = isSkipped(result, paceLimit);
   const photoRequired = roomNeedsPhoto && !skipped;
   const pending = photoRequired && !result.photoDone;
+  const photoFrom = roomNeedsPhoto ? null : upcomingPhotoFrom(result, upcoming);
   const km = `${formatKm(result.km)}km`;
   const pace = paceSecondsPerKm({ distanceKm: result.km, durationSec: result.seconds });
   return (
@@ -878,6 +910,7 @@ function RunResultSheet({
             durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
             completedAtMs={result.completedAtMs}
             emphasis={photoRequired ? "required" : "optional"}
+            optionalNote={photoFrom ? `${photoFrom} 꼭 올려 주세요` : undefined}
             onToast={(m) => (onToast ? onToast(m) : setNote(m))}
             onUploaded={onPhoto}
           />

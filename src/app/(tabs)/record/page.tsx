@@ -271,7 +271,8 @@ import {
 } from "@/lib/domain/achievement-moment";
 import { ChallengeWorkoutResultCard, ChallengePlanFeedback, type DayPlanSession } from "@/components/record/challenge-workout-feedback";
 import { applyChallengePlanAddition } from "@/lib/domain/challenge-plan-addition";
-import { hasPendingChallengeProof, togetherPaceLimit, type ActiveChallengeContext } from "@/lib/domain/challenge-confirmation";
+import { formatMonthDay } from "@/lib/domain/challenge-time";
+import { hasPendingChallengeProof, togetherPaceLimit, upcomingPhotoRoom, type ActiveChallengeContext, type UpcomingPhotoRoom } from "@/lib/domain/challenge-confirmation";
 import { CompletionDetails } from "@/components/record/completion-details";
 import { pickNextCompletionHero } from "@/lib/completion-hero-pick";
 import { captionForEffort } from "@/lib/domain/session-caption";
@@ -529,6 +530,8 @@ type CompletedResult = {
   challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[]; distanceKm: number; skippedKm: number }[];
   /** 완료 카드 사진 번호 — 완료 순간 한 번 뽑는다. 렌더마다 뽑으면 사진이 바뀐다 (2026-09-29) */
   heroImageIndex: number;
+  /** 곧 시작할 방에서라면 사진이 꼭 필요했을 기록인가 — 그 방의 시작일 */
+  photoFrom: string | null;
 };
 
 /** 예정표에서 연 타바타의 미리 채움 (0059) */
@@ -920,6 +923,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
   /** 챌린지가 없는 날의 진화 미션 — 못 읽으면 null(기록 화면은 그대로) */
   const [evolutionMission, setEvolutionMission] = useState<EvolutionMission | null>(null);
   const [activeChallengeContexts, setActiveChallengeContexts] = useState<ActiveChallengeContext[]>([]);
+  /** 곧 시작할 사진 필수 방 — "사진은 선택"이라고 잘못 배우지 않게 미리 말한다 */
+  const [upcomingRoom, setUpcomingRoom] = useState<UpcomingPhotoRoom | null>(null);
   /** 완료 화면에서 인증사진을 올렸는가 — 기여 문구가 "쌓여요"→"쌓였어요"로 바뀐다 */
   const [resultPhotoDone, setResultPhotoDone] = useState(false);
   /**
@@ -2074,7 +2079,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     const loadContexts = async () => {
       const generation = ++loadGeneration;
       try {
-        const active = (await getMyChallenges(userId)).filter(
+        const mine = await getMyChallenges(userId);
+        const active = mine.filter(
           (c) => c.status === "active" && c.myStatus === "joined",
         );
         const loaded = await Promise.allSettled(
@@ -2095,6 +2101,18 @@ function WorkoutScreen({ userId }: { userId: string }) {
           .filter((entry): entry is PromiseFulfilledResult<ActiveChallengeContext> => entry.status === "fulfilled")
           .map((entry) => entry.value);
         setActiveChallengeContexts(contexts);
+        setUpcomingRoom(
+          upcomingPhotoRoom(
+            mine.map((c) => ({
+              status: c.status,
+              myStatus: c.myStatus,
+              photoRequired: Boolean(c.photo_required),
+              together: isTogetherChallenge(c),
+              startDate: c.start_date,
+              paceLimit: c.pace_limit_seconds ?? null,
+            })),
+          ),
+        );
         // 일부라도 못 읽었으면 "챌린지 없음"으로 단정하지 않는다
         setChallengeLoaded(!loaded.some((entry) => entry.status === "rejected"));
         // Keep the picker/category warnings aware of every joined active challenge.
@@ -4426,6 +4444,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
         ),
         recordNote,
         heroImageIndex: pickNextCompletionHero(),
+        photoFrom:
+          upcomingRoom && doneDistanceKm(draft.exercises, upcomingRoom.paceLimit) > 0
+            ? upcomingRoom.startDate
+            : null,
         // draft를 비우기 전에 계산한다 — 아래 setDraft(emptyDraft())가 지운다
         challengeResults: activeChallengeContexts.map((context) => ({
           context,
@@ -5528,6 +5550,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
             completedAtMs={result.completedAtMs}
             onToast={showToast}
             emphasis={proofPending ? "required" : "optional"}
+            optionalNote={
+              result.photoFrom ? `${formatMonthDay(result.photoFrom)}부터는 꼭 올려 주세요` : undefined
+            }
             collapsedInitially={!proofPending}
             onUploaded={() => {
               setResultPhotoDone(true);
@@ -6125,6 +6150,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
               variant="record"
               photoRequired={activeChallengeContexts.some((c) => c.together && c.photoRequired)}
               paceLimit={runPaceLimit}
+              upcoming={upcomingRoom}
               onSaved={(done) => {
                 if (done) dropLoggedRun(RUN_KIND[done.kind].exerciseName);
                 setDidWorkoutToday(true);

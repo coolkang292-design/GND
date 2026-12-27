@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { challengeConfirmationLabel, hasPendingChallengeProof } from "./challenge-confirmation";
+import { challengeConfirmationLabel, hasPendingChallengeProof, upcomingPhotoRoom } from "./challenge-confirmation";
 const gain = [{ type: "workout_days" as const, delta: 1, label: "운동일", target: 10, unit: "일" }];
 describe("independent per-challenge verification", () => {
   const goals = [{ id: "goal" } as never];
@@ -27,5 +27,17 @@ describe("independent per-challenge verification", () => {
     expect(challengeConfirmationLabel(true, true, "unavailable")).toBe("unavailable");
     expect(challengeConfirmationLabel(true, true, "confirmed")).toBe("confirmed");
     expect(challengeConfirmationLabel(true, false, "confirmed")).toBe("pending");
+  });
+});
+
+describe("upcomingPhotoRoom — 시작 전인 사진 필수 방", () => {
+  const room = { status: "setup", myStatus: "joined" as string | null, photoRequired: true, together: true, startDate: "2027-01-01", paceLimit: 600 as number | null };
+  it("가장 먼저 시작하는 방을 고른다", () => {
+    expect(upcomingPhotoRoom([{ ...room, startDate: "2027-02-01", paceLimit: null }, room])).toEqual({ startDate: "2027-01-01", paceLimit: 600 });
+  });
+  it("시작한 방·초대만 받은 방·사진이 없어도 되는 방·겨루는 방은 아니다", () => {
+    for (const over of [{ status: "active" }, { status: "ended" }, { myStatus: "invited" }, { myStatus: null }, { photoRequired: false }, { together: false }]) {
+      expect(upcomingPhotoRoom([{ ...room, ...over }]), JSON.stringify(over)).toBeNull();
+    }
   });
 });

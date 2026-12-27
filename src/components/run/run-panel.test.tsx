@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   beginRun: vi.fn(), cancelRun: vi.fn(), completeRun: vi.fn(), isRunAlive: vi.fn(), loadRun: vi.fn(), saveRun: vi.fn(),
 }));
 vi.mock("@/lib/run-session", () => api);
-vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: () => <p>사진 올리는 자리</p> }));
+vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote }: { optionalNote?: string }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p></> }));
 
 import { RunPanel } from "./run-panel";
 
@@ -156,5 +156,47 @@ describe("RunPanel", () => {
     show({ variant: "record" });
     await ready();
     expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+});
+
+describe("곧 시작할 사진 필수 방 (2026-12-27)", () => {
+  const upcoming = { startDate: "2027-01-01", paceLimit: 600 };
+  const open = async (over: Partial<Parameters<typeof RunPanel>[0]> = {}) => {
+    show({ variant: "record", photoRequired: false, upcoming, ...over });
+    await ready();
+    click(/뛰고 왔어요/);
+  };
+
+  it("시작 전에도 사진이 필요해진다고 말하고, 저장은 막지 않는다", async () => {
+    await open();
+    expect(screen.getByText("1월 1일부터는 사진을 올려야 챌린지에 더해져요")).toBeTruthy();
+    expect(screen.queryByText(/안 올려도 돼요/)).toBeNull();
+    type("거리 km", "5");
+    type("시간 분", "30");
+    click(/저장하기/);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.getByText("1월 1일부터는 꼭 올려 주세요")).toBeTruthy();
+  });
+
+  it("어차피 안 더해질 걷기·느린 달리기에는 사진을 조르지 않는다", async () => {
+    await open();
+    type("거리 km", "5");
+    type("시간 분", "51");
+    expect(screen.getByText("사진 (안 올려도 돼요)")).toBeTruthy();
+    type("시간 분", "50");
+    expect(screen.getByText(/1월 1일부터는/)).toBeTruthy();
+    click(/^걷기$/);
+    expect(screen.getByText("사진 (안 올려도 돼요)")).toBeTruthy();
+  });
+
+  it("이미 사진 필수 방에서 달리는 중이면 그 방의 말이 먼저다", async () => {
+    await open({ photoRequired: true });
+    expect(screen.getByText("사진을 올려야 더해져요")).toBeTruthy();
+    expect(screen.queryByText(/1월 1일부터는/)).toBeNull();
+  });
+
+  it("그런 방이 없으면 예전 그대로다", async () => {
+    await open({ upcoming: null });
+    expect(screen.getByText("사진 (안 올려도 돼요)")).toBeTruthy();
   });
 });
