@@ -18,6 +18,10 @@ import { weekTotals, type DayBar } from "@/lib/domain/today-status";
  *    이유가 없다 — 이 앱의 다른 진행바도 전부 div다. 높이 계산은
  *    `domain/today-status.ts`에 있고 테스트가 지킨다.
  *
+ * 2026-12-30 사용자 요청("이 화면도 수정해줘") — **누를 수 있는 것만 네모로 그린다.** 이 카드는
+ * 누르는 것이 아니라서 테두리·바탕을 걷고 배경 사진 위에 바로 크게 쓴다. 라임은 **오늘** 칸에만
+ * 쓴다 — 일곱 칸이 다 라임이면 오늘이 안 보인다.
+ *
  * ⚠️ 운동 **중**에는 이 카드를 그리지 않는다(부르는 쪽이 판단). 진행 중 화면이
  *    이미 상태를 말하는데 그 위에 "오늘은 아직"을 얹으면 거짓말이 된다.
  */
@@ -55,36 +59,17 @@ export function TodayStatusCard({
         : `${totals.days}일 · ${mins}분`;
 
   /*
-    2026-10-05 Performance Social 기록 시안(① 운동 준비) — `오늘 상태` 라벨 · 큰 상태 문구 ·
-    스트릭 알약 · 최근 7일 막대를 **두 상태 모두** 그린다(시안은 운동 전에도 막대가 있다).
-
-    ⚠️ 두 상태가 배타적이라는 규칙은 그대로다 — 막대는 **지난 7일 기록**이라 "아직"과
-       모순되지 않는다. 섞지 않는 것은 문장이다: 운동 전엔 `오늘의 운동` 한 줄, 완료엔
-       칭찬 문구만.
-    ⚠️ 이모지(💪·🎉)는 쓰지 않는다(기획안 17-A). 불꽃은 패키지 장식이다.
+    ⚠️ 막대는 **지난 7일 기록**이라 "아직"과 모순되지 않는다 — 두 상태 모두 그린다. 섞지 않는
+       것은 문장이다: 운동 전엔 `오늘의 운동` 한 줄, 완료엔 칭찬 문구만.
+    ⚠️ 이모지(💪·🎉)는 쓰지 않는다(기획안 17-A).
   */
   return (
-    <section
-      className={`rounded-card border bg-surface p-4 shadow-card ${
-        didWorkoutToday ? "border-accent/50" : "border-line-strong"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11.5px] font-bold text-muted">오늘 상태</p>
-          <p className={`mt-0.5 text-[22px] font-black tracking-tight ${didWorkoutToday ? "text-accent" : ""}`}>
-            {didWorkoutToday ? "오늘 운동 완료!" : "오늘은 아직이에요"}
-          </p>
-        </div>
-        {streak > 0 && (
-          <span className="mt-0.5 inline-flex h-6 flex-none items-center gap-1 rounded-full border border-warn/55 bg-black/35 px-2.5 text-[11px] font-extrabold">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/gnd/decorations/flame-32.webp" alt="" width={14} height={14} className="h-3.5 w-3.5" />
-            {streak} DAY STREAK
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-[12.5px] leading-5 text-muted">{headline}</p>
+    <section className="px-1 pt-2 pb-3">
+      {/* 연속 일수는 아래 문장이 이미 말한다 — 알약으로 한 번 더 쓰지 않는다 */}
+      <h2 className="text-[38px] leading-[1.1] font-black tracking-[-0.045em] break-keep">
+        {didWorkoutToday ? "오늘 운동 완료!" : "오늘은 아직이에요"}
+      </h2>
+      <p className="mt-2 text-[14px] leading-[1.5] break-keep text-text/80">{headline}</p>
 
       {/* 막대 7칸. 눈이 아니라 **글자로도** 읽히게 aria-label을 붙인다 —
           스크린리더에 높이는 아무 의미가 없다. */}
@@ -93,23 +78,35 @@ export function TodayStatusCard({
         aria-label={`최근 7일 운동: ${bars
           .map((b) => `${b.label} ${b.done ? `${b.minutes}분` : "쉼"}`)
           .join(", ")}`}
-        className="mt-3 flex h-[72px] items-end justify-between gap-2"
+        className="mt-5 grid grid-cols-7 gap-1.5"
       >
         {bars.map((b) => (
-          <div key={b.dayKey} className="flex flex-1 flex-col items-center gap-1">
-            <div className="flex h-12 w-full items-end justify-center">
+          <div key={b.dayKey} className="min-w-0 text-center">
+            {/* 위 20px은 가장 긴 막대의 숫자 자리 */}
+            <div className="flex h-[116px] items-end pt-5">
               <div
-                className={`w-[10px] rounded-full ${
-                  b.done ? "bg-accent" : "bg-surface-3"
-                } ${b.isToday && b.done ? "shadow-[0_0_0_2px_rgba(200,255,61,0.25)]" : ""}`}
-                // 안 한 날도 바닥 점이 보이게 최소 높이를 남긴다 — 칸이 아예 없으면
+                className={`relative w-full rounded-[7px] ${
+                  b.done ? (b.isToday ? "bg-accent" : "bg-text/35") : "bg-text/15"
+                }`}
+                // 안 한 날도 바닥 선이 보이게 최소 높이를 남긴다 — 칸이 아예 없으면
                 // 요일 글자만 떠 있어 "그래프가 깨졌나" 싶다.
-                style={{ height: b.done ? `${b.heightPercent}%` : "6px" }}
-              />
+                style={{ height: b.done ? `${b.heightPercent}%` : "4px" }}
+              >
+                {/* 0분으로 적힌 날(지난 운동을 나중에 적음)은 숫자를 안 쓴다 — "0분"은 안 했다로 읽힌다 */}
+                {b.done && b.minutes > 0 && (
+                  <span
+                    className={`absolute inset-x-0 bottom-full mb-1 text-[11px] leading-none font-bold tabular-nums ${
+                      b.isToday ? "text-accent" : "text-text/75"
+                    }`}
+                  >
+                    {b.minutes}분
+                  </span>
+                )}
+              </div>
             </div>
             <span
-              className={`text-[10.5px] ${
-                b.isToday ? "font-extrabold text-accent" : "text-faint"
+              className={`mt-1.5 block text-[12px] ${
+                b.isToday ? "font-extrabold text-accent" : "font-semibold text-muted"
               }`}
             >
               {b.label}
@@ -119,12 +116,10 @@ export function TodayStatusCard({
       </div>
 
       {didWorkoutToday ? (
-        <p className="mt-2 text-[11.5px] text-muted">이번 7일 · {totalLabel}</p>
+        <p className="mt-3 text-[14px] font-bold">이번 7일 {totalLabel}</p>
       ) : (
         todayLine && (
-          <p className="mt-3 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12.5px] font-bold">
-            오늘의 운동 · {todayLine}
-          </p>
+          <p className="mt-3 text-[14px] font-bold">오늘의 운동 · {todayLine}</p>
         )
       )}
     </section>

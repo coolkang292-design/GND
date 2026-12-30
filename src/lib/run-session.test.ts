@@ -34,6 +34,7 @@ beforeEach(() => {
     uploadWorkoutImage: step("photo", undefined),
     finishWorkout: step("finish", { xpAwarded: 110 }),
     finalizeWorkoutVerification: step("verify", { ok: true }),
+    awardWorkoutPhotoXp: step("photoXp", { awarded: true, xpAwarded: 10 }),
   });
 });
 
@@ -42,8 +43,8 @@ describe("챌린지에서 바로 달리기", () => {
     const run = await beginRun("me", "run", false);
     expect(isRunSession("me", "s1")).toBe(true);
     const r = await completeRun({ userId: "me", run, kind: "run", km: 5.2, seconds: 1800, photo });
-    expect(calls).toEqual(["active", "create", "start", "exercises", "photo", "finish", "verify"]);
-    expect(r).toMatchObject({ km: 5.2, photoDone: true, photoFailed: false, xp: 110 });
+    expect(calls).toEqual(["active", "create", "start", "exercises", "photo", "finish", "verify", "photoXp"]);
+    expect(r).toMatchObject({ km: 5.2, photoDone: true, photoFailed: false, xp: 120 });
     expect(loadRun("me")).toBeNull();
     // 기록 탭에 담아 둔 계획은 건드리지 않는다
     expect(localStorage.getItem("gnd-workout-draft")).toBe("담아 둔 계획");
@@ -61,7 +62,15 @@ describe("챌린지에서 바로 달리기", () => {
     const run = await beginRun("me", "walk", true);
     const r = await completeRun({ userId: "me", run, kind: "walk", km: 3, seconds: 1800, photo });
     expect(calls).toContain("finish");
+    expect(calls).not.toContain("photoXp");
     expect(r).toMatchObject({ photoDone: false, photoFailed: true });
+  });
+
+  it("사진 XP를 못 받아도 기록과 인증은 성공이다", async () => {
+    w.awardWorkoutPhotoXp = vi.fn(async () => { throw new Error("network"); });
+    const run = await beginRun("me", "run", false);
+    const r = await completeRun({ userId: "me", run, kind: "run", km: 3, seconds: 1800, photo });
+    expect(r).toMatchObject({ photoDone: true, xp: 110 });
   });
 
   it("완료가 실패하면 달리기를 남겨 두어 같은 기록으로 다시 누를 수 있다", async () => {

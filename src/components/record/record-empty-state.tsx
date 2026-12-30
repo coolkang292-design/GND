@@ -120,10 +120,7 @@ export function RecordEmptyState({
      "제안 없는 날" 카드는 없다. 퀘스트 문구가 없는 때는 오늘 이미 계획이 있거나
      운동을 마친 날뿐이고, 그때는 아래 시작 타일만 그린다. */
   return (
-    <section
-      data-testid="record-start-card"
-      className="rounded-[22px] border border-line-strong bg-surface p-4 shadow-card"
-    >
+    <section data-testid="record-start-card">
       {suggestionBody && (
         <p className="mb-3 text-[14px] leading-5 text-muted">{suggestionBody}</p>
       )}
@@ -172,9 +169,11 @@ export function StartOptions({
   onAdd: () => void;
   onLoadRoutine?: () => void;
 }) {
+  // 타일이 홀수면 `운동 계획`이 한 줄을 다 쓴다 — 안 그러면 오른쪽에 빈 구멍이 남는다
+  const odd = [hasHistory, showInterval, true, showRoutine].filter(Boolean).length % 2 === 1;
   return (
     <div data-testid="start-options" className="relative">
-      <h3 className="mb-2.5 px-1 text-[16px] font-extrabold">
+      <h3 className="mb-3 px-1 text-[20px] font-black tracking-[-0.03em]">
         {withQuest ? "다른 방법으로 시작하기" : "운동 시작하기"}
       </h3>
       <div className="grid grid-cols-2 gap-2">
@@ -182,7 +181,7 @@ export function StartOptions({
           <Tile
             title="지난 운동"
             sub="그대로 담기"
-            icon={<UiIcon name="hub-past" size={22} />}
+            icon={<UiIcon name="hub-past" size={26} />}
             onClick={onLoadRecent}
           />
         )}
@@ -190,22 +189,23 @@ export function StartOptions({
           <Tile
             title="4분 인터벌"
             sub="바로 시작"
-            icon={<Icon name="interval" size={22} className="text-accent" />}
+            icon={<Icon name="interval" size={26} className="text-accent" />}
             onClick={onApplySecondary!}
           />
         )}
         <Tile
           title="운동 계획"
           sub="새로 만들기"
-          icon={<UiIcon name="goal" size={22} />}
+          icon={<UiIcon name="goal" size={26} className={primaryAdd ? "text-current" : ""} />}
           onClick={onAdd}
           primary={primaryAdd}
+          wide={odd}
         />
         {showRoutine && (
           <Tile
             title="내 루틴"
             sub="불러오기"
-            icon={<UiIcon name="hub-routine" size={22} />}
+            icon={<UiIcon name="hub-routine" size={26} />}
             onClick={onLoadRoutine!}
           />
         )}
@@ -214,34 +214,42 @@ export function StartOptions({
   );
 }
 
-/** 시안의 타일 — 왼쪽 위 아이콘, 왼쪽 아래 제목과 한 줄 설명 */
+/**
+ * 시작 타일 — 왼쪽 위 아이콘, 왼쪽 아래 제목과 한 줄 설명.
+ *
+ * `primary`는 퀘스트 버튼이 없는 날의 첫 길이다. 라임으로 **가득** 채운다(2026-12-30) — 그날
+ * 화면에서 라임 덩어리는 이것 하나라 어디를 누를지 바로 보인다.
+ */
 function Tile({
   title,
   sub,
   icon,
   onClick,
   primary = false,
+  wide = false,
 }: {
   title: string;
   sub: string;
   icon: React.ReactNode;
   onClick: () => void;
-  /** 퀘스트 버튼이 없는 날의 첫 길 — 테두리만 라임으로 */
   primary?: boolean;
+  wide?: boolean;
 }) {
   return (
     <button
       type="button"
       data-priority={primary ? "primary" : "secondary"}
       onClick={onClick}
-      className={`flex min-h-[72px] items-center gap-3 rounded-2xl border bg-surface p-3.5 text-left ${
-        primary ? "border-accent/60" : "border-line"
+      className={`flex min-h-[72px] rounded-2xl border p-4 text-left transition-transform duration-100 active:scale-[0.97] ${
+        wide ? "col-span-2 items-center gap-4" : "flex-col items-start justify-between gap-5"
+      } ${
+        primary ? "border-accent bg-accent text-accent-ink" : "border-line-strong bg-surface"
       }`}
     >
-      <span className="flex h-9 w-9 flex-none items-center justify-center">{icon}</span>
+      <span className="flex-none">{icon}</span>
       <span className="min-w-0">
-        <span className="block text-[16px] font-extrabold leading-tight">{title}</span>
-        <span className="mt-0.5 block text-[13px] leading-tight text-muted">{sub}</span>
+        <span className="block text-[18px] font-black leading-tight tracking-[-0.03em]">{title}</span>
+        <span className={`mt-1 block text-[13px] leading-tight ${primary ? "font-semibold" : "text-muted"}`}>{sub}</span>
       </span>
     </button>
   );

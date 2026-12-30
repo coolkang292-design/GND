@@ -11,6 +11,7 @@ import { compressImage } from "@/lib/image";
 import { noteRecordBeaten } from "@/lib/record-beaten";
 import { claimWorkoutStamp } from "@/lib/stamps";
 import {
+  awardWorkoutPhotoXp,
   cancelWorkout,
   createDraftSession,
   finalizeWorkoutVerification,
@@ -175,11 +176,21 @@ export async function completeRun(input: {
   saveRun(userId, null);
 
   let photoDone = false;
+  let photoXp = 0;
   if (stored) {
     try {
       photoDone = (await finalizeWorkoutVerification(run.sessionId)) !== null;
     } catch {
       photoDone = false;
+    }
+    // 완료보다 먼저 올린 사진이라 완료 심부름이 사진 XP를 주지 않는다 — 따로 청구한다
+    if (photoDone) {
+      try {
+        const award = await awardWorkoutPhotoXp(run.sessionId);
+        photoXp = award.awarded ? (award.xpAwarded ?? 10) : 0;
+      } catch {
+        photoXp = 0;
+      }
     }
   }
   const [record] = await Promise.allSettled([
@@ -200,7 +211,7 @@ export async function completeRun(input: {
     km: input.km,
     seconds: input.seconds,
     completedAtMs: doneAtMs,
-    xp: xp.xpAwarded ?? null,
+    xp: photoXp > 0 ? (xp.xpAwarded ?? 0) + photoXp : (xp.xpAwarded ?? null),
     photoDone,
     photoFailed: input.photo !== null && !photoDone,
     recordNote: record.status === "fulfilled" ? record.value : null,

@@ -264,3 +264,19 @@ describe("SessionPhotoManager — 마운트 인증 확정", () => {
     expect(mocks.finalizeWorkoutVerification).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("SessionPhotoManager — 운동 중 사진의 XP", () => {
+  it("화면이 열리면 인증을 맞춘 뒤 사진 XP를 한 번 청구한다", async () => {
+    mocks.awardWorkoutPhotoXp.mockResolvedValue({ awarded: true, xpAwarded: 10 });
+    const { onToast } = setup();
+    await waitFor(() => expect(onToast).toHaveBeenCalledWith("인증 사진 +10 XP"));
+    expect(mocks.awardWorkoutPhotoXp).toHaveBeenCalledTimes(1);
+  });
+
+  it("사진이 없으면 청구하지 않는다", async () => {
+    mocks.listSessionPhotos.mockResolvedValue([]);
+    const { onPhotosChange } = setup();
+    await waitFor(() => expect(onPhotosChange).toHaveBeenCalled());
+    expect(mocks.awardWorkoutPhotoXp).not.toHaveBeenCalled();
+  });
+});

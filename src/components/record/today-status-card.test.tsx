@@ -137,5 +137,8 @@ describe("TodayStatusCard — 완료", () => {
     );
     // 8/17은 0분이지만 done이라 최소 높이가 붙는다
     expect(html).toContain("height:12%");
+    // 막대 위 숫자로 "0분"을 쓰지 않는다. 시간을 잰 날은 쓴다
+    expect(html).not.toContain(">0분<");
+    expect(html).toContain(">40분<");
   });
 });

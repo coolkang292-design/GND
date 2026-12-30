@@ -7,7 +7,8 @@ const api = vi.hoisted(() => ({
   beginRun: vi.fn(), cancelRun: vi.fn(), completeRun: vi.fn(), isRunAlive: vi.fn(), loadRun: vi.fn(), saveRun: vi.fn(),
 }));
 vi.mock("@/lib/run-session", () => api);
-vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote }: { optionalNote?: string }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p></> }));
+vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote, initialAttempt }: { optionalNote?: string; initialAttempt?: unknown }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p>{initialAttempt ? <p>못 올린 사진 있음</p> : null}</> }));
+vi.mock("@/components/record/workout-photo-prompt", () => ({ WorkoutPhotoPrompt: ({ required, onUploaded, onFailed, onClose }: { required: boolean; onUploaded: () => void; onFailed: (a: unknown) => void; onClose: () => void }) => <div role="dialog" aria-label="사진 화면">{required ? <p>사진 필수</p> : null}<button onClick={() => { onUploaded(); onClose(); }}>올림</button><button onClick={() => onFailed({})}>실패</button><button onClick={onClose}>나중에</button></div> }));
 
 import { RunPanel } from "./run-panel";
 
@@ -24,6 +25,7 @@ const ready = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.setItem("gnd-photo-prompt:me", "off"); // 사진 화면은 아래 따로 본다
   api.loadRun.mockReturnValue(null);
   api.isRunAlive.mockResolvedValue(true);
   api.cancelRun.mockResolvedValue(undefined);
@@ -198,5 +200,42 @@ describe("곧 시작할 사진 필수 방 (2026-12-27)", () => {
   it("그런 방이 없으면 예전 그대로다", async () => {
     await open({ upcoming: null });
     expect(screen.getByText("사진 (안 올려도 돼요)")).toBeTruthy();
+  });
+});
+
+describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
+  const saveRunWithoutPhoto = async () => {
+    localStorage.removeItem("gnd-photo-prompt:me");
+    show();
+    await ready();
+    click(/뛰고 왔어요/);
+    type("거리 km", "5.2");
+    type("시간 분", "30");
+    click(/저장하기/);
+    await screen.findByRole("dialog", { name: "사진 화면" });
+  };
+
+  it("되묻지 않고 저장한 뒤 사진 화면을 먼저 보여 준다. 나중에 하면 결과로 간다", async () => {
+    await saveRunWithoutPhoto();
+    expect(api.completeRun).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("기록했어요")).toBeNull();
+    expect(screen.getByText("사진 필수")).toBeTruthy();
+    click(/^나중에$/);
+    expect(screen.getByText("기록했어요")).toBeTruthy();
+    expect(screen.getByText("사진을 올려야 5.2km가 더해져요")).toBeTruthy();
+  });
+
+  it("올리면 바로 결과로 가고 더해졌다고 말한다", async () => {
+    await saveRunWithoutPhoto();
+    click(/^올림$/);
+    expect(screen.queryByRole("dialog", { name: "사진 화면" })).toBeNull();
+    expect(screen.getByText("5.2km 더했어요!")).toBeTruthy();
+  });
+
+  it("못 올리고 나중에를 누르면 그 사진을 결과 화면이 이어받는다", async () => {
+    await saveRunWithoutPhoto();
+    click(/^실패$/);
+    click(/^나중에$/);
+    expect(screen.getByText("못 올린 사진 있음")).toBeTruthy();
   });
 });

@@ -14,10 +14,10 @@ export function TodayFeedNotice({ count }: { count: number }) {
   return (
     <div
       data-testid="today-feed-notice"
-      className="flex items-start gap-2.5 rounded-card border border-accent/40 bg-accent-weak/25 px-3.5 py-3"
+      className="flex items-start gap-2 px-1"
     >
-      <Icon name="users" size={18} className="mt-0.5 flex-none text-accent" />
-      <p className="text-[13px] leading-5 text-text">
+      <Icon name="users" size={17} className="mt-0.5 flex-none text-muted" />
+      <p className="text-[13px] leading-5 break-keep text-text/80">
         <span className="font-extrabold">오늘 올린 피드가 있어요.</span>{" "}
         운동을 추가하면 새 게시물이 아니라{" "}
         <span className="font-extrabold">그 피드에 합쳐져요.</span>

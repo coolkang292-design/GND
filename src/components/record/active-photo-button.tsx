@@ -31,12 +31,15 @@ export function ActivePhotoButton({
   sessionId,
   onToast,
   onCountChange,
+  onPendingChange,
 }: {
   userId: string;
   sessionId: string;
   onToast: (message: string) => void;
   /** 사진 수가 바뀔 때 — 완료 화면이 이어받을 수 있게 부모에게 알린다 */
   onCountChange?: (count: number) => void;
+  /** 올리기 시작하면 +1, 끝나거나 실패하면 -1 — 올라가는 사진이 있으면 완료 뒤 사진 화면을 건너뛴다 */
+  onPendingChange?: (delta: 1 | -1) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [saved, setSaved] = useState(0);
@@ -84,6 +87,7 @@ export function ActivePhotoButton({
 
   function handleFile(file: File) {
     setInFlight((n) => n + 1);
+    onPendingChange?.(1);
     // ⚠️ 이 체인을 `await` 하지 않는다 — 그게 이 컴포넌트의 요점이다.
     void (async () => {
       try {
@@ -112,6 +116,7 @@ export function ActivePhotoButton({
         );
       } finally {
         setInFlight((n) => Math.max(0, n - 1));
+        onPendingChange?.(-1);
       }
     })();
   }

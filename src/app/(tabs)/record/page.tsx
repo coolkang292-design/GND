@@ -74,6 +74,10 @@ import { ActivePhotoButton } from "@/components/record/active-photo-button";
 import { LiveCrewStrip } from "@/components/record/live-crew-strip";
 import { SessionPhotoManager } from "@/components/record/session-photo-manager";
 import { VerificationPhoto } from "@/components/record/verification-photo";
+import type { PhotoAttempt } from "@/hooks/use-proof-upload";
+import { WorkoutPhotoPrompt } from "@/components/record/workout-photo-prompt";
+import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
+import { loadPhotoPrompt } from "@/lib/photo-prompt";
 import { CaptionPicker } from "@/components/feed/caption-picker";
 import {
   applyMyWeights,
@@ -337,6 +341,7 @@ import {
   cancelWorkout,
   clearDraft,
   clearSetTimer,
+  awardWorkoutPhotoXp,
   finalizeWorkoutVerification,
   listSessionPhotoRows,
   finishWorkout,
@@ -516,6 +521,14 @@ export default function RecordPage() {
   }
   return <WorkoutScreen userId={userId} />;
 }
+
+/** 저장이 끝난 운동의 사진 찍기 화면. `resume` = 원래 가던 길(도장 → 결과) */
+type PhotoPromptMoment = {
+  sessionId: string;
+  durationMinutes: number;
+  required: boolean;
+  resume: () => void;
+};
 
 type CompletedResult = {
   sessionId: string;
@@ -985,6 +998,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
   /** Preserve today's authoritative color even if the read-only calendar query fails. */
   const [resultStampAward, setResultStampAward] = useState<StampAward | null>(null);
   const finishRevealRef = useRef<(() => void) | null>(null);
+  /**
+   * 저장이 끝난 뒤, 도장보다 먼저 보여 주는 사진 찍기 화면 (2026-12-30).
+   * 닫히면 `resume`이 원래 가던 길(도장 → 결과)을 잇는다. ref는 두 번 잇지 않게 하는 문이다.
+   */
+  const [photoPrompt, setPhotoPrompt] = useState<PhotoPromptMoment | null>(null);
+  const photoPromptRef = useRef<PhotoPromptMoment | null>(null);
+  /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
+  const [failedPhoto, setFailedPhoto] = useState<{ sessionId: string; attempt: PhotoAttempt } | null>(null);
+  /** 운동 중에 찍어 아직 올라가는 사진 수 */
+  const pendingPhotosRef = useRef(0);
   const finishingRef = useRef(false); // 종료 재진입 방지
   const [loadingExerciseKey, setLoadingExerciseKey] = useState<string | null>(
     null,
@@ -4311,7 +4334,17 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }, COMPLETION_AUTO_FINISH_MS);
   }
 
+  function closePhotoPrompt() {
+    const moment = photoPromptRef.current;
+    if (!moment) return;
+    photoPromptRef.current = null;
+    setPhotoPrompt(null);
+    moment.resume();
+  }
+
   async function handleFinish() {
+    // 이미 저장하고 사진 화면을 보는 중이다 — 같은 운동을 또 끝내지 않는다
+    if (photoPromptRef.current) return;
     // Skip an already-saved reveal without replaying complete_workout or rerolling.
     if (finishRevealRef.current) {
       finishRevealRef.current();
@@ -4364,16 +4397,26 @@ function WorkoutScreen({ userId }: { userId: string }) {
         ⚠️ 실패해도 완료 흐름을 막지 않는다 — 기록·XP·챌린지 결과가 사진 하나
            때문에 통째로 사라지면 안 된다. 사진은 이미 저장돼 있고, 완료 화면의
            사진 관리에서 다시 확정할 수 있다.
-        ⓘ 사진 XP는 여기서 청구하지 않는다. `award_workout_photo_xp`는 세션
-          기준 멱등이고, 완료 화면이 제 자리에서 청구한다.
+        ⓘ 사진 XP도 여기서 청구한다 (2026-12-30). 완료 화면은 거기서 **새로** 올릴 때만
+          청구해서, 운동 중에만 찍은 사람은 +10 XP를 못 받았다. 서버가 세션당 한 번만
+          주므로 완료 화면과 겹쳐도 된다. 완료를 늦추지 않게 기다리지 않는다.
       */
+      let photoCount: number | null = null;
       try {
         const rows = await listSessionPhotoRows(sessionId);
+        photoCount = rows.length;
         // 완료 화면이 어떤 모습으로 열릴지 정한다 — 0장이면 예전 VerificationPhoto,
         // 1장 이상이면 썸네일 관리 화면.
         setResultPhotoCount(rows.length);
         setResultPhotoDone(rows.length > 0);
-        if (rows.length > 0) await finalizeWorkoutVerification(sessionId);
+        if (rows.length > 0) {
+          await finalizeWorkoutVerification(sessionId);
+          void awardWorkoutPhotoXp(sessionId)
+            .then((photoXp) => {
+              if (photoXp.awarded) showToast(`인증 사진 +${photoXp.xpAwarded ?? 10} XP`);
+            })
+            .catch(() => undefined);
+        }
       } catch {
         // 조용히 넘긴다 — 완료 화면에서 되살릴 수 있다
         setResultPhotoCount(0);
@@ -4432,6 +4475,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       }
       // 새 결과 화면이니 지난 회차의 한마디 선택을 지운다 (2026-08-30)
       setResultCaption(null);
+      setFailedPhoto(null);
       const completedResult: CompletedResult = {
         sessionId,
         feedPath: completedWorkoutFeedPath(sessionId, s?.visibility),
@@ -4503,13 +4547,35 @@ function WorkoutScreen({ userId }: { userId: string }) {
         // Pull pending plans only after the draft is emptied.
         void enqueuePlanSync(pullPlanNow);
       };
-      if (showStamp && award) {
-        setStampMoment({sessionId, dateKey: award.dateKey, variant: award.variant});
-        finishRevealRef.current = showSavedResult;
+      const resume = () => {
+        if (showStamp && award) {
+          setStampMoment({sessionId, dateKey: award.dateKey, variant: award.variant});
+          finishRevealRef.current = showSavedResult;
+          clearAutoFinish();
+          autoFinishTimer.current = setTimeout(showSavedResult, STAMP_REVEAL_DURATION_MS);
+        } else {
+          showSavedResult();
+        }
+      };
+      if (
+        shouldShowPhotoPrompt({
+          enabled: loadPhotoPrompt(userId),
+          replay: xp.idempotentReplay,
+          photoCount,
+          pendingUploads: pendingPhotosRef.current,
+        })
+      ) {
         clearAutoFinish();
-        autoFinishTimer.current = setTimeout(showSavedResult, STAMP_REVEAL_DURATION_MS);
+        const moment: PhotoPromptMoment = {
+          sessionId,
+          durationMinutes: completedResult.durationMinutes,
+          required: hasPendingChallengeProof(completedResult.challengeResults, false),
+          resume,
+        };
+        photoPromptRef.current = moment;
+        setPhotoPrompt(moment);
       } else {
-        showSavedResult();
+        resume();
       }
     } catch (e) {
       setFinishSaveError(true);
@@ -5544,6 +5610,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
           />
         ) : (
           <VerificationPhoto
+            // 사진 화면을 닫은 뒤에 실패가 도착할 수도 있다 — 그때 "다시 시도"로 새로 연다
+            // 다른 운동의 사진은 이어받지 않는다
+            key={failedPhoto?.sessionId === result.sessionId ? "retry" : "new"}
+            initialAttempt={failedPhoto?.sessionId === result.sessionId ? failedPhoto.attempt : null}
             userId={userId}
             sessionId={result.sessionId}
             durationMinutes={result.durationMinutes}
@@ -6813,6 +6883,26 @@ function WorkoutScreen({ userId }: { userId: string }) {
         z-20이라 운동 추가 시트(z-40/50)·무동작 정지 모달(z-50)이 이 위에 뜬다.
         탭바는 덮지 않는다 — 달력·피드로 바로 갈 수 있어야 한다(사용자 결정).
       */}
+      {photoPrompt && (
+        <WorkoutPhotoPrompt
+          userId={userId}
+          sessionId={photoPrompt.sessionId}
+          durationMinutes={photoPrompt.durationMinutes}
+          required={photoPrompt.required}
+          onToast={showToast}
+          onUploaded={() => {
+            // 닫은 뒤 늦게 끝났는데 그새 다른 운동을 시작했으면 그 운동의 사진 수가 아니다
+            const current = draftRef.current.sessionId;
+            if (current !== null && current !== photoPrompt.sessionId) return;
+            setFailedPhoto(null);
+            setResultPhotoDone(true);
+            setResultPhotoCount(1);
+          }}
+          onFailed={(attempt) => setFailedPhoto({ sessionId: photoPrompt.sessionId, attempt })}
+          onClose={closePhotoPrompt}
+        />
+      )}
+
       <ActiveSessionOverlay
         /*
           지금 같이 운동 중인 크루 (2026-12-13). 오버레이가 열려 있을 때만 그려지므로
@@ -6851,6 +6941,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 뒤에도 그 비동기 체인은 계속 돌기 때문이다. 결과 화면이 그걸
                 이어받는 자리가 여기다.
               */
+              onPendingChange={(delta) => {
+                pendingPhotosRef.current = Math.max(0, pendingPhotosRef.current + delta);
+              }}
               onCountChange={(count) => {
                 setResultPhotoCount(count);
                 setResultPhotoDone(count > 0);

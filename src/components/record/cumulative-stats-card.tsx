@@ -1,6 +1,5 @@
 "use client";
 
-import { Icon, type IconName } from "@/components/ui/icon";
 import {
   formatCumulativeDistance,
   formatCumulativeMinutes,
@@ -17,6 +16,9 @@ import {
  *
  * ⚠️ **부르는 쪽이 값이 다 오기 전에는 안 그린다.** 0으로 채운 카드를 잠깐 보여 주면
  * "아무것도 안 했다"는 거짓말이 된다 — `TodayStatusCard`가 같은 이유로 그렇게 한다.
+ *
+ * 2026-12-30: 네 칸 상자를 걷고 **운동한 날을 가장 크게** 쓴다. GND는 "하루도 빼먹지 않기"를
+ * 세는 앱이라 네 숫자 중 이 숫자가 자랑이다. 누르는 것이 아니므로 테두리가 없다.
  *
  * ⚠️ 라벨이 프로필 시트(`member-profile-sheet`)의 `운동한 날 · 시간 · 거리`보다 길다.
  * 그쪽은 시트 안 2칸이라 폭이 좁고, 여기는 카드 한 장을 다 쓴다. 숫자의 **원천은
@@ -35,35 +37,35 @@ export function CumulativeStatsCard({
   distanceMeters: number;
 }) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-      <h2 className="text-[15px] font-extrabold">누적 성과</h2>
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <Tile icon="calendar" label="운동한 날" value={`${Math.max(0, workoutDays)}일`} />
-        <Tile icon="clock" label="운동 시간" value={formatCumulativeMinutes(totalMinutes)} />
-        <Tile icon="volume" label="든 무게" value={formatCumulativeVolume(volumeKg)} />
-        {/* ⚠️ `formatCumulativeDistance`는 0이면 `null`을 준다 — 프로필 시트는 그때
-            칸을 통째로 뺀다(짧은 요약이라 잡음을 줄이는 게 맞다). 여기는 사용자가
-            **넷을 지정해 요청한 자리**라 빈 칸이 생기면 넷이 셋으로 보인다.
-            0은 사실이므로 그대로 적는다. */}
-        <Tile
-          icon="shoe"
-          label="달린 거리"
-          value={formatCumulativeDistance(distanceMeters) ?? "0km"}
-        />
-      </div>
+    <section aria-label="누적 성과" className="px-1 pt-1 pb-3">
+      <dl>
+        <div className="flex flex-col-reverse">
+          <dt className="mt-1 text-[14px] font-semibold text-text/80">운동한 날</dt>
+          <dd className="text-[76px] leading-[0.95] font-black tracking-[-0.06em] tabular-nums">
+            {`${Math.max(0, workoutDays)}일`}
+          </dd>
+        </div>
+        <div className="mt-5 flex flex-wrap justify-between gap-x-3 gap-y-3">
+          <Stat label="운동 시간" value={formatCumulativeMinutes(totalMinutes)} />
+          <Stat label="든 무게" value={formatCumulativeVolume(volumeKg)} />
+          {/* ⚠️ `formatCumulativeDistance`는 0이면 `null`을 준다 — 프로필 시트는 그때
+              칸을 통째로 뺀다(짧은 요약이라 잡음을 줄이는 게 맞다). 여기는 사용자가
+              **넷을 지정해 요청한 자리**라 빈 칸이 생기면 넷이 셋으로 보인다.
+              0은 사실이므로 그대로 적는다. */}
+          <Stat label="달린 거리" value={formatCumulativeDistance(distanceMeters) ?? "0km"} />
+        </div>
+      </dl>
     </section>
   );
 }
 
-/** 한 칸 — 2026-10-05 Performance Social 톤(라임 아이콘 · 큰 숫자 · 작은 라벨) */
-function Tile({ icon, label, value }: { icon: IconName; label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2.5">
-      <Icon name={icon} size={20} className="flex-none text-accent" />
-      <span className="min-w-0">
-        <strong className="block truncate text-[17px] font-black leading-tight">{value}</strong>
-        <span className="block text-[11px] leading-tight text-muted">{label}</span>
-      </span>
+    <div className="flex flex-col-reverse">
+      <dt className="mt-0.5 text-[13px] text-muted">{label}</dt>
+      <dd className="text-[clamp(16px,5.1vw,20px)] leading-tight font-black tracking-[-0.03em] whitespace-nowrap tabular-nums">
+        {value}
+      </dd>
     </div>
   );
 }

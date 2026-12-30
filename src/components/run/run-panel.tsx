@@ -9,6 +9,10 @@ import {
 } from "@/components/challenge/bottom-sheet";
 import { PrivacyHint } from "@/components/privacy/privacy-hint";
 import { VerificationPhoto } from "@/components/record/verification-photo";
+import type { PhotoAttempt } from "@/hooks/use-proof-upload";
+import { WorkoutPhotoPrompt } from "@/components/record/workout-photo-prompt";
+import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
+import { loadPhotoPrompt } from "@/lib/photo-prompt";
 import { Icon } from "@/components/ui/icon";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { formatKm } from "@/lib/domain/challenge-donation";
@@ -81,7 +85,9 @@ export function RunPanel({
   const [run, setRun] = useState<RunState | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [kind, setKind] = useState<RunKind>("run");
-  const [open, setOpen] = useState<"clock" | "form" | "result" | null>(null);
+  const [open, setOpen] = useState<"clock" | "form" | "photo" | "result" | null>(null);
+  /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
+  const [failedPhoto, setFailedPhoto] = useState<{ sessionId: string; attempt: PhotoAttempt } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -181,13 +187,28 @@ export function RunPanel({
       const done = await completeRun({ userId, run: target, kind, ...input });
       setRun(null);
       setResult(done);
-      setOpen("result");
+      setFailedPhoto(null);
+      // 적으면서 사진을 이미 골랐으면 다시 묻지 않는다(못 올렸으면 결과 화면이 다시 부탁한다)
+      const ask = shouldShowPhotoPrompt({
+        enabled: loadPhotoPrompt(userId),
+        replay: false,
+        photoCount: input.photo ? 1 : 0,
+        pendingUploads: 0,
+      });
+      setOpen(ask ? "photo" : "result");
       onSaved(done);
     } catch (e) {
       setError(runErrorMessage(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  /** 화면을 닫은 뒤 늦게 끝날 수도 있다 — 그 운동의 결과일 때만 바꾼다 */
+  function photoUploaded(sessionId: string) {
+    setFailedPhoto((f) => (f?.sessionId === sessionId ? null : f));
+    setResult((r) => (r?.sessionId === sessionId ? { ...r, photoDone: true, photoFailed: false } : r));
+    onSaved();
   }
 
   function openLog() {
@@ -310,6 +331,7 @@ export function RunPanel({
           upcoming={upcoming}
           // 기록 탭은 챌린지와 상관없는 걷기도 적는 곳이다. 이미 걷기로 시작한 것도 고칠 수 있어야 한다
           kindFixed={paceLimit !== null && variant === "challenge" && kind === "run"}
+          asksPhotoNext={loadPhotoPrompt(userId)}
           busy={busy}
           error={error}
           onSave={(input) => void save(input)}
@@ -336,17 +358,28 @@ export function RunPanel({
         />
       )}
 
+      {open === "photo" && result && (
+        <WorkoutPhotoPrompt
+          userId={userId}
+          sessionId={result.sessionId}
+          durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
+          required={photoRequired && !isSkipped(result, paceLimit)}
+          onToast={onToast}
+          onUploaded={() => photoUploaded(result.sessionId)}
+          onFailed={(attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt })}
+          onClose={() => setOpen("result")}
+        />
+      )}
+
       {open === "result" && result && (
         <RunResultSheet
+          failedPhoto={failedPhoto?.sessionId === result.sessionId ? failedPhoto.attempt : null}
           userId={userId}
           result={result}
           photoRequired={photoRequired}
           paceLimit={paceLimit}
           upcoming={upcoming}
-          onPhoto={() => {
-            setResult({ ...result, photoDone: true, photoFailed: false });
-            onSaved();
-          }}
+          onPhoto={() => photoUploaded(result.sessionId)}
           onToast={onToast}
           onClose={() => setOpen(null)}
         />
@@ -525,6 +558,7 @@ function RunForm({
   paceLimit,
   upcoming,
   kindFixed,
+  asksPhotoNext,
   busy,
   error,
   onSave,
@@ -540,6 +574,8 @@ function RunForm({
   upcoming: UpcomingPhotoRoom | null;
   /** 달리기만 적는 자리 — 걷기 고르기를 숨긴다 */
   kindFixed: boolean;
+  /** 저장하면 바로 사진 화면이 나온다 — 여기서는 사진을 되묻지 않는다 */
+  asksPhotoNext: boolean;
   busy: boolean;
   error: string | null;
   onSave: (input: { km: number; seconds: number; photo: RunPhoto | null }) => void;
@@ -598,7 +634,7 @@ function RunForm({
       return;
     }
     // 어차피 안 더해지는 기록에는 사진을 조르지 않는다
-    if (photoRequired && !photo && !skip.photo && !skipped) {
+    if (photoRequired && !photo && !skip.photo && !skipped && !asksPhotoNext) {
       setAsking("photo");
       return;
     }
@@ -827,6 +863,7 @@ function RunResultSheet({
   photoRequired: roomNeedsPhoto,
   paceLimit,
   upcoming,
+  failedPhoto,
   onPhoto,
   onToast,
   onClose,
@@ -836,6 +873,7 @@ function RunResultSheet({
   photoRequired: boolean;
   paceLimit: number | null;
   upcoming: UpcomingPhotoRoom | null;
+  failedPhoto: PhotoAttempt | null;
   onPhoto: () => void;
   onToast?: (message: string) => void;
   onClose: () => void;
@@ -905,6 +943,8 @@ function RunResultSheet({
       {!result.photoDone && (
         <div className="mt-4">
           <VerificationPhoto
+            key={failedPhoto ? "retry" : "new"}
+            initialAttempt={failedPhoto}
             userId={userId}
             sessionId={result.sessionId}
             durationMinutes={Math.max(1, Math.round(result.seconds / 60))}

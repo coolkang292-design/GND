@@ -7,6 +7,7 @@ import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { BugReportSheet } from "@/components/bug-report-sheet";
 import { GrowthHub } from "@/components/profile/growth-hub";
+import { AppPreferences } from "@/components/profile/app-preferences";
 import { ProfileEditSheet } from "@/components/profile/profile-edit-sheet";
 import { PushSettings } from "@/components/push-settings";
 import { InstallAppRow } from "@/components/install/install-app-row";
@@ -152,6 +153,8 @@ export default function ProfilePage() {
           {/* ⚠️ 푸시 설정 **위**다. iOS는 **설치본에서만 푸시가 온다** —
               설치가 알림의 선행 조건이라 순서가 곧 안내다. */}
           <InstallAppRow />
+
+          {userId && <AppPreferences userId={userId} />}
 
           <PushSettings />
 

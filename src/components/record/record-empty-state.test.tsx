@@ -76,6 +76,18 @@ describe("RecordEmptyState — 추천 배치 (시안 2026-11-06)", () => {
     expect(container.querySelectorAll('[data-testid="record-start-card"]')).toHaveLength(1);
   });
 
+  it("타일이 홀수면 '운동 계획'이 한 줄을 다 쓰고, 짝수면 반 칸이다 — 빈 구멍이 없다", () => {
+    const wide = (over: object) => {
+      const view = render(<RecordEmptyState hasHistory onAdd={vi.fn()} onLoadRecent={vi.fn()} {...over} />);
+      const result = view.getByText("운동 계획").closest("button")!.className.includes("col-span-2");
+      view.unmount();
+      return result;
+    };
+    expect(wide({})).toBe(false); // 2칸
+    expect(wide({ onApplySecondary: vi.fn() })).toBe(true); // 3칸
+    expect(wide({ onApplySecondary: vi.fn(), onLoadRoutine: vi.fn(), routineCount: 1 })).toBe(false); // 4칸
+  });
+
   it("저장된 루틴이 있을 때만 '내 루틴' 타일이 나온다", () => {
     const none = render(
       <RecordEmptyState hasHistory onAdd={vi.fn()} onLoadRecent={vi.fn()} onLoadRoutine={vi.fn()} routineCount={0} />,

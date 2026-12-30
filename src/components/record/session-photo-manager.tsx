@@ -97,6 +97,12 @@ export function SessionPhotoManager({
         finalizedFor.current = sessionId;
         try {
           await finalizeWorkoutVerification(sessionId);
+          // 완료 뒤에 늦게 올라온 운동 중 사진의 XP. 서버가 운동 하나에 한 번만 준다
+          void awardWorkoutPhotoXp(sessionId)
+            .then((xp) => {
+              if (xp.awarded) onToast(`인증 사진 +${xp.xpAwarded ?? 10} XP`);
+            })
+            .catch(() => undefined);
         } catch {
           // 확정이 실패해도 사진 관리는 그대로 쓸 수 있어야 한다.
           // 다음에 이 화면을 다시 열면 또 시도한다.
@@ -109,6 +115,8 @@ export function SessionPhotoManager({
     return () => {
       alive = false;
     };
+    // onToast도 부모가 새로 만들 때마다 바뀐다 — 넣으면 서버를 다시 읽는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, apply]);
 
   async function handleAdd(file: File, source: "camera" | "album") {

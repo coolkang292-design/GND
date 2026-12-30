@@ -339,3 +339,36 @@ describe("VerificationPhoto — 인증 상태와 실패 복구", () => {
     expect(mocks.finalizeWorkoutVerification).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("VerificationPhoto — 앞 화면에서 못 올린 사진 이어받기", () => {
+  const show = (stored: boolean) => {
+    const capturedAt = new Date("2026-12-30T10:00:00+09:00");
+    const utils = render(
+      <VerificationPhoto
+        userId="user-1"
+        sessionId="session-1"
+        durationMinutes={30}
+        completedAtMs={1}
+        onToast={vi.fn()}
+        collapsedInitially
+        initialAttempt={{ blob: new Blob(["x"]), source: "camera", capturedAt, stored }}
+      />,
+    );
+    fireEvent.click(utils.getByRole("button", { name: "다시 시도" }));
+    return capturedAt;
+  };
+
+  it("다시 시도하면 처음 찍은 시각으로 올린다", async () => {
+    const capturedAt = show(false);
+    await waitFor(() => expect(mocks.finalizeWorkoutVerification).toHaveBeenCalled());
+    expect(mocks.uploadWorkoutImage).toHaveBeenCalledWith(
+      expect.objectContaining({ clientCapturedAt: capturedAt }),
+    );
+  });
+
+  it("저장까지 됐던 사진은 다시 올리지 않고 확정만 한다", async () => {
+    show(true);
+    await waitFor(() => expect(mocks.finalizeWorkoutVerification).toHaveBeenCalled());
+    expect(mocks.uploadWorkoutImage).not.toHaveBeenCalled();
+  });
+});
