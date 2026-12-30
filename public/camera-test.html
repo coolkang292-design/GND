@@ -1,0 +1,208 @@
+<!doctype html>
+<!--
+  0단계 실물 시험용 (계획서 docs/superpowers/plans/2026-12-30-auto-proof-camera-and-light-theme.md).
+  main에 합치지 않는다. 앱 코드·로그인·DB를 전혀 부르지 않는 단독 파일이라 열어도 계정이 안 생긴다.
+  찍은 사진은 화면에만 있고 어디로도 보내지 않는다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="카메라시험">
+<link rel="apple-touch-icon" href="/icons/gnd-monogram-180.png">
+<title>카메라 시험</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:430px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);background:#090a0c;color:#f7f8fa;font:16px/1.5 -apple-system,system-ui,sans-serif;word-break:keep-all}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px;color:#9ca3af;font-size:14px}
+section{background:#111318;border:1px solid #25282e;border-radius:18px;padding:16px;margin-top:12px}
+button{display:block;width:100%;min-height:50px;margin-top:8px;border:1px solid #33373e;border-radius:14px;background:#181b21;color:#f7f8fa;font:700 15px/1.3 inherit;font-family:inherit;touch-action:manipulation}
+button.main{background:#c8ff3d;color:#0b0f02;border:0}
+button:disabled{opacity:.4}
+video,#shot{display:block;width:100%;border-radius:14px;background:#000;margin-top:8px}
+video.front{transform:scaleX(-1)}
+[hidden]{display:none!important}
+#status{margin:8px 0 0;font-weight:700;color:#f7f8fa}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12px;color:#9ca3af;margin:8px 0 0}
+</style>
+</head>
+<body>
+<h1>카메라 시험</h1>
+<p>사진은 이 화면에만 보이고 어디에도 올라가지 않아요.</p>
+
+<section>
+  <h2>시험 1 · 저절로 켜지나</h2>
+  <p>누른 뒤 손을 떼고 6초 기다려 주세요. 운동 저장을 기다리는 상황과 같아요.</p>
+  <button class="main" id="delayed">시험 1 시작</button>
+  <p id="status" role="status">아직 안 했어요</p>
+  <video id="video" playsinline muted autoplay hidden></video>
+  <img id="shot" alt="찍은 사진" hidden>
+  <div id="controls" hidden>
+    <button class="main" id="shutter">찍기</button>
+    <button id="flip">앞뒤 카메라 바꾸기</button>
+    <button id="stop">카메라 끄기</button>
+  </div>
+</section>
+
+<section>
+  <h2>시험 2 · 아무것도 안 눌러도 켜지나</h2>
+  <p>누르면 화면을 새로 열어요. 그다음에는 아무것도 누르지 마세요.</p>
+  <button id="reload">시험 2 시작</button>
+</section>
+
+<section>
+  <h2>시험 3 · 폰 기본 카메라가 저절로 열리나</h2>
+  <p>누른 뒤 6초 기다려 주세요. 안 열리는 것도 중요한 결과예요.</p>
+  <button id="native">시험 3 시작</button>
+  <input id="file" type="file" accept="image/*" capture="environment" hidden>
+</section>
+
+<section>
+  <h2>결과</h2>
+  <button id="copy">결과 복사하기</button>
+  <button id="clear">결과 지우기</button>
+  <pre id="log"></pre>
+</section>
+
+<script>
+(function () {
+  "use strict";
+  var DELAY = 6000, KEY = "gnd-camera-test-log";
+  var $ = function (id) { return document.getElementById(id); };
+  var video = $("video"), shot = $("shot"), stream = null, facing = "environment", request = 0, shotUrl = null, waiting = false;
+  var lines = [];
+  try { lines = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { lines = []; }
+
+  function draw() { $("log").textContent = lines.join("\n"); }
+  function log(text) {
+    lines.push(new Date().toLocaleTimeString("ko-KR") + " " + text);
+    lines = lines.slice(-60);
+    try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* 화면에는 남는다 */ }
+    draw();
+  }
+  function status(text) { $("status").textContent = text; }
+  function busy(on) { ["delayed", "reload", "native"].forEach(function (id) { $(id).disabled = on; }); }
+
+  function stop(why) {
+    request += 1; // 허락 창이 떠 있는 동안 끄면, 뒤늦게 온 카메라도 버린다
+    if (!stream) {
+      if (waiting) { waiting = false; log("켜지기 전에 멈춤 (" + why + ")"); status("켜지기 전에 멈췄어요. 다시 눌러 주세요"); }
+      return;
+    }
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    video.srcObject = null;
+    video.hidden = true;
+    $("controls").hidden = true;
+    log("카메라 끔 (" + why + ")");
+    status("카메라를 껐어요. 폰의 카메라 표시도 꺼졌는지 봐 주세요");
+  }
+
+  async function start(label) {
+    stop("다시 켜기 전");
+    var mine = ++request;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      log(label + ": 이 브라우저는 앱 안 카메라를 못 써요");
+      status("이 브라우저에서는 안 돼요");
+      return;
+    }
+    var active = navigator.userActivation ? navigator.userActivation.isActive : "모름";
+    var began = performance.now();
+    waiting = true;
+    status("카메라를 켜는 중… 허락 창이 뜨면 허용을 눌러 주세요");
+    try {
+      var next = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+      });
+      if (mine !== request) { next.getTracks().forEach(function (t) { t.stop(); }); return; }
+      waiting = false;
+      stream = next;
+      var track = next.getVideoTracks()[0];
+      var s = track.getSettings();
+      track.addEventListener("ended", function () { log("카메라가 밖에서 꺼짐"); });
+      video.className = facing === "user" ? "front" : "";
+      video.srcObject = next;
+      video.hidden = false; shot.hidden = true; $("controls").hidden = false;
+      await video.play();
+      log(label + ": 켜짐 · " + Math.round(performance.now() - began) + "ms · " +
+        (s.facingMode || facing) + " " + s.width + "x" + s.height + " · 누른 직후=" + active);
+      status("켜졌어요!");
+    } catch (e) {
+      if (mine !== request) return;
+      waiting = false;
+      log(label + ": 실패 " + e.name + " · " + Math.round(performance.now() - began) + "ms · 누른 직후=" + active);
+      stop("실패");
+      status("안 켜졌어요 (" + e.name + ")");
+    }
+  }
+
+  $("delayed").onclick = function () {
+    stop("시험 1"); busy(true); status("6초 기다리는 중…");
+    setTimeout(function () { busy(false); start("시험1"); }, DELAY);
+  };
+  $("reload").onclick = function () { location.replace(location.pathname + "?auto=1"); };
+  $("native").onclick = function () {
+    stop("시험 3"); busy(true); log("시험3: 6초 뒤 기본 카메라 요청");
+    setTimeout(function () {
+      busy(false);
+      var left = false;
+      var onHide = function () { left = true; };
+      document.addEventListener("visibilitychange", onHide);
+      window.addEventListener("blur", onHide);
+      try { $("file").click(); } catch (e) { log("시험3: 막힘 " + e.name); }
+      setTimeout(function () {
+        document.removeEventListener("visibilitychange", onHide);
+        window.removeEventListener("blur", onHide);
+        log("시험3: 화면이 바뀐 흔적 " + (left ? "있음" : "없음") + " (눈으로 본 것도 알려 주세요)");
+      }, 2000);
+    }, DELAY);
+  };
+  $("file").onchange = function (e) {
+    log("시험3: 사진 받음 " + e.target.files.length + "장");
+    e.target.value = "";
+  };
+  $("flip").onclick = function () {
+    facing = facing === "user" ? "environment" : "user";
+    start("앞뒤 바꾸기");
+  };
+  $("stop").onclick = function () { stop("버튼"); };
+  $("shutter").onclick = function () {
+    if (!stream || !video.videoWidth) return;
+    var c = document.createElement("canvas");
+    var k = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    c.width = Math.round(video.videoWidth * k); c.height = Math.round(video.videoHeight * k);
+    c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+    c.toBlob(function (blob) {
+      if (!blob) { log("찍기 실패"); return; }
+      if (shotUrl) URL.revokeObjectURL(shotUrl);
+      shotUrl = URL.createObjectURL(blob);
+      shot.src = shotUrl; shot.hidden = false;
+      log("찍음 " + c.width + "x" + c.height + " · " + Math.round(blob.size / 1024) + "KB");
+      stop("찍은 뒤");
+    }, "image/jpeg", 0.85);
+  };
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stop("화면 숨김"); });
+  window.addEventListener("pagehide", function () { stop("나감"); });
+  $("copy").onclick = async function () {
+    var text = navigator.userAgent + "\n" + lines.join("\n");
+    try { await navigator.clipboard.writeText(text); $("copy").textContent = "복사했어요"; }
+    catch (e) { $("copy").textContent = "복사가 안 돼요. 화면을 찍어 주세요"; }
+  };
+  $("clear").onclick = function () { lines = []; try { localStorage.removeItem(KEY); } catch (e) { /* 없음 */ } draw(); };
+
+  var standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  log("── 열림 · " + (standalone ? "홈 화면 앱" : "브라우저") + " · 보안 주소=" + window.isSecureContext);
+  if (new URLSearchParams(location.search).get("auto") === "1") {
+    history.replaceState(null, "", location.pathname);
+    start("시험2");
+  }
+})();
+</script>
+</body>
+</html>
