@@ -16,6 +16,7 @@ vi.mock("@/lib/crew", () => ({ getMyGroups: async () => [{ id: "g" }] }));
 vi.mock("@/lib/day-plan-store", () => ({ settleOtherDayPlans: async () => undefined }));
 vi.mock("@/lib/image", () => ({ compressImage: async (f: File) => f }));
 vi.mock("@/lib/record-beaten", () => ({ noteRecordBeaten: async () => undefined }));
+vi.mock("@/lib/workout-praise", () => ({ loadPraiseNote: async () => ({ nickname: "형", praises: [] }) }));
 vi.mock("@/lib/stamps", () => ({ claimWorkoutStamp: async () => null }));
 
 import { beginRun, completeRun, isRunSession, loadRun } from "./run-session";

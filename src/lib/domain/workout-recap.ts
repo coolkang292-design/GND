@@ -86,26 +86,29 @@ export function recordAmount(summary: VolumeSummary): { value: string; label: st
 }
 
 /**
- * 돌아가며 나오는 칭찬. 한 줄(폰 폭)에 들어가야 한다 — 20자 안팎.
+ * 지난 기록에서 칭찬할 것을 못 찾았을 때 쓰는 공통 문구 (`workout-praise.ts`가 먼저다). 한 줄(폰 폭)에 들어가야 한다 — 20자 안팎.
  *
- * ⚠️ **세트를 남기고 끝낸 사람도 본다.** "다 끝냈다"처럼 틀릴 수 있는 말은 쓰지 않는다.
+ * ⚠️ **세트를 남기고 끝낸 사람도 본다.** "다 끝냈다"·"어제보다 앞섰다"처럼 틀릴 수 있는 말은 쓰지 않는다.
  */
 export const PRAISES: readonly string[] = [
   "땀 식기 전, 지금이 제일 섹시해요",
-  "핑계가 이길 뻔했는데, 당신이 이겼어요",
-  "오늘의 나, 솔직히 좀 멋있었어요",
-  "거울 보고 가세요. 볼 만합니다",
-  "쉬고 싶은 마음까지 들어 올렸어요",
-  "내일의 몸이 오늘을 고마워할 거예요",
+  "쉬고 싶었을 텐데, 오늘도 해냈네요",
+  "오늘 좀 멋있었어요. 진짜로요",
+  "거울 한번 보고 가요. 볼 만해요",
+  "몸은 힘든데 기분은 좋죠?",
+  "내일 몸이 고마워할 거예요",
   "나온 것도 대단한데, 해내기까지 했네요",
-  "오늘 흘린 땀은 하나도 안 버려져요",
-  "이 맛에 운동하죠. 오늘 제대로 했어요",
-  "어제의 나보다 한 걸음 앞섰어요",
+  "오늘 흘린 땀, 어디 안 가요",
+  "이 맛에 운동하죠. 고생했어요",
+  "오늘 하길 잘했죠? 수고했어요",
 ];
 
-/** 첫 문구를 운동마다 다르게 — 같은 운동은 언제 열어도 같은 문구로 시작한다 */
-export function praiseStart(sessionId: string): number {
+/** 운동마다 정해진 숫자 — 같은 운동은 언제 열어도 같은 문구가 나온다 */
+export function praiseHash(sessionId: string): number {
   let hash = 0;
   for (const char of sessionId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % PRAISES.length;
+  return hash;
 }
+
+/** 첫 문구를 운동마다 다르게 */
+export const praiseStart = (sessionId: string) => praiseHash(sessionId) % PRAISES.length;

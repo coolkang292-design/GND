@@ -430,6 +430,7 @@ export function RunPanel({
           durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
           required={photoRequired && !isSkipped(result, paceLimit)}
           recap={runRecap(result)}
+          praise={result.praise}
           backdrop={backdrop}
           shot={shot}
           onToast={onToast}

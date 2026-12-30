@@ -9,6 +9,8 @@ import {
 import { dayKey, resolveTimeZone } from "@/lib/domain/time";
 import { compressImage } from "@/lib/image";
 import { noteRecordBeaten } from "@/lib/record-beaten";
+import { loadPraiseNote } from "@/lib/workout-praise";
+import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { claimWorkoutStamp } from "@/lib/stamps";
 import {
   awardWorkoutPhotoXp,
@@ -125,6 +127,8 @@ export type RunResult = {
   photoFailed: boolean;
   /** 지난번보다 나아진 점 (`러닝을 1.2km 더, 5분 더 뛰었어요`). 없으면 null */
   recordNote: string | null;
+  /** 땀샷 화면에서 건넬 말 */
+  praise: PraiseNote;
 };
 
 /**
@@ -193,8 +197,9 @@ export async function completeRun(input: {
       }
     }
   }
-  const [record] = await Promise.allSettled([
+  const [record, praise] = await Promise.allSettled([
     noteRecordBeaten({ userId, sessionId: run.sessionId, exercises }),
+    loadPraiseNote({ userId, sessionId: run.sessionId, completedAtMs: doneAtMs, exercises }),
     claimWorkoutStamp(run.sessionId),
     settleOtherDayPlans({
       userId,
@@ -215,5 +220,6 @@ export async function completeRun(input: {
     photoDone,
     photoFailed: input.photo !== null && !photoDone,
     recordNote: record.status === "fulfilled" ? record.value : null,
+    praise: praise.status === "fulfilled" ? praise.value : { nickname: null, praises: [] },
   };
 }

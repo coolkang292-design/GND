@@ -62,8 +62,8 @@ export function exerciseMetric(exercise: ComparableExercise): number {
 }
 
 /** 빠르기를 자랑으로 말하는 최소 차이(1km에 3초)와 최소 거리 — 잠깐 전력 질주한 것을 "빨라졌다"고 하지 않는다 */
-const PACE_GAIN_SECONDS = 3;
-const PACE_MIN_KM = 1;
+export const PACE_GAIN_SECONDS = 3;
+export const PACE_MIN_KM = 1;
 
 /**
  * 걷기·달리기 — 거리·시간·빠르기 가운데 **나아진 것을 모두** 말한다 (사용자 요청 2026-12-26).

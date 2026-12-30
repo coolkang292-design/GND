@@ -97,7 +97,9 @@ import {
 } from "@/lib/domain/idle-guard";
 import { summarizeVolume, type VolumeSummary } from "@/lib/domain/volume";
 import { formatWorkoutLog } from "@/lib/domain/workout-log";
+import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { recordAmount, workoutRecap, type WorkoutRecap } from "@/lib/domain/workout-recap";
+import { loadPraiseNote } from "@/lib/workout-praise";
 import {
   applyLastRecordedSetsToExercises,
   buildEffortMessage,
@@ -539,6 +541,7 @@ type PhotoPromptMoment = {
   durationMinutes: number;
   required: boolean;
   recap: WorkoutRecap;
+  praise: PraiseNote;
   backdrop: string;
   resume: () => void;
 };
@@ -4634,6 +4637,24 @@ function WorkoutScreen({ userId }: { userId: string }) {
       } catch (error) {
         console.warn("[plan-sync] 운동 뒤 오늘 계획 정리 실패", error);
       }
+      const recapExercises = withoutIntervalBlock(
+        draft.tabataMinutes,
+        draft.exercises,
+        draft.intervalStartIndex,
+      );
+      // 인터벌을 건너뛰고 끝낸 날에는 했다고 보지 않는다
+      const didInterval = draft.exercises.some(
+        (exercise) =>
+          isIntervalBlockExercise(draft, exercise.key) && exercise.sets.some((set) => set.done),
+      );
+      // 칭찬에 쓸 지난 기록은 아래 판정과 **동시에** 읽는다 — 땀샷 화면이 늦어지지 않게
+      const praiseLoading = loadPraiseNote({
+        userId,
+        sessionId,
+        completedAtMs,
+        exercises: recapExercises,
+        intervalMinutes: didInterval ? draft.tabataMinutes : null,
+      });
       // 기록 갱신 판정 — 종목마다 그 종목의 직전 기록과 비교한다. 구성이
       // 달라도 성립한다. 판정·RPC 실패는 완료 흐름을 막지 않는다.
       let recordNote: string | null = null;
@@ -4655,16 +4676,6 @@ function WorkoutScreen({ userId }: { userId: string }) {
       // 새 결과 화면이니 지난 회차의 한마디 선택을 지운다 (2026-08-30)
       setResultCaption(null);
       setFailedPhoto(null);
-      const recapExercises = withoutIntervalBlock(
-        draft.tabataMinutes,
-        draft.exercises,
-        draft.intervalStartIndex,
-      );
-      // 인터벌을 건너뛰고 끝낸 날에는 했다고 보지 않는다
-      const didInterval = draft.exercises.some(
-        (exercise) =>
-          isIntervalBlockExercise(draft, exercise.key) && exercise.sets.some((set) => set.done),
-      );
       const completedResult: CompletedResult = {
         sessionId,
         feedPath: completedWorkoutFeedPath(sessionId, s?.visibility),
@@ -4748,6 +4759,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
           showSavedResult();
         }
       };
+      // ⚠️ 카메라의 답은 이 기다림 **뒤에** 읽는다 — 먼저 읽으면 그사이 찍어 온 사진을 놓친다
+      const praise: PraiseNote =
+        finishCamera.answerFor(sessionId) === "none"
+          ? { nickname: null, praises: [] }
+          : await praiseLoading;
       const answer = finishCamera.answerFor(sessionId);
       const showPhotoScreen =
         answer === null
@@ -4767,6 +4783,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           required: hasPendingChallengeProof(completedResult.challengeResults, false),
           backdrop: completedResult.backdrop,
           recap: workoutRecap(recapExercises, didInterval ? draft.tabataMinutes : null),
+          praise,
           resume,
         };
         photoPromptRef.current = moment;
@@ -7100,6 +7117,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           durationMinutes={photoPrompt.durationMinutes}
           required={photoPrompt.required}
           recap={photoPrompt.recap}
+          praise={photoPrompt.praise}
           backdrop={photoPrompt.backdrop}
           shot={photoPrompt.shot}
           onToast={showToast}

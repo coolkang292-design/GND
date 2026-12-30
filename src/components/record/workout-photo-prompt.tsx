@@ -7,29 +7,67 @@ import { Icon } from "@/components/ui/icon";
 import type { FinishShot } from "@/hooks/use-finish-camera";
 import { useProofUpload, type PhotoAttempt } from "@/hooks/use-proof-upload";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
+import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { PRAISES, praiseStart, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 
 /** 다 올린 사진을 보여 주고 넘어가기까지. 짧게 — 다음에 도장이 기다린다 */
 const DONE_HOLD_MS = 900;
+/** 종료 버튼에서 찍어 온 사람은 올리는 동안에만 칭찬을 본다 — 한 줄은 읽게 둔다 */
+const DONE_WITH_PRAISE_MS = 2200;
 /** 칭찬 한 줄을 읽고 한 박자 쉴 만큼 */
 const PRAISE_MS = 4000;
 
 /**
  * 돌아가며 나오는 칭찬 (2026-12-30 사용자 지시).
- * 화면 읽기 프로그램에는 첫 문구만 읽힌다 — 4초마다 말을 끊으면 버튼을 못 찾는다.
+ * 지난 기록에서 찾은 칭찬이 있으면 그것만 돌고, 없으면 공통 문구가 돈다.
+ * 이름은 맨 위에서 한 번만 부른다 — 문구마다 되풀이하면 기계가 말하는 것 같다.
+ * 화면 읽기 프로그램에는 한 번만 읽힌다 — 4초마다 말을 끊으면 버튼을 못 찾는다.
  */
-function PraiseLine({ sessionId }: { sessionId: string }) {
+function PraiseLine({ sessionId, praise: { nickname, praises } }: { sessionId: string; praise: PraiseNote }) {
   const start = praiseStart(sessionId);
   const [turn, setTurn] = useState(0);
+  const count = praises.length > 0 ? praises.length : PRAISES.length;
   useEffect(() => {
-    // 움직임을 줄인 폰에서는 바꾸지 않는다
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    // 하나뿐이면 바꿀 것이 없고, 움직임을 줄인 폰에서는 바꾸지 않는다
+    if (count < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => setTurn((n) => n + 1), PRAISE_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [count]);
+  // 이름이 길면 이름만 줄인다 — `님`까지 잘리면 안 된다 (`HomeGreeting`과 같은 규칙)
+  const call = nickname && (
+    <span className="mb-0.5 flex text-[16px] font-bold text-accent">
+      <span className="min-w-0 truncate">{nickname}</span>
+      <span className="flex-none">님,</span>
+    </span>
+  );
+  if (praises.length > 0) {
+    return (
+      <>
+        {call}
+        <span className="sr-only">{praises.map((p) => `${p.fact} ${p.effort}.`).join(" ")}</span>
+        {/* 한 칸에 겹쳐 둔다 — 줄 수가 달라도 바뀔 때 화면이 덜컹거리지 않는다 */}
+        <span aria-hidden className="grid items-start">
+          {praises.map((praise, i) => {
+            const on = i === turn % count;
+            return (
+              <span
+                key={praise.fact}
+                data-on={on}
+                className={`col-start-1 row-start-1 ${on ? (turn > 0 ? "gnd-praise-in" : "") : "invisible"}`}
+              >
+                <span className="block text-[19px] leading-snug text-balance font-extrabold text-white">{praise.fact}</span>
+                <span className="mt-0.5 block text-[15px] font-semibold text-white/85">{praise.effort}</span>
+              </span>
+            );
+          })}
+        </span>
+      </>
+    );
+  }
   return (
     <>
+      {call}
       <span className="sr-only">{PRAISES[start]}</span>
       <span key={turn} aria-hidden className={turn > 0 ? "gnd-praise-in block" : "block"}>
         {PRAISES[(start + turn) % PRAISES.length]}
@@ -57,6 +95,7 @@ export function WorkoutPhotoPrompt({
   durationMinutes,
   required,
   recap,
+  praise,
   backdrop,
   shot = null,
   onToast,
@@ -71,6 +110,8 @@ export function WorkoutPhotoPrompt({
   required: boolean;
   /** 오늘 한 운동 요약 */
   recap: WorkoutRecap;
+  /** 이름과, 지난 기록에 근거한 칭찬 */
+  praise: PraiseNote;
   /** 찍기 전에 보여 줄 배경 사진 */
   backdrop: string;
   /** 종료 버튼이 연 카메라로 찍은 사진. 이 화면이 뜬 뒤에 올 수도 있다 */
@@ -111,15 +152,17 @@ export function WorkoutPhotoPrompt({
     void startRef.current(shot.file, "camera", shot.at);
   }, [shot]);
 
+  const personal = praise.praises.length > 0;
+  const doneHoldMs = personal ? DONE_WITH_PRAISE_MS : DONE_HOLD_MS;
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
   });
   useEffect(() => {
     if (state !== "done") return;
-    const timer = setTimeout(() => closeRef.current(), DONE_HOLD_MS);
+    const timer = setTimeout(() => closeRef.current(), doneHoldMs);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [state, doneHoldMs]);
 
   const title = {
     idle: durationMinutes > 0 ? `${durationMinutes}분, 해냈어요` : "오늘도 해냈어요",
@@ -127,11 +170,12 @@ export function WorkoutPhotoPrompt({
     failed: "사진을 올리지 못했어요",
     done: "오늘을 남겼어요",
   }[state];
+  const praiseLine = <PraiseLine sessionId={sessionId} praise={praise} />;
   const line = {
-    idle: <PraiseLine sessionId={sessionId} />,
-    uploading: "잠깐이면 돼요",
+    idle: praiseLine,
+    uploading: personal ? praiseLine : "잠깐이면 돼요",
     failed: "사진은 그대로 있어요. 다시 눌러 주세요",
-    done: "",
+    done: personal ? praiseLine : "",
   }[state];
   const shutter = {
     idle: { label: "땀샷 찍기", icon: "camera" as const },

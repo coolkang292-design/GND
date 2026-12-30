@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/workout", () => api);
 vi.mock("@/lib/image", () => ({ compressImage: async (f: Blob) => f }));
 
+import type { Praise } from "@/lib/domain/workout-praise";
 import { PRAISES } from "@/lib/domain/workout-recap";
 import { WorkoutPhotoPrompt } from "./workout-photo-prompt";
 
@@ -19,8 +20,8 @@ const recap = {
   rows: [{ name: "벤치프레스", detail: "3세트, 최고 60kg" }],
   more: 1,
 };
-const show = (required = false) =>
-  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} recap={recap} backdrop="/b.webp" {...on} />);
+const show = (required = false, praises: Praise[] = []) =>
+  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} recap={recap} praise={{ nickname: "오뎅", praises }} backdrop="/b.webp" {...on} />);
 const pick = (selector: string) =>
   fireEvent.change(document.querySelector(selector) as HTMLInputElement, {
     target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
@@ -107,6 +108,33 @@ describe("운동 완료 직후 사진 화면", () => {
     }
   });
 
+  it("지난 기록 칭찬이 있으면 공통 문구 대신 그것만 돈다", () => {
+    vi.useFakeTimers();
+    try {
+      show(false, [{ fact: "사실1", effort: "행동1" }, { fact: "사실2", effort: "행동2" }]);
+      expect(screen.getByText("오뎅").parentElement?.textContent).toBe("오뎅님,");
+      const on = () => document.querySelector("[data-on=true]")?.textContent;
+      const seen = [on()];
+      for (let i = 0; i < 2; i++) {
+        act(() => vi.advanceTimersByTime(4000));
+        seen.push(on());
+      }
+      expect(seen).toEqual(["사실1행동1", "사실2행동2", "사실1행동1"]);
+      expect(PRAISES.some((line) => document.body.textContent?.includes(line))).toBe(false);
+      expect(document.querySelector(".sr-only")?.textContent).toBe("사실1 행동1. 사실2 행동2.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("사진을 올리는 동안에도 지난 기록 칭찬은 남아 있다", async () => {
+    show(false, [{ fact: "사실1", effort: "행동1" }]);
+    pick("input[capture]");
+    await screen.findByRole("heading", { name: "오늘을 남겼어요" });
+    expect(screen.getByText("사실1")).toBeTruthy();
+    await waitFor(() => expect(on.onClose).toHaveBeenCalledTimes(1), { timeout: 3500 });
+  });
+
   it("사진 필수 챌린지가 있으면 그렇다고 말한다", () => {
     show(true);
     expect(screen.getByText("사진을 올려야 챌린지에 더해져요")).toBeTruthy();
@@ -115,7 +143,7 @@ describe("운동 완료 직후 사진 화면", () => {
   it("종료 버튼에서 찍어 온 사진은 셔터 없이 한 번만 올린다", async () => {
     const shot = { file: new File(["x"], "a.jpg", { type: "image/jpeg" }), at: new Date(1000) };
     const ui = (s: typeof shot | null) => (
-      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} recap={recap} backdrop="/b.webp" shot={s} {...on} />
+      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} recap={recap} praise={{ nickname: null, praises: [] }} backdrop="/b.webp" shot={s} {...on} />
     );
     const { rerender } = render(ui(null));
     expect(api.uploadWorkoutImage).not.toHaveBeenCalled();
