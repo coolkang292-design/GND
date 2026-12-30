@@ -10,11 +10,17 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/workout", () => api);
 vi.mock("@/lib/image", () => ({ compressImage: async (f: Blob) => f }));
 
+import { PRAISES } from "@/lib/domain/workout-recap";
 import { WorkoutPhotoPrompt } from "./workout-photo-prompt";
 
 const on = { onToast: vi.fn(), onUploaded: vi.fn(), onFailed: vi.fn(), onClose: vi.fn() };
+const recap = {
+  totals: ["운동 2개", "5세트"],
+  rows: [{ name: "벤치프레스", detail: "3세트, 최고 60kg" }],
+  more: 1,
+};
 const show = (required = false) =>
-  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} {...on} />);
+  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} recap={recap} {...on} />);
 const pick = (selector: string) =>
   fireEvent.change(document.querySelector(selector) as HTMLInputElement, {
     target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
@@ -77,6 +83,30 @@ describe("운동 완료 직후 사진 화면", () => {
     expect(on.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("오늘 한 운동을 요약해 보여 준다", () => {
+    show();
+    const summary = screen.getByRole("region", { name: "오늘 한 운동" }).textContent;
+    for (const text of ["운동 2개", "5세트", "벤치프레스", "3세트, 최고 60kg", "외 1개 더 했어요"])
+      expect(summary).toContain(text);
+  });
+
+  it("칭찬이 4초마다 바뀐다", () => {
+    vi.useFakeTimers();
+    try {
+      show();
+      const shown = () => PRAISES.find((line) => screen.queryByText(line, { ignore: ".sr-only" }));
+      const seen = [shown()];
+      for (let i = 0; i < 2; i++) {
+        act(() => vi.advanceTimersByTime(4000));
+        seen.push(shown());
+      }
+      expect(seen).not.toContain(undefined);
+      expect(new Set(seen).size).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("사진 필수 챌린지가 있으면 그렇다고 말한다", () => {
     show(true);
     expect(screen.getByText("사진을 올려야 챌린지에 더해져요")).toBeTruthy();
@@ -85,7 +115,7 @@ describe("운동 완료 직후 사진 화면", () => {
   it("종료 버튼에서 찍어 온 사진은 셔터 없이 한 번만 올린다", async () => {
     const shot = { file: new File(["x"], "a.jpg", { type: "image/jpeg" }), at: new Date(1000) };
     const ui = (s: typeof shot | null) => (
-      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} shot={s} {...on} />
+      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} recap={recap} shot={s} {...on} />
     );
     const { rerender } = render(ui(null));
     expect(api.uploadWorkoutImage).not.toHaveBeenCalled();

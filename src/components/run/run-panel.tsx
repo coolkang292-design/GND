@@ -38,8 +38,10 @@ import { PaceFigure, PaceGauge } from "@/components/run/pace-gauge";
 import { RunDial, dialClockClass } from "@/components/run/run-dial";
 import { RUN_TILE_GRID, RUN_UNIT_CLASS, RunTile, runNumberClass } from "@/components/run/run-tiles";
 import { useScreenAwake } from "@/hooks/use-screen-awake";
-import { paceSecondsPerKm } from "@/lib/domain/cardio-pace";
+import { formatPace, paceSecondsPerKm } from "@/lib/domain/cardio-pace";
 import { errorText } from "@/lib/domain/error-text";
+import { formatDurationAmount } from "@/lib/domain/set-timer";
+import type { WorkoutRecap } from "@/lib/domain/workout-recap";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 import {
   beginRun,
@@ -51,6 +53,16 @@ import {
   type RunPhoto,
   type RunResult,
 } from "@/lib/run-session";
+
+/** 땀샷 화면에 보여 줄 방금 뛴 기록 */
+function runRecap(result: RunResult): WorkoutRecap {
+  const pace = paceSecondsPerKm({ distanceKm: result.km, durationSec: result.seconds });
+  return {
+    totals: [`${formatKm(result.km)}km`, ...(pace === null ? [] : [formatPace(pace)])],
+    rows: [{ name: RUN_KIND[result.kind].label, detail: formatDurationAmount(result.seconds) }],
+    more: 0,
+  };
+}
 
 /**
  * 챌린지 화면 안에서 바로 걷고 달리기 (사용자 요청 2026-12-26).
@@ -402,6 +414,7 @@ export function RunPanel({
           sessionId={result.sessionId}
           durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
           required={photoRequired && !isSkipped(result, paceLimit)}
+          recap={runRecap(result)}
           shot={shot}
           onToast={onToast}
           onUploaded={() => photoUploaded(result.sessionId)}

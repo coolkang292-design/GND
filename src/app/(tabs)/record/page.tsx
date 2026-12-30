@@ -98,6 +98,7 @@ import {
 } from "@/lib/domain/idle-guard";
 import { summarizeVolume, type VolumeSummary } from "@/lib/domain/volume";
 import { formatWorkoutLog } from "@/lib/domain/workout-log";
+import { workoutRecap, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import {
   applyLastRecordedSetsToExercises,
   buildEffortMessage,
@@ -537,6 +538,7 @@ type PhotoPromptMoment = {
   sessionId: string;
   durationMinutes: number;
   required: boolean;
+  recap: WorkoutRecap;
   resume: () => void;
 };
 
@@ -4746,6 +4748,21 @@ function WorkoutScreen({ userId }: { userId: string }) {
           sessionId,
           durationMinutes: completedResult.durationMinutes,
           required: hasPendingChallengeProof(completedResult.challengeResults, false),
+          recap: workoutRecap(
+            withoutIntervalBlock(
+              draft.tabataMinutes,
+              draft.exercises,
+              draft.intervalStartIndex,
+            ),
+            // 인터벌을 건너뛰고 끝낸 날에는 했다고 적지 않는다
+            draft.exercises.some(
+              (exercise) =>
+                isIntervalBlockExercise(draft, exercise.key) &&
+                exercise.sets.some((set) => set.done),
+            )
+              ? draft.tabataMinutes
+              : null,
+          ),
           resume,
         };
         photoPromptRef.current = moment;
@@ -7103,6 +7120,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           sessionId={photoPrompt.sessionId}
           durationMinutes={photoPrompt.durationMinutes}
           required={photoPrompt.required}
+          recap={photoPrompt.recap}
           shot={photoPrompt.shot}
           onToast={showToast}
           onUploaded={() => {

@@ -7,10 +7,36 @@ import { Icon } from "@/components/ui/icon";
 import type { FinishShot } from "@/hooks/use-finish-camera";
 import { useProofUpload, type PhotoAttempt } from "@/hooks/use-proof-upload";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
+import { PRAISES, praiseStart, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 
 /** 다 올린 사진을 보여 주고 넘어가기까지. 짧게 — 다음에 도장이 기다린다 */
 const DONE_HOLD_MS = 900;
+/** 칭찬 한 줄을 읽고 한 박자 쉴 만큼 */
+const PRAISE_MS = 4000;
+
+/**
+ * 돌아가며 나오는 칭찬 (2026-12-30 사용자 지시).
+ * 화면 읽기 프로그램에는 첫 문구만 읽힌다 — 4초마다 말을 끊으면 버튼을 못 찾는다.
+ */
+function PraiseLine({ sessionId }: { sessionId: string }) {
+  const start = praiseStart(sessionId);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    // 움직임을 줄인 폰에서는 바꾸지 않는다
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setTurn((n) => n + 1), PRAISE_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <span className="sr-only">{PRAISES[start]}</span>
+      <span key={turn} aria-hidden className={turn > 0 ? "gnd-praise-in block" : "block"}>
+        {PRAISES[(start + turn) % PRAISES.length]}
+      </span>
+    </>
+  );
+}
 
 /**
  * 운동이 끝나면 결과보다 먼저 나오는 "사진 찍기" 화면 (2026-12-30 사용자 결정).
@@ -30,6 +56,7 @@ export function WorkoutPhotoPrompt({
   sessionId,
   durationMinutes,
   required,
+  recap,
   shot = null,
   onToast,
   onUploaded,
@@ -41,6 +68,8 @@ export function WorkoutPhotoPrompt({
   durationMinutes: number;
   /** 사진이 있어야 더해지는 챌린지가 있다 */
   required: boolean;
+  /** 오늘 한 운동 요약 */
+  recap: WorkoutRecap;
   /** 종료 버튼이 연 카메라로 찍은 사진. 이 화면이 뜬 뒤에 올 수도 있다 */
   shot?: FinishShot | null;
   onToast?: (message: string) => void;
@@ -96,7 +125,7 @@ export function WorkoutPhotoPrompt({
     done: "오늘을 남겼어요",
   }[state];
   const line = {
-    idle: required ? "사진을 올려야 챌린지에 더해져요" : "땀 식기 전, 지금이 제일 섹시해요",
+    idle: <PraiseLine sessionId={sessionId} />,
     uploading: "잠깐이면 돼요",
     failed: "사진은 그대로 있어요. 다시 눌러 주세요",
     done: "",
@@ -129,7 +158,10 @@ export function WorkoutPhotoPrompt({
         />
         <div
           aria-hidden
-          className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black via-black/75 to-transparent"
+          // 찍은 사진은 하얀 벽일 수도 있다 — 요약 글자가 묻히지 않게 더 진하게 깐다
+          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent ${
+            photo ? "h-[88%] via-65%" : "h-[74%]"
+          }`}
         />
 
         <div
@@ -154,6 +186,11 @@ export function WorkoutPhotoPrompt({
               {title}
             </h1>
             <p className="mt-2.5 min-h-6 text-[16px] font-semibold break-keep text-white/85">{line}</p>
+            {state === "idle" && required && (
+              <p className="mt-1 text-[14px] font-bold break-keep text-accent">
+                사진을 올려야 챌린지에 더해져요
+              </p>
+            )}
             {state === "idle" && note && (
               <p role="alert" className="mt-1 text-[13px] font-bold break-keep text-warn">
                 {note}
@@ -161,7 +198,31 @@ export function WorkoutPhotoPrompt({
             )}
           </div>
 
-          <div className="mt-7 grid grid-cols-[1fr_auto_1fr] items-center">
+          {/* 사진을 올리는 동안에도 남긴다 — 종료 버튼에서 찍어 온 사람은 이때만 본다 */}
+          {state !== "failed" && recap.rows.length > 0 && (
+            <section aria-label="오늘 한 운동" className="mt-4 border-t border-white/25 pt-3">
+              {recap.totals.length > 0 && (
+                <p className="mb-2 flex flex-wrap gap-x-4 text-[17px] font-black tabular-nums">
+                  {recap.totals.map((total) => (
+                    <span key={total}>{total}</span>
+                  ))}
+                </p>
+              )}
+              <ul className="space-y-1 text-[14px]">
+                {recap.rows.map((row, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate font-bold">{row.name}</span>
+                    <span className="flex-none font-semibold text-white/80 tabular-nums">{row.detail}</span>
+                  </li>
+                ))}
+                {recap.more > 0 && (
+                  <li className="font-semibold text-white/80">외 {recap.more}개 더 했어요</li>
+                )}
+              </ul>
+            </section>
+          )}
+
+          <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center">
             <button
               type="button"
               disabled={locked}
