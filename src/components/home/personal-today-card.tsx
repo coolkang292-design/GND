@@ -6,6 +6,7 @@ import Image from "next/image";
 import { CharacterImage } from "@/components/character-image";
 import Link from "next/link";
 import { Avatar } from "@/components/avatar";
+import { HomeGreeting } from "@/components/home/home-greeting";
 import { Chip, type ChipDot } from "@/components/ui/chip";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { isPhotoAvatar } from "@/lib/domain/avatar-source";
@@ -231,9 +232,7 @@ export function PersonalTodayCard({
         )}
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[19px] font-extrabold leading-tight">
-            안녕하세요, {profile.nickname}
-          </p>
+          <HomeGreeting nickname={profile.nickname} />
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {/* 알약 둘(레벨·배지) — 톤은 `Chip` 하나로 맞춘다(2026-10-05 사용자 지시
                 "톤앤매너에 맞게"). 연속일은 아래 스트릭 배너로 옮겼다 — 같은 숫자를 두 번
@@ -370,7 +369,7 @@ export function PersonalTodayCard({
                   주간 목표 {weeklyGoal}일 · {days.length >= weeklyGoal ? "달성" : `${weeklyGoal - days.length}일 남음`}
                 </p>
               ) : (
-                <Link href="/challenge" className="mt-3 inline-flex min-h-[32px] items-center rounded-full border border-accent/50 bg-bg/60 px-3 text-[12px] font-extrabold text-accent">
+                <Link href="/record" className="mt-3 inline-flex min-h-[32px] items-center rounded-full border border-accent/50 bg-bg/60 px-3 text-[12px] font-extrabold text-accent">
                   이번 주 · 목표 정하기 ›
                 </Link>
               )}

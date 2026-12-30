@@ -71,7 +71,7 @@ describe("PersonalTodayCard — 승인된 지표만 그린다", () => {
   /** 2026-10-05 Performance Social 홈 시안 — 인사말 · 이번 주 운동 · 오늘 숫자 세 칸 */
   it("인사말·이번 주 목표·연속·배지·오늘 숫자를 그린다", () => {
     renderCard();
-    expect(screen.getByText("안녕하세요, dev-테스터A")).toBeTruthy();
+    expect(screen.getByText("dev-테스터A").parentElement?.textContent).toMatch(/, dev-테스터A님$/);
     expect(screen.getByText("이번 주 운동")).toBeTruthy();
     expect(screen.getByLabelText("이번 주 1일 완료")).toBeTruthy();
     expect(screen.getByText("주간 목표 5일 · 4일 남음")).toBeTruthy();
@@ -270,7 +270,7 @@ describe("PersonalTodayCard — 주간 목표가 없을 때", () => {
       />,
     );
     const link = screen.getByRole("link", { name: /목표 정하기/ });
-    expect(link.getAttribute("href")).toBe("/challenge");
+    expect(link.getAttribute("href")).toBe("/record"); // 사용자 지시 2026-12-30
     expect(link.textContent).toContain("이번 주");
     // 분모 없이 일수만
     expect(screen.getByLabelText("이번 주 1일 완료")).toBeTruthy();
