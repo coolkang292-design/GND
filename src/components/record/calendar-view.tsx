@@ -1388,10 +1388,10 @@ export function CalendarView({
                 disabled={!openable}
                 className={`relative flex aspect-square flex-col items-center justify-start overflow-hidden rounded-[11px] pt-1 text-xs ${
                   state === "scheduled"
-                    ? "border border-dashed border-white/25 bg-white/[0.035]"
+                    ? "border border-dashed border-veil/25 bg-veil/[0.035]"
                     : state === "empty"
-                      ? "border border-white/[0.09] bg-white/[0.02]"
-                      : "border border-white/[0.09] bg-white/[0.02]"
+                      ? "border border-veil/[0.09] bg-veil/[0.02]"
+                      : "border border-veil/[0.09] bg-veil/[0.02]"
                 } ${
                   isToday
                     ? "border-2 !border-solid !border-accent shadow-[0_0_0_1px_rgb(200_255_61/0.2),0_0_12px_rgb(200_255_61/0.25)]"
@@ -1401,10 +1401,10 @@ export function CalendarView({
                 <span
                   className={`font-mono text-[11px] leading-none ${
                     state === "scheduled"
-                      ? "text-white/80"
+                      ? "text-veil/80"
                       : state === "completed"
-                        ? "text-white/90"
-                        : "text-white/60"
+                        ? "text-veil/90"
+                        : "text-veil/60"
                   }`}
                 >
                   {day}
@@ -1417,10 +1417,10 @@ export function CalendarView({
                   />
                 )}
                 {state === "scheduled" && (
-                  <CalendarGlyph className="mt-1.5 h-3 w-3 text-white/50" />
+                  <CalendarGlyph className="mt-1.5 h-3 w-3 text-veil/50" />
                 )}
                 {state === "empty" && (
-                  <i className="mt-2 block h-[3px] w-[3px] rounded-full bg-white/25" />
+                  <i className="mt-2 block h-[3px] w-[3px] rounded-full bg-veil/25" />
                 )}
               </button>
             );
@@ -1434,14 +1434,14 @@ export function CalendarView({
             운동 완료
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <i className="grid h-5 w-5 place-items-center rounded-md border border-dashed border-white/25 bg-white/[0.035]">
-              <CalendarGlyph className="h-3 w-3 text-white/50" />
+            <i className="grid h-5 w-5 place-items-center rounded-md border border-dashed border-veil/25 bg-veil/[0.035]">
+              <CalendarGlyph className="h-3 w-3 text-veil/50" />
             </i>
             예정
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <i className="grid h-5 w-5 place-items-center rounded-md border border-white/[0.09] bg-white/[0.02]">
-              <i className="block h-[3px] w-[3px] rounded-full bg-white/25" />
+            <i className="grid h-5 w-5 place-items-center rounded-md border border-veil/[0.09] bg-veil/[0.02]">
+              <i className="block h-[3px] w-[3px] rounded-full bg-veil/25" />
             </i>
             계획 없음
           </span>

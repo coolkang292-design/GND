@@ -65,7 +65,7 @@ export function MetricDailyChart({
                   width={bw}
                   height={h}
                   rx={Math.min(3, bw / 2)}
-                  fill="var(--accent)"
+                  fill="var(--accent-fill)"
                   opacity={sel === null || sel === i ? 1 : 0.45}
                 />
               )}

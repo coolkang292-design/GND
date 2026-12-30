@@ -65,7 +65,7 @@ export function RecordAnalysis({ me, rewards, mode = "ended" }: { me: MyReport; 
               계획
             </span>
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-full bg-accent" />
+              <i className="inline-block h-2 w-2 rounded-full bg-accent-fill" />
               실제
             </span>
           </div>

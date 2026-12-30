@@ -24,7 +24,7 @@ export function OnboardingLanding({
   error: string | null;
 }) {
   return (
-    <main className="relative flex flex-1 flex-col overflow-y-auto bg-bg text-left">
+    <main data-theme="dark" className="relative flex flex-1 flex-col overflow-y-auto bg-bg text-left">
       <header
         className="relative z-10 px-6"
         style={{ paddingTop: "max(1.75rem, calc(env(safe-area-inset-top) + 1rem))" }}

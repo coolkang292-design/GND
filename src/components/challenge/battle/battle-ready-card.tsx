@@ -168,7 +168,8 @@ export function BattleReadyCard({
     <section
       aria-label="대결 준비"
       data-testid="battle-ready-card"
-      className="relative overflow-hidden rounded-card border border-accent/50 bg-[#0d0f0a] px-3.5 pt-3 pb-3.5 shadow-card"
+      data-theme="dark"
+        className="relative overflow-hidden rounded-card border border-accent/50 bg-[#0d0f0a] px-3.5 pt-3 pb-3.5 shadow-card"
     >
       {/* 사선 배경 — 장식이다 */}
       <span

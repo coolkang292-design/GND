@@ -408,7 +408,7 @@ export function GoalConsentStep({
           type="checkbox"
           checked={agreed}
           onChange={(e) => onAgreedChange(e.target.checked)}
-          className="mt-0.5 h-5 w-5 flex-none accent-[var(--accent,#c8ff3d)]"
+          className="mt-0.5 h-5 w-5 flex-none accent-accent"
         />
         <span className="text-[13px] font-extrabold leading-5">{CONSENT_LABEL}</span>
       </label>

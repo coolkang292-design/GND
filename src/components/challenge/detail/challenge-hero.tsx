@@ -40,7 +40,7 @@ export function ChallengeHero({
         <img
           src={detailArtFor(recruitImageUrl, together)}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-right"
+          className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
         />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-bg via-bg/75 to-bg/10" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg to-transparent" />

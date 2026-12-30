@@ -531,7 +531,7 @@ export function ActiveSessionOverlay({
                   paused ? "text-warn" : "text-accent"
                 }`}
               >
-                <span aria-hidden className={`h-2 w-2 rounded-full ${paused ? "bg-warn" : "bg-accent"}`} />
+                <span aria-hidden className={`h-2 w-2 rounded-full ${paused ? "bg-warn" : "bg-accent-fill"}`} />
                 {allDone ? (completionStamp ? "운동 완료" : busy ? "기록 저장 중" : finishSaveError ? "저장 실패" : "세트 완료") : paused ? "정지됨 — 무동작" : resting ? "휴식 중" : "지금 운동 중"}
               </span>
               {!busy && !completionStamp ? photoSlot : null}
@@ -591,7 +591,7 @@ export function ActiveSessionOverlay({
                 꼭 필요하지도 않다.
               */}
               <div
-                className="h-full rounded-full bg-accent"
+                className="h-full rounded-full bg-accent-fill"
                 style={{ width: `${progress.percent}%` }}
               />
             </div>
@@ -819,7 +819,7 @@ export function ActiveSessionOverlay({
                 {/* 남은 휴식 막대 — 설정한 휴식(프리셋) 대비. 계산은 표시용이라 저장값과 무관하다 */}
                 <div className="mx-auto mt-3 h-1.5 w-[86%] overflow-hidden rounded-full bg-surface-3">
                   <div
-                    className="h-full rounded-full bg-accent"
+                    className="h-full rounded-full bg-accent-fill"
                     style={{
                       width: `${Math.max(0, Math.min(100, restPresetSeconds > 0 ? (restSeconds / restPresetSeconds) * 100 : 0))}%`,
                     }}

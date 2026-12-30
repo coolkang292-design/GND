@@ -118,7 +118,7 @@ function SheetBody({
                 <span
                   aria-hidden
                   className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 ${
-                    selected ? "border-accent bg-accent" : "border-line"
+                    selected ? "border-accent bg-accent-fill" : "border-line"
                   }`}
                 />
                 <span>

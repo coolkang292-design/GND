@@ -29,7 +29,7 @@ export function CharacterCard({ summary }: { summary: ProgressSummary }) {
           <p className="text-xs text-muted">{summary.stageName} 단계</p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
             <div
-              className="h-full rounded-full bg-accent"
+              className="h-full rounded-full bg-accent-fill"
               style={{ width: `${pct}%` }}
               role="progressbar"
               aria-valuenow={pct}

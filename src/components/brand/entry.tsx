@@ -37,7 +37,7 @@ export function BrandWordmark({ slogan = false }: { slogan?: boolean }) {
               {word}
             </span>
           ))}
-          <span className="mt-1.5 ml-auto block h-[3px] w-14 -skew-x-12 rounded-full bg-accent" />
+          <span className="mt-1.5 ml-auto block h-[3px] w-14 -skew-x-12 rounded-full bg-accent-fill" />
           <span className="mt-1 ml-auto block h-[2px] w-10 -skew-x-12 rounded-full bg-accent/70" />
         </span>
       )}

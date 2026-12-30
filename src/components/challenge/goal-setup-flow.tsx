@@ -156,7 +156,7 @@ function JoinedBanner({ challengeName }: { challengeName: string }) {
         {CONFETTI.map((c) => (
           <span
             key={c.left}
-            className="absolute top-0 rounded-[1px] bg-accent"
+            className="absolute top-0 rounded-[1px] bg-accent-fill"
             style={{
               left: c.left,
               width: c.w,
@@ -477,7 +477,7 @@ export function GoalSetupFlow({
       <p className="mt-1 font-mono text-[26px] font-extrabold text-accent" data-testid="planned-total">{plannedTotal}<span className="ml-1 text-[13px]">일</span></p>
       <div className="mt-2 grid grid-cols-7 gap-1" aria-hidden="true">
         {Array.from({ length: 7 }, (_, i) => (
-          <span key={i} className={`h-2.5 rounded-full ${i < weeklyDays ? "bg-accent" : "bg-surface-3"}`} />
+          <span key={i} className={`h-2.5 rounded-full ${i < weeklyDays ? "bg-accent-fill" : "bg-surface-3"}`} />
         ))}
       </div>
       <p className="mt-1.5 text-[11px] text-muted">한 주 7일 중 {weeklyDays}일 · 요일 자유</p>

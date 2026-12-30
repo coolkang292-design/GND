@@ -39,6 +39,7 @@ export function StepFrame({
 }) {
   return (
     <main
+      data-theme="dark"
       className="relative flex flex-1 flex-col overflow-y-auto bg-bg px-6 text-left"
       style={{
         paddingTop: "max(1.75rem, calc(env(safe-area-inset-top) + 1rem))",
@@ -53,7 +54,7 @@ export function StepFrame({
             {[1, 2].map((n) => (
               <span
                 key={n}
-                className={`block h-[3px] rounded-full ${n <= progress ? "bg-accent" : "bg-line-strong"}`}
+                className={`block h-[3px] rounded-full ${n <= progress ? "bg-accent-fill" : "bg-line-strong"}`}
               />
             ))}
           </div>

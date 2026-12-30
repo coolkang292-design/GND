@@ -59,7 +59,7 @@ export function EvolutionMissionCard({
                       aria-valuemax={100}
                       aria-label={row.label}
                     >
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${row.percent}%` }} />
+                      <div className="h-full rounded-full bg-accent-fill" style={{ width: `${row.percent}%` }} />
                     </div>
                   )}
                   {row.hint && <p className="mt-1 text-[13px] text-muted break-keep">{row.hint}</p>}

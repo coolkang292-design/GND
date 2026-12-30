@@ -108,7 +108,7 @@ export function ChallengeManageSheet({
           <span
             aria-hidden
             className={`relative h-6 w-11 flex-none rounded-full transition-colors ${
-              live ? "bg-accent" : "bg-surface-3"
+              live ? "bg-accent-fill" : "bg-surface-3"
             }`}
           >
             <span

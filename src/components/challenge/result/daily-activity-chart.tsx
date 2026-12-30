@@ -37,7 +37,7 @@ export function DailyActivityChart({ bars }: { bars: DailyBar[] }) {
             계획 {picked.planCount}회
           </p>
           <p className="flex items-center gap-1 text-muted">
-            <i className="inline-block h-1.5 w-1.5 rounded-full bg-accent" />
+            <i className="inline-block h-1.5 w-1.5 rounded-full bg-accent-fill" />
             실제 {picked.actualCount}회
           </p>
         </div>
@@ -72,7 +72,7 @@ export function DailyActivityChart({ bars }: { bars: DailyBar[] }) {
                 <rect x={x} y={H - ph} width={BW} height={ph} rx={1.8} fill="var(--faint)" opacity={0.6} />
               )}
               {ah > 0 && (
-                <rect x={x + BW + 0.6} y={H - ah} width={BW} height={ah} rx={1.8} fill="var(--accent)" />
+                <rect x={x + BW + 0.6} y={H - ah} width={BW} height={ah} rx={1.8} fill="var(--accent-fill)" />
               )}
             </g>
           );

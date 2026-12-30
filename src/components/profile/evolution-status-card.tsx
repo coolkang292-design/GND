@@ -497,7 +497,7 @@ export function EvolutionStatusView({
           <ul className="mt-2.5 flex flex-col gap-3">
             {items.map((it) => (
               <li key={it.text} className="flex gap-2 text-[13px]">
-                <span aria-hidden className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-accent" />
+                <span aria-hidden className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-accent-fill" />
                 <div className="min-w-0">
                   <p className="font-bold">{it.text}</p>
                   {it.help && (

@@ -122,8 +122,8 @@ export function TabBackdrop() {
         loading="eager"
         className={
           isShort
-            ? "object-cover object-[80%_20%] opacity-90"
-            : "object-cover object-[50%_25%] opacity-70"
+            ? "photo-deco object-cover object-[80%_20%] opacity-90"
+            : "photo-deco object-cover object-[50%_25%] opacity-70"
         }
       />
       {isShort && (

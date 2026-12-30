@@ -21,6 +21,18 @@ describe("앱 환경설정", () => {
     expect(loadPhotoPrompt("b")).toBe(true);
   });
 
+  it("화면 모드 — 처음엔 어둡게, 밝게를 고르면 앱 전체가 바로 바뀐다", () => {
+    render(<AppPreferences userId="a" />);
+    const pick = (name: string) => screen.getByRole<HTMLInputElement>("radio", { name });
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(pick("어둡게").checked).toBe(true);
+    fireEvent.click(pick("밝게"));
+    expect(pick("밝게").checked).toBe(true);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    fireEvent.click(pick("어둡게"));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
   it("저장하지 못하면 바뀐 척하지 않고 알린다", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("blocked");

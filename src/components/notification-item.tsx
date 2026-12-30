@@ -94,7 +94,7 @@ export function NotificationItem({ n, onOpen }: { n: NotificationRow; onOpen: ()
       </div>
       <div className="flex flex-none items-center gap-1 text-faint">
         <span className="text-[11px]">{timeAgo(new Date(n.created_at))}</span>
-        {unread && <span className="h-2 w-2 flex-none rounded-full bg-accent" />}
+        {unread && <span className="h-2 w-2 flex-none rounded-full bg-accent-fill" />}
         <Icon name="chevron" size={14} />
       </div>
     </button>

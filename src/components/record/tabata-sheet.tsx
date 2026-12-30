@@ -725,7 +725,7 @@ function TabataSheetBody({
                 type="button"
                 data-testid="interval-stop-confirm"
                 onClick={() => void stop()}
-                className="min-h-12 rounded-card bg-warn text-sm font-extrabold text-black"
+                className="min-h-12 rounded-card bg-warn text-sm font-extrabold text-shade"
               >
                 {inSession ? INTERVAL_COPY.leave : "중단하기"}
               </button>

@@ -255,7 +255,7 @@ export function TeamWaitingRoom({
             <li key={c.key} className="flex items-center gap-2 text-[12.5px]">
               <span
                 className={`grid h-4.5 w-4.5 flex-none place-items-center rounded-full ${
-                  c.ok ? "bg-good text-black" : "border border-line"
+                  c.ok ? "bg-good text-shade" : "border border-line"
                 }`}
                 aria-hidden
               >

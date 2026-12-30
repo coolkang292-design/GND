@@ -383,7 +383,7 @@ export function HomeClient() {
         width={200}
         height={223}
         unoptimized
-        className="pointer-events-none absolute top-11 right-0 h-auto w-[78px] opacity-[0.14]"
+        className="photo-deco pointer-events-none absolute top-11 right-0 h-auto w-[78px] opacity-[0.14]"
       />
 
       {/* ⚠️ **홈 첫 두 카드가 하나의 비교 구역이다** (2026-08-21 개편).

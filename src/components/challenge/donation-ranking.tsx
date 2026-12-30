@@ -94,7 +94,7 @@ export function DonationRankingCard({
                     </span>
                     <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3">
                       <span
-                        className="block h-full rounded-full bg-accent"
+                        className="block h-full rounded-full bg-accent-fill"
                         style={{ width: `${Math.min(100, e.sharePct)}%` }}
                       />
                     </span>

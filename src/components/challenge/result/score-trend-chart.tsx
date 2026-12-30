@@ -28,7 +28,7 @@ function Bubble({
         height={32}
         rx={8}
         fill="var(--surface-2)"
-        stroke={strong ? "var(--accent)" : "var(--line-strong)"}
+        stroke={strong ? "var(--accent-fill)" : "var(--line-strong)"}
       />
       <text x={bx + w / 2} y={y - 28} textAnchor="middle" fontSize={8.5} fill="var(--muted)">
         {title}
@@ -39,7 +39,7 @@ function Bubble({
         textAnchor="middle"
         fontSize={11.5}
         fontWeight={800}
-        fill={strong ? "var(--accent)" : "var(--text)"}
+        fill={strong ? "var(--accent-fill)" : "var(--text)"}
         className="font-mono"
       >
         {value}
@@ -69,13 +69,13 @@ export function ScoreTrendChart({ points }: { points: { label: string; overall: 
     >
       <defs>
         <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity={0.35} />
-          <stop offset="1" stopColor="var(--accent)" stopOpacity={0} />
+          <stop offset="0" stopColor="var(--accent-fill)" stopOpacity={0.35} />
+          <stop offset="1" stopColor="var(--accent-fill)" stopOpacity={0} />
         </linearGradient>
       </defs>
       <line x1={PAD.l} x2={W - PAD.r} y1={y(0)} y2={y(0)} stroke="var(--line-strong)" />
       <polygon points={`${x(0)},${y(0)} ${line} ${x(last)},${y(0)}`} fill={`url(#${gradId})`} />
-      <polyline points={line} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
+      <polyline points={line} fill="none" stroke="var(--accent-fill)" strokeWidth={2} strokeLinejoin="round" />
       {points.map((p, i) => (
         <g key={p.label} data-testid="trend-point">
           <title>{`${p.label} ${p.overall.toFixed(1)}점`}</title>
@@ -83,7 +83,7 @@ export function ScoreTrendChart({ points }: { points: { label: string; overall: 
             cx={x(i)}
             cy={y(p.overall)}
             r={i === last ? 5 : 4}
-            fill={i === 0 ? "var(--text)" : "var(--accent)"}
+            fill={i === 0 ? "var(--text)" : "var(--accent-fill)"}
             stroke="var(--surface)"
             strokeWidth={2}
           />

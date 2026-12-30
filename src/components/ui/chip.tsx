@@ -17,7 +17,7 @@ export type ChipTone = "neutral" | "accent" | "streak";
 export type ChipDot = "good" | "warn" | "muted";
 
 const TONE: Record<ChipTone, string> = {
-  neutral: "border-white/[0.14] text-text",
+  neutral: "border-veil/[0.14] text-text",
   accent: "border-accent/50 text-accent",
   streak: "border-warn/55 text-text",
 };
@@ -41,7 +41,7 @@ export function Chip({
 }) {
   return (
     <span
-      className={`inline-flex h-5 flex-none items-center gap-[5px] rounded-full border bg-black/35 px-2 text-[11px] font-bold leading-none whitespace-nowrap ${TONE[tone]} ${className}`}
+      className={`inline-flex h-5 flex-none items-center gap-[5px] rounded-full border bg-shade/35 px-2 text-[11px] font-bold leading-none whitespace-nowrap ${TONE[tone]} ${className}`}
     >
       {/* ⚠️ 높이를 **짝수(20px)로 못 박는다** (2026-10-05 사용자 지적 "점 정렬").
           예전엔 `py-[3px]`로 높이가 19px이 되어 6px 점의 위쪽이 6.5px — 반 픽셀에 걸려

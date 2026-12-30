@@ -46,7 +46,7 @@ export function ExerciseEntryHub({
               fill
               priority
               sizes="(max-width: 768px) 60vw, 360px"
-              className="object-cover object-[center_38%] transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+              className="photo-deco object-cover object-[center_38%] transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
             />
             <span
               aria-hidden
@@ -88,7 +88,7 @@ export function ExerciseEntryHub({
             alt=""
             fill
             sizes="(max-width: 768px) 60vw, 360px"
-            className="object-cover object-[center_42%] transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+            className="photo-deco object-cover object-[center_42%] transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
           />
           <span
             aria-hidden

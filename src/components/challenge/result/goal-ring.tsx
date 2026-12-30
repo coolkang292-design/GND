@@ -27,7 +27,7 @@ export function GoalRing({
         cy={mid}
         r={r}
         fill="none"
-        stroke="var(--accent)"
+        stroke="var(--accent-fill)"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={`${c * Math.min(Math.max(rate, 0), 1)} ${c}`}

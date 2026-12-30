@@ -11,7 +11,7 @@ const TILE: Record<Tone, string> = {
   big: "border-accent bg-accent-weak",
 };
 const VALUE: Record<Tone, string> = { met: "text-text", over: "text-good", big: "text-accent" };
-const BADGE: Record<Tone, string> = { met: "", over: "bg-good text-accent-ink", big: "bg-accent text-accent-ink" };
+const BADGE: Record<Tone, string> = { met: "", over: "bg-good text-on-solid", big: "bg-accent text-accent-ink" };
 
 /**
  * 서버 진화 카드. 판정(met·state)은 서버 값만 쓴다 — 화면은 표시용 배수·배지·문구만 만든다.
@@ -35,7 +35,7 @@ export function StageEvolutionStatusView({ status }: { status: StageGateStatus }
     </p>
 
     {m.segments.length > 1 && <div role="img" aria-label={`조건 ${m.total}개 중 ${m.metCount}개`} className="mt-2.5 flex gap-1">
-      {m.segments.map((ok, i) => <span key={i} data-testid="evo-segment" className={`h-1.5 flex-1 rounded-full ${ok ? "bg-accent" : "bg-line"}`} />)}
+      {m.segments.map((ok, i) => <span key={i} data-testid="evo-segment" className={`h-1.5 flex-1 rounded-full ${ok ? "bg-accent-fill" : "bg-line"}`} />)}
     </div>}
     {m.bigNote && <p data-testid="evo-big-note" className="mt-2 flex items-center gap-1 text-[12px] font-bold text-good">
       <Icon name="flame" size={13} />{m.bigNote}

@@ -179,7 +179,7 @@ export function DonationStatusCard({
                 className="h-2.5 overflow-hidden rounded-full bg-surface-3"
               >
                 <div
-                  className="h-full rounded-full bg-accent"
+                  className="h-full rounded-full bg-accent-fill"
                   style={{ width: `${Math.min(100, summary.goalRatePct)}%` }}
                 />
               </div>
@@ -239,7 +239,7 @@ function ShareBar({ myKm, totalKm, pct }: { myKm: number; totalKm: number; pct: 
         className="mt-2.5 h-4 overflow-hidden rounded-full bg-surface-3"
       >
         {myKm > 0 && (
-          <div className="h-full min-w-4 rounded-full bg-accent" style={{ width: `${Math.min(100, pct)}%` }} />
+          <div className="h-full min-w-4 rounded-full bg-accent-fill" style={{ width: `${Math.min(100, pct)}%` }} />
         )}
       </div>
       <p aria-hidden className="mt-1.5 flex justify-between text-[12px] font-bold tabular-nums">

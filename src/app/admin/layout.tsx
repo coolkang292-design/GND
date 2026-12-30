@@ -19,5 +19,5 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className="admin-root">{children}</div>;
+  return <div className="admin-root" data-theme="dark">{children}</div>;
 }

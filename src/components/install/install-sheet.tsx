@@ -104,7 +104,7 @@ function JourneyStrip({ journey }: { journey: Journey }) {
             {i > 0 && (
               <span
                 aria-hidden
-                className={`absolute right-1/2 top-[13px] h-0.5 w-full ${i <= journey.now ? "bg-accent" : "bg-line-strong"}`}
+                className={`absolute right-1/2 top-[13px] h-0.5 w-full ${i <= journey.now ? "bg-accent-fill" : "bg-line-strong"}`}
               />
             )}
             <span
@@ -577,7 +577,7 @@ export function InstallSheet({
         </p>
 
         {c.pointDown && (
-          <p className="mt-1.5 flex-none text-right text-[11.5px] font-extrabold text-[#ff6b6b]">
+          <p className="mt-1.5 flex-none text-right text-[11.5px] font-extrabold text-team-red">
             바로 아래 이 버튼! ↓
           </p>
         )}

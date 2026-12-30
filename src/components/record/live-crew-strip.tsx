@@ -53,7 +53,7 @@ export function LiveCrewStrip() {
         className="mb-2 rounded-[18px] border border-accent/40 bg-surface px-3 py-2.5"
       >
         <p className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-accent">
-          <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-accent" />
+          <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-accent-fill" />
           {headline}
         </p>
         <ul className="mt-2 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

@@ -919,7 +919,7 @@ export function CreateChallengeFlow({
         <span
           aria-hidden
           className={`relative h-6 w-11 flex-none rounded-full transition-colors ${
-            liveRanking ? "bg-accent" : "bg-surface-3"
+            liveRanking ? "bg-accent-fill" : "bg-surface-3"
           }`}
         >
           <span

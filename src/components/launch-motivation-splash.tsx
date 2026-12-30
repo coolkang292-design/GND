@@ -139,6 +139,7 @@ export function LaunchMotivationSplash() {
       aria-label="시작 화면 건너뛰기"
       aria-describedby="launch-splash-description"
       onClick={dismiss}
+      data-theme="dark"
       className={`fixed inset-0 z-[100] overflow-hidden bg-bg p-0 text-left transition-opacity duration-200 motion-reduce:transition-none ${
         phase === "fading" ? "opacity-0" : "opacity-100"
       }`}

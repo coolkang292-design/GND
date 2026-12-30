@@ -74,7 +74,7 @@ export function ConsentMeter({
                       <span
                         aria-hidden
                         className={`absolute -right-1 -bottom-1 grid h-4 w-4 place-items-center rounded-full text-[9px] font-black ${
-                          ok ? "bg-good text-black" : "border border-line bg-surface text-muted"
+                          ok ? "bg-good text-shade" : "border border-line bg-surface text-muted"
                         }`}
                       >
                         {ok ? "✓" : "…"}
@@ -93,7 +93,7 @@ export function ConsentMeter({
         {all.map((id, i) => (
           <span
             key={id}
-            className={`h-2 flex-1 rounded-full ${i < agreed ? "bg-accent" : "bg-surface-3"}`}
+            className={`h-2 flex-1 rounded-full ${i < agreed ? "bg-accent-fill" : "bg-surface-3"}`}
           />
         ))}
       </div>
@@ -142,7 +142,7 @@ export function WeekDots({ days }: { days: number }) {
       <span className="text-[11.5px] font-bold text-muted">주 {n}회 운동</span>
       <span className="flex gap-1" aria-hidden>
         {Array.from({ length: 7 }, (_, i) => (
-          <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < n ? "bg-accent" : "bg-surface-3"}`} />
+          <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < n ? "bg-accent-fill" : "bg-surface-3"}`} />
         ))}
       </span>
     </div>
@@ -154,7 +154,7 @@ export function ScoreBar({ preview }: { preview: GoalScorePreview }) {
   const total = preview.achievement + preview.participation + preview.bonus;
   const pct = (v: number) => `${total > 0 ? (v / total) * 100 : 0}%`;
   const parts = [
-    { k: "목표", v: preview.achievement, bar: "bg-accent", dot: "bg-accent" },
+    { k: "목표", v: preview.achievement, bar: "bg-accent-fill", dot: "bg-accent-fill" },
     { k: "꾸준함", v: preview.participation, bar: "bg-good", dot: "bg-good" },
     { k: "보너스", v: preview.bonus, bar: "bg-gold", dot: "bg-gold" },
   ].filter((p) => p.v > 0);

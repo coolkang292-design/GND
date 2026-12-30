@@ -962,7 +962,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="tap-44 flex h-10 flex-none items-center gap-1 rounded-full border border-accent/70 bg-black/30 px-4 text-[13.5px] font-extrabold text-accent"
+                className="tap-44 flex h-10 flex-none items-center gap-1 rounded-full border border-accent/70 bg-shade/30 px-4 text-[13.5px] font-extrabold text-accent"
               >
                 <Icon name="plus" size={16} strokeWidth={2.4} />
                 만들기
@@ -993,7 +993,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
                   onClick={() => setTab(key)}
                   className={`relative h-11 text-[14.5px] font-extrabold ${
                     on
-                      ? "text-text after:absolute after:inset-x-6 after:-bottom-px after:h-[3px] after:rounded-full after:bg-accent after:content-['']"
+                      ? "text-text after:absolute after:inset-x-6 after:-bottom-px after:h-[3px] after:rounded-full after:bg-accent-fill after:content-['']"
                       : "text-muted"
                   }`}
                 >

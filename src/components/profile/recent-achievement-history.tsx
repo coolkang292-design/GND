@@ -11,8 +11,8 @@ function eventDate(at: Date): string {
 function EventSymbol({ type }: { type: AchievementEvent["type"] }) {
   const icon = type === "level" ? "level" : type === "badge" ? "award" : "play";
   const colors = type === "level"
-    ? "bg-[#2c425b] text-[#a6d4ff]"
-    : type === "badge" ? "bg-[#493524] text-[#ffc36c]" : "bg-accent/15 text-accent";
+    ? "bg-badge-level text-badge-level-ink"
+    : type === "badge" ? "bg-badge-award text-badge-award-ink" : "bg-accent/15 text-accent";
   return (
     <span aria-hidden className={"flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " + colors}>
       <Icon name={icon} size={24} />
@@ -87,7 +87,7 @@ export function AchievementHistoryTimeline({ events }: { events: AchievementEven
                     <span
                       aria-hidden
                       className={"absolute -left-[35px] top-8 h-5 w-5 rounded-full border-[3px] border-bg " +
-                        (highlight ? "bg-accent ring-2 ring-accent" : "bg-muted ring-1 ring-line")}
+                        (highlight ? "bg-accent-fill ring-2 ring-accent" : "bg-muted ring-1 ring-line")}
                     />
                     <div className="min-h-[98px] rounded-card border border-line bg-surface px-4 py-3">
                       <div className="flex gap-3">

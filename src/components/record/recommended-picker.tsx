@@ -182,7 +182,7 @@ export function RecommendedPicker({
           alt=""
           fill
           sizes="(max-width: 480px) 100vw, 480px"
-          className="object-cover object-[50%_30%] opacity-45"
+          className="photo-deco object-cover object-[50%_30%] opacity-45"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-surface/30 via-surface/75 to-surface" />
       </div>
@@ -236,8 +236,8 @@ export function RecommendedPicker({
                 */
                 className={`relative isolate flex min-h-16 items-center gap-2.5 overflow-hidden rounded-[20px] border p-3 text-left transition-[border-color,background-color,transform] duration-150 active:scale-[0.98] ${
                   isActive
-                    ? "border-accent bg-[#1c1a12]"
-                    : "border-white/10 bg-surface-2"
+                    ? "border-accent bg-picked"
+                    : "border-veil/10 bg-surface-2"
                 }`}
               >
                 {choice.photo && (
@@ -248,12 +248,12 @@ export function RecommendedPicker({
                       alt=""
                       fill
                       sizes="240px"
-                      className={`object-cover object-[70%_35%] ${isActive ? "opacity-45" : "opacity-35"}`}
+                      className={`photo-deco object-cover object-[70%_35%] ${isActive ? "opacity-45" : "opacity-35"}`}
                     />
                     <span
                       className={`absolute inset-0 bg-gradient-to-r ${
                         isActive
-                          ? "from-[#1c1a12] via-[#1c1a12]/80 to-[#1c1a12]/20"
+                          ? "from-picked via-picked/80 to-picked/20"
                           : "from-surface-2 via-surface-2/80 to-surface-2/20"
                       }`}
                     />

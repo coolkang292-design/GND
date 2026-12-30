@@ -127,7 +127,7 @@ export function ChallengeSummaryCard({
             alt=""
             fill
             sizes="280px"
-            className="object-cover object-right"
+            className="photo-deco object-cover object-right"
           />
           <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/75 to-surface/20" />
           <div className="relative flex h-full flex-col justify-between p-3.5">
@@ -136,7 +136,7 @@ export function ChallengeSummaryCard({
                 {challenge.name}
               </p>
               <div className="mt-2 h-1.5 w-[82%] overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
               </div>
             </div>
             <div className="mt-2 flex items-center gap-3 text-[11px] text-muted">
@@ -212,7 +212,7 @@ function NoChallengeCard() {
           alt=""
           fill
           sizes="430px"
-          className="object-cover object-right opacity-70"
+          className="photo-deco object-cover object-right opacity-70"
         />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 to-surface/20" />
         <div className="relative">

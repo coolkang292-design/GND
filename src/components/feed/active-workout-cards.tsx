@@ -62,7 +62,7 @@ function ActiveWorkoutCard({
             src={session.avatarUrl}
             className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-lg"
           />
-          <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-accent" />
+          <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-accent-fill" />
         </span>
         <div className="flex-1">
           <p className="text-sm font-extrabold">

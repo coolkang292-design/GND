@@ -173,7 +173,7 @@ function ProgramCover({
         onError={() => setFailed(true)}
         className={`object-cover transition-opacity ${COVER_POSITION[program.key]} ${failed ? "opacity-0" : "opacity-100"}`}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-bg/75 via-transparent to-transparent" />
+      <div className="photo-deco absolute inset-0 bg-gradient-to-t from-bg/75 via-transparent to-transparent" />
     </div>
   );
 }

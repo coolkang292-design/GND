@@ -64,7 +64,7 @@ export function CurrentStageCard({
       </div>
       <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-surface-3">
         <div
-          className="h-full rounded-full bg-accent"
+          className="h-full rounded-full bg-accent-fill"
           style={{ width: `${pct}%` }}
           role="progressbar"
           aria-valuenow={pct}

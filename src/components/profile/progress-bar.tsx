@@ -2,8 +2,8 @@ type BarState = "locked" | "active" | "earned";
 
 const FILL: Record<BarState, string> = {
   locked: "bg-line",
-  active: "bg-accent",
-  earned: "bg-accent",
+  active: "bg-accent-fill",
+  earned: "bg-accent-fill",
 };
 
 /** 진행바. width는 인라인 style로 % 지정(트랜지션 0.3s ease-out). */

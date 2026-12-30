@@ -20,6 +20,7 @@ export function QuestHero({
   return (
     <div
       data-testid="quest-hero"
+      data-theme="dark"
       className="relative min-h-[210px] overflow-hidden rounded-card border border-accent/55 bg-gradient-to-br from-[#16280d] via-[#0f1610] to-[#0b0d10] p-5"
     >
       {/* 캐릭터 뒤 라임 빛 */}

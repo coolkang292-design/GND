@@ -183,7 +183,7 @@ export default function ProfilePage() {
                   disabled={!ready || loadError || pending.has(t.key)}
                   onClick={() => void toggle(t.key)}
                   className={`relative h-6 w-11 flex-none rounded-full transition-colors disabled:opacity-50 ${
-                    settings[t.key] ? "bg-accent" : "border border-line bg-surface-2"
+                    settings[t.key] ? "bg-accent-fill" : "border border-line bg-surface-2"
                   }`}
                 >
                   <span

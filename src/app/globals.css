@@ -9,7 +9,8 @@
    Surface 02 #181B21 · Elevated #20242B · Text #F7F8FA · Secondary #9CA3AF ·
    Accent #C8FF3D(CTA·활성·진행) · Accent Deep #90C800(눌림) · Success #50DC88 ·
    Danger #FF5C65 · Reward Gold #DDB85C(**XP·배지·1위만**). */
-:root {
+:root,
+[data-theme="dark"] {
   --bg: #090a0c;
   --surface: #111318;
   --surface-2: #181b21;
@@ -21,6 +22,10 @@
   --line: #25282e;
   --line-strong: #33373e;
   --accent: #c8ff3d;
+  /* 라임을 **글자·선**으로 쓸 때(text·border)와 **막대·점·스위치**로 쓸 때(fill). 다크에서는 셋이 같다.
+     밝은 바탕에서는 라임이 안 보여서 버튼(--accent)만 라임으로 두고 이 둘은 진한 초록이 된다. */
+  --accent-text: #c8ff3d;
+  --accent-fill: #c8ff3d;
   --accent-press: #90c800;
   --accent-ink: #0b0f02;
   /* 라임 12% 를 bg 위에 얹은 값 */
@@ -35,9 +40,111 @@
   --danger-weak: #331417;
   --warn: #fb8a3c;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+  /* 바탕 위에 얇게 얹는 선·글자(veil)와 바탕 쪽으로 누르는 색(shade). 라이트에서 서로 뒤집힌다 */
+  --veil: #ffffff;
+  --shade: #000000;
+  /* 초록·금·은·동으로 꽉 채운 배지 위의 글자 */
+  --on-solid: #0b0f02;
+  --picked: #1c1a12;
+  --logo-filter: none;
+  --team-red: #ff6b6b;
+  --team-blue: #5aa9ff;
+  --badge-level: #2c425b;
+  --badge-level-ink: #a6d4ff;
+  --badge-award: #493524;
+  --badge-award-ink: #ffc36c;
   --r: 18px;
   --r-sm: 12px;
   color-scheme: dark;
+}
+
+/* ── 라이트 모드 (2026-12-30 사용자 지시) ─────────────────────────────────────
+   `<html data-theme>`는 `lib/theme.ts`가 정한다. 다크 값은 위 그대로다.
+   글자색은 배경·카드·보조 카드 셋 위에서 대비 4.5 이상이다(`theme.test.ts`가 잰다).
+   ⚠️ 어두운 그림 위에 만든 자리(대결 카드·시작 화면·사진 찍기)는 그 상자에 `data-theme="dark"`를
+      붙여 **그 안만** 다크로 고정한다. 라이트용 색을 따로 만들지 마라. */
+[data-theme="light"] {
+  --bg: #f5f6f3;
+  --surface: #ffffff;
+  --surface-2: #ecefe9;
+  --surface-3: #dde2d8;
+  --text: #171a17;
+  --muted: #5c655e;
+  --faint: #636b65;
+  --line: #e0e4dc;
+  --line-strong: #c6cdc1;
+  --accent-text: #416600;
+  --accent-fill: #6f9b2d;
+  --accent-weak: #e9f6c8;
+  --gold: #7d5e12;
+  --gold-weak: #f6ecd2;
+  --silver: #5f6670;
+  --bronze: #8f5a2b;
+  --good: #1a7a42;
+  --good-weak: #dcf3e4;
+  --danger: #c2303a;
+  --danger-weak: #fbe4e5;
+  --warn: #a84b0c;
+  --shadow: 0 1px 2px rgba(23, 26, 23, 0.06), 0 8px 24px rgba(23, 26, 23, 0.07);
+  --veil: #171a17;
+  --shade: #ffffff;
+  --on-solid: #ffffff;
+  --picked: #e9f6c8;
+  --logo-filter: brightness(0) opacity(0.9);
+  --team-red: #c2303a;
+  --team-blue: #1c64b4;
+  --badge-level: #dfeaf6;
+  --badge-level-ink: #1c5cb0;
+  --badge-award: #f6ecd2;
+  --badge-award-ink: #7d5e12;
+  color-scheme: light;
+
+  /* 화면이 직접 쓰는 Tailwind 기본색도 밝은 바탕에서 읽히게 진하게 바꾼다 */
+  --color-red-300: #b3262f;
+  --color-red-400: #b3262f;
+  --color-green-400: #1a7a42;
+  --color-blue-400: #1c5cb0;
+  --color-purple-400: #7434b0;
+  --color-rose-400: #b02450;
+  --color-sky-300: #0b608f;
+  --color-amber-400: #855000;
+  --color-amber-600: #855000;
+}
+
+@layer base {
+  /* 글자색은 바깥에서 물려받으므로, 안쪽에서 모드를 고정한 상자는 글자색도 다시 정한다 */
+  [data-theme]:not(html) {
+    color: var(--text);
+  }
+}
+
+/* 로고 그림은 흰색 한 벌뿐이다 — 밝은 바탕에서는 검게 뒤집는다 */
+img[src$="/brand/logo.png"] {
+  filter: var(--logo-filter);
+}
+/* 밝은 화면은 사진 없는 깨끗한 바탕에 하얀 카드다 (2026-12-30 사용자 시안).
+   장식 사진(.photo-deco)은 빼고, 챌린지 표지처럼 내용인 사진(.photo-cover)만 옅게 남긴다. */
+html[data-theme="light"] .photo-deco {
+  display: none;
+}
+html[data-theme="light"] .photo-cover {
+  filter: brightness(1.6) contrast(0.6);
+  opacity: 0.42;
+}
+
+/* 설치한 아이폰 앱은 시계·배터리 글자가 늘 흰색이다(`black-translucent`). 밝은 화면에서는
+   그 줄에만 어두운 띠를 깐다. 일반 브라우저는 높이가 0이라 안 보인다. */
+.gnd-status-strip {
+  display: none;
+}
+html[data-theme="light"] .gnd-status-strip {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: #090a0c;
+  z-index: 200;
+  pointer-events: none;
 }
 
 /* Tailwind v4 유틸리티 매핑: bg-surface, text-accent, border-line 등 */
@@ -52,6 +159,25 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
+  --text-color-accent: var(--accent-text);
+  --border-color-accent: var(--accent-text);
+  --ring-color-accent: var(--accent-fill);
+  --outline-color-accent: var(--accent-fill);
+  --text-decoration-color-accent: var(--accent-text);
+  --accent-color-accent: var(--accent-fill);
+  --fill-accent: var(--accent-fill);
+  --stroke-accent: var(--accent-fill);
+  --color-accent-fill: var(--accent-fill);
+  --color-veil: var(--veil);
+  --color-shade: var(--shade);
+  --color-on-solid: var(--on-solid);
+  --color-picked: var(--picked);
+  --color-team-red: var(--team-red);
+  --color-team-blue: var(--team-blue);
+  --color-badge-level: var(--badge-level);
+  --color-badge-level-ink: var(--badge-level-ink);
+  --color-badge-award: var(--badge-award);
+  --color-badge-award-ink: var(--badge-award-ink);
   --color-accent-press: var(--accent-press);
   --color-gold: var(--gold);
   --color-gold-weak: var(--gold-weak);
@@ -232,6 +358,13 @@ main:has(> div > [data-testid="tab-backdrop"]) .fixed .bg-surface-2 {
   background-color: var(--surface-2);
 }
 
+/* 라이트에는 뒤에 비칠 사진이 없다 — 카드를 불투명한 흰색으로 둔다 */
+html[data-theme="light"] main:has(> div > [data-testid="tab-backdrop"]) .bg-surface {
+  background-color: var(--surface);
+}
+html[data-theme="light"] main:has(> div > [data-testid="tab-backdrop"]) .bg-surface-2 {
+  background-color: var(--surface-2);
+}
 
 /* Workout-day stamp impact: one shot, no DB writes or layout shifts. */
 @keyframes gnd-stamp-impact {
@@ -254,11 +387,11 @@ main:has(> div > [data-testid="tab-backdrop"]) .fixed .bg-surface-2 {
 .gnd-stamp-impact { animation:gnd-stamp-impact 780ms cubic-bezier(.22,.83,.25,1) both; transform-origin:center; }
 .gnd-stamp-impact-ring {
   position:absolute;left:50%;top:52%;width:115%;aspect-ratio:1;
-  border:2px solid var(--accent);border-radius:50%;pointer-events:none;
+  border:2px solid var(--accent-fill);border-radius:50%;pointer-events:none;
   animation:gnd-stamp-ring 780ms ease-out both;
 }
 .gnd-stamp-impact-word {
-  position:absolute;left:50%;top:-17px;color:var(--accent);
+  position:absolute;left:50%;top:-17px;color:var(--accent-text);
   font-size:11px;font-weight:900;white-space:nowrap;pointer-events:none;
   animation:gnd-stamp-word 780ms ease-out both;
 }

@@ -139,12 +139,12 @@ function ChallengeCard({
           <img
             src={cardArtFor(c.id, c.recruit_image_url, together)}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-right"
+            className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
           />
           <span aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/10" />
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
           <span className="absolute inset-0 flex flex-col justify-between p-4">
-            <span className="inline-flex h-6 w-fit items-center gap-1 rounded-full border border-white/15 bg-black/40 px-2.5 text-[11px] font-extrabold">
+            <span className="inline-flex h-6 w-fit items-center gap-1 rounded-full border border-veil/15 bg-shade/40 px-2.5 text-[11px] font-extrabold">
               <Icon name="calendar" size={12} className="text-accent" />
               {daysLeft > 0 ? `${daysLeft}일 남음` : "오늘 마지막 날"}
               {c.competition_mode === "team" && <span className="ml-1 text-accent">· 단체전</span>}
@@ -162,7 +162,7 @@ function ChallengeCard({
             <span className="text-[13px] font-bold text-muted tabular-nums">{pct}%</span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
           </div>
           <CardAction
             action={action}
@@ -226,7 +226,7 @@ function ChallengeCard({
         <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted">{statusLine}</p>
         {section === "active" && c.myStatus !== "dropped" && (
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-3">
-            <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+            <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
           </span>
         )}
       </button>

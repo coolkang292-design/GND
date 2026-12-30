@@ -351,7 +351,7 @@ export function InviteSheet({
             checked={open}
             disabled={openBusy}
             onChange={(e) => void toggleDiscoverable(e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-none accent-[var(--accent)]"
+            className="mt-0.5 h-4 w-4 flex-none accent-accent"
           />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-bold">

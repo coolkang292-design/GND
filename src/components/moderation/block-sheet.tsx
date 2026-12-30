@@ -97,7 +97,7 @@ export function BlockSheet({
             type="button"
             onClick={() => void confirm()}
             disabled={busy}
-            className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-white disabled:opacity-60"
+            className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-accent-ink disabled:opacity-60"
           >
             {busy ? "차단하는 중…" : copy.confirm}
           </button>

@@ -228,7 +228,7 @@ function ComparisonCard({
         </div>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(ratio * 100)}%` }} />
+        <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
       </div>
     </section>
   );

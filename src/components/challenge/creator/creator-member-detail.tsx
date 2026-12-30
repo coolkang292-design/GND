@@ -97,7 +97,7 @@ export function CreatorMemberDetailScreen({
                   </span>
                 </div>
                 <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden>
-                  <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.round(g.rate * 100))}%` }} />
+                  <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, Math.round(g.rate * 100))}%` }} />
                 </span>
               </li>
             ))}
@@ -142,7 +142,7 @@ export function CreatorMemberDetailScreen({
       {detail.liveSessionId ? (
         <section className="rounded-card border border-accent/50 bg-accent/5 p-3.5">
           <p className="flex items-center gap-2 text-[15px] font-extrabold">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-accent" aria-hidden />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-accent-fill" aria-hidden />
             지금 운동 중이에요 — 응원 보내기
           </p>
           {isDemoChallenge(challenge.id) ? (

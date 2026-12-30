@@ -103,7 +103,7 @@ export function CardioSetCard({
                 >
                   {/* ⚠️ `transition-[width]`를 붙이지 마라 — 폭이 0px에 머문다(전체 진행률 막대 주석 참조) */}
                   <div
-                    className={`h-full rounded-full ${clock.reached ? "bg-good" : "bg-accent"}`}
+                    className={`h-full rounded-full ${clock.reached ? "bg-good" : "bg-accent-fill"}`}
                     style={{ width: `${Math.round(clock.progress * 100)}%` }}
                   />
                 </div>

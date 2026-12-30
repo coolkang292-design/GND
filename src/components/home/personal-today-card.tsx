@@ -253,9 +253,9 @@ export function PersonalTodayCard({
           {summary ? (
             <div className="mt-1.5 flex items-center gap-2">
               {/* 진행은 라임이다(사용자 색상 표: Accent = CTA·활성·진행) */}
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-veil/10">
                 <div
-                  className="h-full rounded-full bg-accent"
+                  className="h-full rounded-full bg-accent-fill"
                   style={{ width: `${pct}%` }}
                   role="progressbar"
                   aria-label="다음 레벨까지 진행"
@@ -317,7 +317,7 @@ export function PersonalTodayCard({
           alt=""
           fill
           sizes="(max-width: 430px) 100vw, 430px"
-          className="object-cover object-right"
+          className="photo-deco object-cover object-right"
         />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/85 to-surface/10" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-surface to-transparent" />
@@ -358,7 +358,7 @@ export function PersonalTodayCard({
                   >
                     <span className={`text-[11px] font-bold ${key === todayKey ? "text-accent" : "text-muted"}`}>{label}</span>
                     <span aria-hidden className={`flex aspect-square w-full max-w-11 items-center justify-center rounded-[12px] border text-[13px] font-extrabold ${
-                      done ? "border-white/[0.09] bg-bg/70" : "border-line-strong bg-bg/70 text-muted"
+                      done ? "border-veil/[0.09] bg-bg/70" : "border-line-strong bg-bg/70 text-muted"
                     } ${key === todayKey ? "ring-2 ring-accent ring-offset-2 ring-offset-surface" : ""}`}>
                       {done ? <WorkoutCompleteStamp seed={key} variant={stampColors?.[key] ?? "basic"} className="h-[88%] w-[88%]" /> : dateNumber}
                     </span>

@@ -134,7 +134,7 @@ export function IntervalSessionOverlay({
           className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface-2"
         >
           <div
-            className="h-full rounded-full bg-accent"
+            className="h-full rounded-full bg-accent-fill"
             style={{ width: `${percent}%` }}
           />
         </div>

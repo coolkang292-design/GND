@@ -18,9 +18,9 @@ export type RankingLine = {
 };
 
 const MEDAL: Record<1 | 2 | 3, string> = {
-  1: "bg-gold text-accent-ink",
-  2: "bg-silver text-accent-ink",
-  3: "bg-bronze text-accent-ink",
+  1: "bg-gold text-on-solid",
+  2: "bg-silver text-on-solid",
+  3: "bg-bronze text-on-solid",
 };
 
 /** 한 줄의 내용(순위 · 아바타 · 이름 · 값) — 눌러서 펼치는 줄과 아닌 줄이 똑같이 그린다 */

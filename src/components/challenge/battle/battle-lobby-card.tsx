@@ -64,7 +64,8 @@ export function BattleLobbyCard({
     <section
       aria-label="다음 대결 준비"
       data-testid="battle-lobby-card"
-      className="relative overflow-hidden rounded-card border border-accent/50 bg-[#0d0f0a] px-3.5 pt-3 pb-3.5 shadow-card"
+      data-theme="dark"
+        className="relative overflow-hidden rounded-card border border-accent/50 bg-[#0d0f0a] px-3.5 pt-3 pb-3.5 shadow-card"
     >
       {/* 사선 배경 — 장식이다 (BATTLE READY와 같은 무늬) */}
       <span

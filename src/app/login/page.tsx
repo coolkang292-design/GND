@@ -145,7 +145,7 @@ export default function LoginPage() {
        ⚠️ 시안의 `비밀번호 찾기`는 **넣지 않았다.** GND에는 비밀번호 재설정 기능이 없다
           (`resetPasswordForEmail`을 부르는 곳이 없다). 누를 수 없는 글자를 두면 화면이 거짓말을 한다.
        ⚠️ 글자는 **아래에 붙인다**(`mt-auto`). 폰이 짧으면 머리말 바로 밑에서 시작하고 화면이 스크롤된다. */
-    <main className="relative flex flex-1 flex-col overflow-y-auto text-left">
+    <main data-theme="dark" className="relative flex flex-1 flex-col overflow-y-auto bg-bg text-left">
       {/* 남자 선수 사진은 위 30%에 인물이 있고 아래는 원래 어둡다 — 화면 맨 위에 붙인다 */}
       <EntryPhoto src={LOGIN_PHOTO} top="0px" lift="0px" />
       <header

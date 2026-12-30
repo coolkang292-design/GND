@@ -112,7 +112,7 @@ function MilestoneCard({ m }: { m: ChallengeMilestone }) {
       {m.state === "done" && <span className="text-[11px] font-bold text-gold">달성 완료</span>}
       {m.state === "progress" && (
         <span className="mt-1 block h-1 w-[80%] overflow-hidden rounded-full bg-surface-3">
-          <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(m.ratio * 100)}%` }} />
+          <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(m.ratio * 100)}%` }} />
         </span>
       )}
       {m.state === "progress" && <span className="mt-0.5 text-[10.5px] text-muted">진행 중</span>}
@@ -723,7 +723,7 @@ export function ChallengeDetail({
             <img
               src={detailArtFor(challenge.recruit_image_url, together)}
               alt=""
-              className="absolute inset-0 h-full w-full object-cover object-right"
+              className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
             />
             <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/5" />
             <div aria-hidden className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />
@@ -1182,7 +1182,7 @@ export function ChallengeDetail({
             </div>
             <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-3">
               <div
-                className="h-full rounded-full bg-accent"
+                className="h-full rounded-full bg-accent-fill"
                 style={{ width: `${Math.min(100, Math.round(myScore.achievement))}%` }}
               />
             </div>
@@ -1245,7 +1245,7 @@ export function ChallengeDetail({
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
                         <div
-                          className={`h-full rounded-full ${rate >= 1 ? "bg-good" : "bg-accent"}`}
+                          className={`h-full rounded-full ${rate >= 1 ? "bg-good" : "bg-accent-fill"}`}
                           style={{ width: `${Math.min(100, rate * 100)}%` }}
                         />
                       </div>

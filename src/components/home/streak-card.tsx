@@ -69,7 +69,7 @@ export function StreakCard({ completedAts }: { completedAts: Date[] }) {
               <span key={d.key} className="flex flex-col items-center gap-0.5">
                 <span
                   className={`h-2.5 w-2.5 rounded-full ${
-                    d.done ? "bg-accent" : "border border-line bg-surface-2"
+                    d.done ? "bg-accent-fill" : "border border-line bg-surface-2"
                   }`}
                 />
                 <span className="text-[10px] text-faint">
@@ -81,7 +81,7 @@ export function StreakCard({ completedAts }: { completedAts: Date[] }) {
         </div>
       </section>
       {warning && (
-        <p className="rounded-card-sm border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+        <p className="rounded-card-sm border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-400">
           ⚠️ {warning}
         </p>
       )}

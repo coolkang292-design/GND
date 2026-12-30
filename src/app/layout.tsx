@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/auth-provider";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { AcquisitionTracker } from "@/components/acquisition-tracker";
 import { FunnelTracker } from "@/components/funnel-tracker";
+import { ThemeProvider } from "@/components/theme-provider";
 import { TrailTracker } from "@/components/trail-tracker";
 import { InstallGate } from "@/components/install/install-gate";
 import { LaunchMotivationSplash } from "@/components/launch-motivation-splash";
@@ -13,6 +14,7 @@ import {
   OG_IMAGE_WIDTH,
 } from "@/lib/domain/share-meta";
 import { siteUrl } from "@/lib/site-url";
+import { THEME_BOOT_SCRIPT, THEME_COLOR } from "@/lib/theme";
 
 export const metadata: Metadata = {
   // ⚠️⚠️ **`metadataBase`를 지우지 마라** (2026-09-20). 이게 없으면 아래
@@ -59,7 +61,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#090A0C",
+  themeColor: THEME_COLOR.dark,
 };
 
 export default function RootLayout({
@@ -76,6 +78,10 @@ export default function RootLayout({
     // html/body 속성을 주입해 생기는 하이드레이션 경고 무시 (1단계 속성만)
     <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex justify-center" suppressHydrationWarning>
+        {/* ⚠️ 맨 앞에 둔다 — 첫 그림보다 늦으면 라이트에서 검은 화면이 번쩍인다 */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <div aria-hidden className="gnd-status-strip" />
+        <ThemeProvider>
         <ServiceWorkerRegister />
         <TrailTracker />
         <AcquisitionTracker />
@@ -92,6 +98,7 @@ export default function RootLayout({
             <InstallGate />
           </div>
         </AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -21,7 +21,7 @@ export function RewardsRow({ r }: { r: PeriodRewards }) {
           className="relative flex flex-col items-center gap-1.5 rounded-card-sm border border-line bg-surface-2 px-2 py-3 text-center"
         >
           {t.isNew && (
-            <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[9.5px] font-black text-accent-ink">
+            <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[9.5px] font-black text-on-solid">
               NEW
             </span>
           )}

@@ -14,9 +14,9 @@ import type { RankedEntry } from "@/lib/domain/challenge-ranking";
 import { formatScoreV2, tieKindLabel } from "@/lib/domain/goal-score-v2";
 
 const MEDAL: Record<1 | 2 | 3, string> = {
-  1: "bg-gold text-accent-ink",
-  2: "bg-silver text-accent-ink",
-  3: "bg-bronze text-accent-ink",
+  1: "bg-gold text-on-solid",
+  2: "bg-silver text-on-solid",
+  3: "bg-bronze text-on-solid",
 };
 
 type Row = { userId: string; rank: number | null; value: string; sub?: string };

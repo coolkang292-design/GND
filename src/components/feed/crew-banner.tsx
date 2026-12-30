@@ -36,7 +36,7 @@ export function CrewBanner() {
           alt=""
           fill
           sizes="430px"
-          className="object-cover object-right opacity-60"
+          className="photo-deco object-cover object-right opacity-60"
         />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/90 to-surface/20" />
         <Icon name="users" size={26} className="relative flex-none text-accent" />

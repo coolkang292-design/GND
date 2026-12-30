@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ThemePicker } from "@/components/profile/theme-picker";
 import { loadPhotoPrompt, savePhotoPrompt } from "@/lib/photo-prompt";
 
 /** 앱 환경설정 — 서버가 아니라 이 기기에만 남는 설정 */
@@ -18,7 +19,10 @@ export function AppPreferences({ userId }: { userId: string }) {
   return (
     <section aria-label="앱 환경설정" className="rounded-card border border-line bg-surface p-4 shadow-card">
       <p className="text-xs font-bold text-muted">앱 환경설정</p>
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div className="mt-3">
+        <ThemePicker />
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
         <div>
           <p className="text-sm font-bold">운동 끝나면 사진 화면 보기</p>
           <p className="mt-0.5 text-xs break-keep text-muted">
@@ -32,7 +36,7 @@ export function AppPreferences({ userId }: { userId: string }) {
           aria-label="운동 끝나면 사진 화면 보기"
           onClick={toggle}
           className={`relative h-6 w-11 flex-none rounded-full transition-colors after:absolute after:-inset-2.5 after:content-[''] ${
-            photoPrompt ? "bg-accent" : "border border-line bg-surface-2"
+            photoPrompt ? "bg-accent-fill" : "border border-line bg-surface-2"
           }`}
         >
           <span

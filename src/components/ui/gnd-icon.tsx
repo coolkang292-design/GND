@@ -27,7 +27,7 @@ export type GndIconName =
 const IVORY = "#F6F3EA";
 // 선택 표시는 앱 강조색(라임)으로 통일한다 — 2026-10-05 Performance Social 적용 지침
 // "이전 골드 추천아이콘 패키지를 함께 적용할 때 선택 색상은 이번 라임으로 통일한다".
-const GOLD = "var(--accent)";
+const GOLD = "var(--accent-fill)";
 
 const ICONS: Record<GndIconName, { base: ReactNode; accent: ReactNode }> = {
   "hub-situation": {

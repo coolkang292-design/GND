@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { BugReportSheet } from "@/components/bug-report-sheet";
 import { noteTrail } from "@/lib/domain/bug-trail";
+import { applyTheme } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -35,6 +36,9 @@ export default function GlobalError({
     () => window.location.pathname,
     () => null, // 서버에는 location이 없다
   );
+
+  // 이 화면은 <html>을 새로 그린다 — 고른 화면 모드를 다시 붙인다
+  useEffect(applyTheme, []);
 
   useEffect(() => {
     noteTrail("fail", "crash:global", error.message);

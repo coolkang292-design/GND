@@ -8,7 +8,7 @@ export function LevelHex({ level, size = 44 }: { level: number; size?: number })
       <polygon
         points="22,2 40,12 40,32 22,42 4,32 4,12"
         fill="var(--accent-weak)"
-        stroke="var(--accent)"
+        stroke="var(--accent-fill)"
         strokeWidth={2}
       />
       <text
@@ -16,7 +16,7 @@ export function LevelHex({ level, size = 44 }: { level: number; size?: number })
         y={23}
         textAnchor="middle"
         dominantBaseline="central"
-        fill="var(--accent)"
+        fill="var(--accent-fill)"
         fontSize={12}
         fontWeight={900}
       >
@@ -32,7 +32,7 @@ export function XpBar({ r }: { r: PeriodRewards }) {
     <>
       <div className="h-2 overflow-hidden rounded-full bg-surface-3">
         <div
-          className="h-full rounded-full bg-accent"
+          className="h-full rounded-full bg-accent-fill"
           style={{ width: `${Math.min(100, Math.max(0, r.percentAtEnd))}%` }}
         />
       </div>

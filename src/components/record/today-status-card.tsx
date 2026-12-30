@@ -86,7 +86,7 @@ export function TodayStatusCard({
             <div className="flex h-[116px] items-end pt-5">
               <div
                 className={`relative w-full rounded-[7px] ${
-                  b.done ? (b.isToday ? "bg-accent" : "bg-text/35") : "bg-text/15"
+                  b.done ? (b.isToday ? "bg-accent-fill" : "bg-text/35") : "bg-text/15"
                 }`}
                 // 안 한 날도 바닥 선이 보이게 최소 높이를 남긴다 — 칸이 아예 없으면
                 // 요일 글자만 떠 있어 "그래프가 깨졌나" 싶다.

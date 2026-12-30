@@ -130,7 +130,7 @@ export function StoryCheerSheet({
                 src={session.avatarUrl}
                 className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-surface-2 text-xl"
               />
-              <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-surface bg-accent" />
+              <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-surface bg-accent-fill" />
             </span>
             <div className="min-w-0 flex-1">
               <p id="story-cheer-title" className="truncate text-[15px] font-extrabold">

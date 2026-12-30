@@ -15,7 +15,8 @@ export function BattleThumb({ team, className = "" }: { team: boolean; className
     <span
       aria-hidden
       data-testid="battle-thumb"
-      className={`relative grid h-14 w-14 place-items-center overflow-hidden rounded-[12px] border border-accent/50 bg-[#0d0f0a] ${className}`}
+      data-theme="dark"
+        className={`relative grid h-14 w-14 place-items-center overflow-hidden rounded-[12px] border border-accent/50 bg-[#0d0f0a] ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={COMPETE_ART} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_20%]" />

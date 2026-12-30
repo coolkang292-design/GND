@@ -117,6 +117,7 @@ export function WorkoutPhotoPrompt({
       role="dialog"
       aria-modal="true"
       aria-labelledby="photo-prompt-title"
+      data-theme="dark"
       className="fixed inset-0 z-[60] overflow-hidden bg-bg text-white"
     >
       <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden">

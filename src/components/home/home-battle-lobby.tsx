@@ -31,6 +31,7 @@ export function HomeBattleLobby({ userId }: { userId: string }) {
       <Link
         href="/challenge"
         aria-label="지금 하는 챌린지가 없어요. 챌린지 탭에서 친구 불러오기"
+        data-theme="dark"
         className="relative mt-2.5 flex items-center gap-2 overflow-hidden rounded-card border border-accent/50 bg-[#0d0f0a] px-3 py-3 shadow-card"
       >
         {/* 사선 배경 — 장식이다 (BATTLE READY와 같은 무늬) */}
