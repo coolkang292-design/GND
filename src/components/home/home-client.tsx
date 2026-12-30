@@ -63,7 +63,7 @@ export function HomeClient() {
   const [sessionsError, setSessionsError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   // ⚠️ 기본 숫자를 넣지 마라. `null` = "챌린지에서 아직 안 정했다"이고, 화면은
-  //    그때 분모 대신 `목표 정하기 ›`를 그린다 (2026-08-08 사용자 결정 —
+  //    그때 분모 대신 `운동하러 가기 ›`를 그린다 (2026-08-08 사용자 결정 —
   //    `personal-today-card.tsx`의 `hasGoal` 갈래).
   const [weeklyGoal, setWeeklyGoal] = useState<number | null>(null);
   // 내 카드의 이름·아바타 — 이미 부르는 `getMyProfile` 응답에서 꺼낸다.

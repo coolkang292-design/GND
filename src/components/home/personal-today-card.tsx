@@ -370,7 +370,7 @@ export function PersonalTodayCard({
                 </p>
               ) : (
                 <Link href="/record" className="mt-3 inline-flex min-h-[32px] items-center rounded-full border border-accent/50 bg-bg/60 px-3 text-[12px] font-extrabold text-accent">
-                  이번 주 · 목표 정하기 ›
+                  이번 주 · 운동하러 가기 ›
                 </Link>
               )}
             </>

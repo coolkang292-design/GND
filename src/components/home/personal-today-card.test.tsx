@@ -269,7 +269,7 @@ describe("PersonalTodayCard — 주간 목표가 없을 때", () => {
         now={NOW}
       />,
     );
-    const link = screen.getByRole("link", { name: /목표 정하기/ });
+    const link = screen.getByRole("link", { name: /운동하러 가기/ });
     expect(link.getAttribute("href")).toBe("/record"); // 사용자 지시 2026-12-30
     expect(link.textContent).toContain("이번 주");
     // 분모 없이 일수만
@@ -281,7 +281,7 @@ describe("PersonalTodayCard — 주간 목표가 없을 때", () => {
 
   it("목표가 0이어도 분모로 쓰지 않는다", () => {
     renderCard({ weeklyGoal: 0 });
-    expect(screen.getByRole("link", { name: /목표 정하기/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /운동하러 가기/ })).toBeTruthy();
   });
 });
 
