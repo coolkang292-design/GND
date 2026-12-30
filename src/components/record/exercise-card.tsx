@@ -12,6 +12,7 @@ import { imageIdForAddedExercise } from "@/lib/domain/exercise-images";
 import { cardioPaceLabel } from "@/lib/domain/cardio-pace";
 import { durationSecondsOf } from "@/lib/domain/set-timer";
 import { setVolumeKg } from "@/lib/domain/volume";
+import { canLoadLastRecord } from "@/lib/domain/workout-import";
 import type { LocalExercise, LocalSet } from "@/lib/workout";
 import { TYPE_LABEL } from "./exercise-picker";
 import { ExerciseThumbTile } from "./exercise-thumb";
@@ -49,6 +50,7 @@ export function ExerciseCard({
   onOpenGuide,
   planning = false,
   imageId,
+  turn = null,
 }: {
   exercise: LocalExercise;
   index: number;
@@ -87,6 +89,8 @@ export function ExerciseCard({
    * 넘기지 않으면 기본 운동 이름으로만 찾는다(계획 편집 시트 등).
    */
   imageId?: string;
+  /** 운동 중 차례 표시 — 접어 둔 목록에서도 지금·다음을 알아보게 한다 (2026-12-30) */
+  turn?: "now" | "next" | null;
 }) {
   // 제목 줄을 약 0.5초 길게 누르면 순서 이동 시트 (설계 2026-07-19).
   // 시트를 열 수 없는 화면에서는 넘기지 않으므로 아무 일도 하지 않는다.
@@ -95,6 +99,7 @@ export function ExerciseCard({
   // 죽은 버튼이 된다 (커스텀 종목이 대부분 여기 해당).
   const hasGuide = onOpenGuide ? guideForExercise(exercise.name) !== null : false;
   const thumbId = imageId ?? imageIdForAddedExercise(exercise);
+  const canLoadLast = canLoadLastRecord(active, exercise);
   const isWeight = exercise.exerciseType === "weight";
   const isCardio = exercise.exerciseType === "cardio";
   const isTimeBodyweight =
@@ -149,6 +154,15 @@ export function ExerciseCard({
             {exercise.isCustom && (
               <span className="flex-none rounded-full border border-accent/50 px-1.5 text-[10px] font-bold text-accent">
                 직접
+              </span>
+            )}
+            {turn && (
+              <span
+                className={`flex-none rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
+                  turn === "now" ? "bg-accent text-accent-ink" : "bg-surface-3 text-muted"
+                }`}
+              >
+                {turn === "now" ? "지금" : "다음"}
               </span>
             )}
           </span>
@@ -242,9 +256,11 @@ export function ExerciseCard({
         <button
           type="button"
           onClick={onLoadLast}
-          disabled={active || loadLastDisabled}
+          disabled={loadLastDisabled}
+          // 끝낸 세트가 있으면 흐리게 — 누르면 부모가 이유를 말한다. 잠그기만 하면 왜 안 되는지 모른다
+          aria-disabled={!canLoadLast || undefined}
           aria-label={`${exercise.name} 직전 기록 불러오기`}
-          className="inline-flex h-8 flex-none items-center gap-1 rounded-full border border-accent/50 px-3 text-xs font-bold text-accent disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-8 flex-none items-center gap-1 rounded-full border border-accent/50 px-3 text-xs font-bold text-accent aria-disabled:opacity-40 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {!loadingLast && <Icon name="repeat" size={13} />}
           {loadingLast ? "불러오는 중…" : "이전 기록"}

@@ -1126,6 +1126,27 @@ describe("ActiveSessionOverlay — 운동 중 종목 바꾸기·건너뛰기", (
     expect(onReplaceExercise).toHaveBeenCalled();
   });
 
+  it("몇 번째 운동인지와 다음 종목을 말하고, 누르면 순서를 연다", () => {
+    const onOpenOrder = vi.fn();
+    render(
+      <ActiveSessionOverlay
+        {...inputProps}
+        order={{ position: 2, total: 5, nextName: "런지" }}
+        onOpenOrder={onOpenOrder}
+      />,
+    );
+
+    const line = screen.getByRole("button", { name: /5개 중 2번째/ });
+    expect(line.textContent).toContain("다음 런지");
+    fireEvent.click(line);
+    expect(onOpenOrder).toHaveBeenCalled();
+  });
+
+  it("종목이 하나면 순서 줄이 없다", () => {
+    renderInput();
+    expect(screen.queryByText(/순서 바꾸기/)).toBeNull();
+  });
+
   it("건너뛰기를 누르면 부모에게 알린다", () => {
     const onSkipExercise = vi.fn();
     renderInput({ onSkipExercise });

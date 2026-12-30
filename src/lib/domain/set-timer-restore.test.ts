@@ -213,6 +213,11 @@ describe("parseSavedSetTimer", () => {
 
 describe("setTimerFocusKey", () => {
   it("화면의 시계 주인 표기와 같은 모양이다", () => {
-    expect(setTimerFocusKey(1, 0, true)).toBe("1:0:true");
+    expect(setTimerFocusKey("run", "set1", true)).toBe("run:set1:true");
+  });
+
+  it("종목이나 세트가 다르면 주인이 다르다", () => {
+    expect(setTimerFocusKey("run", "s1", true)).not.toBe(setTimerFocusKey("bike", "s1", true));
+    expect(setTimerFocusKey("run", "s1", true)).not.toBe(setTimerFocusKey("run", "s2", true));
   });
 });

@@ -77,6 +77,7 @@ import { VerificationPhoto } from "@/components/record/verification-photo";
 import type { PhotoAttempt } from "@/hooks/use-proof-upload";
 import { WorkoutPhotoPrompt } from "@/components/record/workout-photo-prompt";
 import { FinishCameraInput } from "@/components/record/finish-camera-input";
+import { ConfirmSheet, type ConfirmAsk } from "@/components/record/confirm-sheet";
 import { FinishConfirm } from "@/components/record/finish-confirm";
 import { useFinishCamera, type FinishShot } from "@/hooks/use-finish-camera";
 import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
@@ -100,6 +101,7 @@ import { formatWorkoutLog } from "@/lib/domain/workout-log";
 import {
   applyLastRecordedSetsToExercises,
   buildEffortMessage,
+  canLoadLastRecord,
   mergeImportedExercises,
 } from "@/lib/domain/workout-import";
 import {
@@ -211,9 +213,12 @@ import {
   workoutProgress,
 } from "@/lib/domain/workout-progress";
 import {
-  advanceSetFocus,
   ensurePendingFocus,
   focusAfterAddSet,
+  focusAfterComplete,
+  focusAfterReorder,
+  followFocus,
+  nextExerciseIndex,
   clampSetFocus,
 } from "@/lib/domain/focus-exercise";
 import {
@@ -596,6 +601,16 @@ function errorMessage(e: unknown): string {
  * 목표 비프를 "이 시계에서 냈다"고 적는 이름표. 울리는 자리와 되살리는 자리가
  * **같은 모양**을 써야 한다 — 갈라지면 되살린 직후 한 번 더 운다.
  */
+/** `focus` 자리 세트의 시계 주인 표기 — 되살리기와 화면이 같은 모양을 쓴다 */
+function timerKeyAt(
+  exercises: LocalExercise[],
+  focus: { exerciseIndex: number; setIndex: number },
+  active = true,
+): string {
+  const exercise = exercises[focus.exerciseIndex];
+  return setTimerFocusKey(exercise?.key, exercise?.sets[focus.setIndex]?.key, active);
+}
+
 function goalBeepKey(focusKey: string, startedAtMs: number): string {
   return `${focusKey}:${startedAtMs}`;
 }
@@ -641,6 +656,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
    */
   const [replaceTargetKey, setReplaceTargetKey] = useState<string | null>(null);
   const [reorderOpen, setReorderOpen] = useState(false);
+  const [confirmAsk, setConfirmAsk] = useState<ConfirmAsk | null>(null);
   /**
    * 자세 안내를 연 종목 이름 (계획 2026-08-12).
    *
@@ -726,7 +742,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
 
     ⚠️ **이펙트로 되살리지 않는다** — `react-hooks/set-state-in-effect`. draft와
        같은 lazy 초기화로 **첫 렌더에서 한 번** 판정한다.
-    ⚠️ **초점도 같이 옮긴다.** 시계 주인은 `종목 순번:세트 순번:진행 중`이라,
+    ⚠️ **초점도 같이 옮긴다.** 시계는 **보고 있는 세트**의 것일 때만 보이므로,
        초점이 0으로 돌아간 채면 두 번째 종목의 시계는 되살려도 화면에 안 붙는다.
   */
   const [restoredTimer] = useState(() =>
@@ -742,7 +758,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     첫 초점 — 돌던 시계가 있으면 그 세트, 없으면 **안 끝낸 첫 세트** (2026-09-23).
 
     예전엔 새로고침하면 무조건 `0:0`이었다. 첫 종목을 이미 끝냈으면 끝난 세트가
-    뜨고 `✓ 운동 완료`가 눌러도 아무 일이 없다 — `refocusPending` 주석의 그
+    뜨고 `✓ 운동 완료`가 눌러도 아무 일이 없다 — `afterListChange` 주석의 그
     증상이다. 트레드밀을 뛰다 페이지가 다시 열리면 정확히 이 자리에 떨어졌다.
   */
   const [initialFocus] = useState(() =>
@@ -753,9 +769,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
         }
       : ensurePendingFocus(draft.exercises, { exerciseIndex: 0, setIndex: 0 }),
   );
-  const [focusIndex, setFocusIndex] = useState(initialFocus.exerciseIndex);
-  /** 팝업이 보여줄 세트 번호 — 목업의 `현재 세트 1 / 5` */
-  const [focusSetIndex, setFocusSetIndex] = useState(initialFocus.setIndex);
+  /**
+   * 팝업이 보여줄 종목·세트 번호.
+   *
+   * ⚠️ **한 상태로 둔다** (2026-12-30). 목록을 바꾸는 경로가 `followFocus(전, 후, 지금)`을
+   *    갱신 함수로 넘기므로, 둘로 나누면 연달아 바꿀 때 종목과 세트가 어긋난다.
+   */
+  const [focusPos, setFocusPos] = useState(initialFocus);
   /**
    * 세트 시계가 시작된 시각 — 안 돌면 `null` (사장님 지시 2026-08-28
    * *"시작 하면 운동시간이 카운팅되고 마침 하면 그 시간이 기록"*).
@@ -786,11 +806,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     restoredTimer
       ? {
           startedAtMs: restoredTimer.startedAtMs,
-          focusKey: setTimerFocusKey(
-            restoredTimer.exerciseIndex,
-            restoredTimer.setIndex,
-            true,
-          ),
+          focusKey: timerKeyAt(draft.exercises, restoredTimer),
           targetSec: restoredTimer.targetSec,
           pauseBaselineSeconds: restoredTimer.pauseBaselineSeconds,
           baseSeconds: restoredTimer.baseSeconds,
@@ -1059,7 +1075,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     안 그러면 1세트를 37초 버티고 넘어간 뒤 2세트 화면이 `00:37`부터 세기
     시작해서, 20초 버틴 2세트가 57초로 기록된다.
   */
-  const timerFocusKey = setTimerFocusKey(focusIndex, focusSetIndex, active);
+  const setFocus = clampSetFocus(draft.exercises, focusPos);
+  const timerFocusKey = timerKeyAt(draft.exercises, setFocus, active);
   /**
    * 이 시계에서 목표 비프를 이미 냈는가 — 안 두면 목표를 넘긴 뒤 매 초 운다.
    *
@@ -1070,11 +1087,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const goalBeepedRef = useRef<string | null>(
     restoredTimer?.goalAlreadyPassed
       ? goalBeepKey(
-          setTimerFocusKey(
-            restoredTimer.exerciseIndex,
-            restoredTimer.setIndex,
-            true,
-          ),
+          timerKeyAt(draft.exercises, restoredTimer),
           restoredTimer.startedAtMs,
         )
       : null,
@@ -2255,13 +2268,17 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * ⚠️ 여러 개를 골라도 **첫 번째만** 쓴다. 한 종목을 다른 한 종목으로 바꾸는
    * 것이 요구다 — 나머지를 뒤에 덧붙이면 "바꾸기"가 "바꾸고 추가하기"가 된다.
    */
-  function replaceFocusedExercise(item: CatalogExercise): boolean {
+  function replaceFocusedExercise(
+    item: CatalogExercise,
+    template: LocalSet[],
+  ): boolean {
     const targetKey = replaceTargetKey;
     if (!targetKey) return false;
 
     let replaced = false;
     let previousName = "";
-    let nextExercises: LocalExercise[] = draftRef.current.exercises;
+    const before = draftRef.current.exercises;
+    let nextExercises: LocalExercise[] = before;
     setDraft((d) => {
       previousName = d.exercises.find((ex) => ex.key === targetKey)?.name ?? "";
       const out = replaceExercise(
@@ -2276,9 +2293,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
           isCustom: item.is_custom,
           // 세트 **수**는 유지하고 값은 새로 시작한다 — 4세트 하려고 담아 뒀는데
           // 바꿨더니 1세트가 되면 계획이 사라진다.
-          sets: Array.from({ length: Math.max(1, previousSetCount) }, () =>
-            newSet(),
-          ),
+          // 값은 그 운동을 **새로 추가할 때와 같다** (2026-12-30) — 예전엔 0회로 시작했다.
+          sets: Array.from({ length: Math.max(1, previousSetCount) }, (_, i) => ({
+            ...newSet(template[i] ?? template.at(-1) ?? {}),
+            key: localId(),
+            done: false,
+          })),
         }),
       );
       replaced = out.replaced;
@@ -2288,9 +2308,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     });
 
     markActivity();
-    // 바꾼 종목의 세트는 전부 미완료라 보통 제자리에 머문다. 그래도 부른다 —
-    // 세트 수가 줄어 좌표가 범위를 벗어날 수 있다.
-    refocusPending(nextExercises);
+    // 바꾸기 전 종목에서 재던 시간이 새 종목에 붙지 않게 시계도 여기서 꺼진다
+    if (replaced) afterListChange(before, nextExercises);
     setReplaceTargetKey(null);
     closePicker();
     if (replaced) {
@@ -2307,7 +2326,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   }
 
   /**
-   * 종목 건너뛰기 — 남은 세트만 지운다. 완료분은 기록이라 남긴다 (2026-08-09).
+   * 종목 빼기 — 완료한 세트까지 통째로 뺀다 (사용자 결정 2026-08-09).
    */
   function handleSkipExercise(exKey: string) {
     const target = draftRef.current.exercises.find((ex) => ex.key === exKey);
@@ -2326,25 +2345,40 @@ function WorkoutScreen({ userId }: { userId: string }) {
     const doneCount = target.sets.filter((set) => set.done).length;
 
     /*
-      ⚠️ **완료한 세트가 있으면 반드시 묻는다.** 건너뛰기는 종목을 통째로 빼므로
+      ⚠️ **완료한 세트나 재던 시간이 있으면 반드시 묻는다.** 건너뛰기는 종목을 통째로 빼므로
       (사용자 결정 2026-08-09) 이미 한 세트도 같이 사라진다 — 되돌릴 수 없다.
       잃을 것이 없을 때(doneCount === 0)는 묻지 않는다. 흔한 경우까지 확인창을
       띄우면 사람들이 읽지 않고 누르는 버릇이 든다.
     */
-    if (
-      doneCount > 0 &&
-      !window.confirm(
-        `'${name}'을 오늘 기록에서 뺄까요?\n완료한 ${doneCount}세트도 함께 사라져요.`,
-      )
-    ) {
+    askBeforeRemoving(target, () => skipNow(exKey, name, doneCount));
+  }
+
+  /** 사라질 기록이 있을 때만 묻는다. 없으면 바로 한다 */
+  function askBeforeRemoving(target: LocalExercise, run: () => void) {
+    const doneCount = target.sets.filter((set) => set.done).length;
+    // 시작 전에는 되돌리기 안내가 따로 있다(`queuePlanNotice`)
+    if (!active || (doneCount === 0 && !isTiming(target.key))) {
+      run();
       return;
     }
+    setConfirmAsk({
+      title: `${target.name}, 오늘 기록에서 뺄까요?`,
+      body:
+        doneCount > 0
+          ? `이미 끝낸 ${doneCount}세트도 함께 사라져요. 되돌릴 수 없어요.`
+          : "지금 재고 있는 시간도 사라져요.",
+      confirmLabel: "빼기",
+      onConfirm: run,
+    });
+  }
 
+  function skipNow(exKey: string, name: string, doneCount: number) {
     // 이 종목에 걸린 제안은 대상이 사라지므로 같이 치운다 (설계 2026-08-24 §2.4)
     if (liveSpreadOffer?.exKey === exKey) setSpreadOffer(null);
 
     let skipped = 0;
-    let nextExercises: LocalExercise[] = draftRef.current.exercises;
+    const before = draftRef.current.exercises;
+    let nextExercises: LocalExercise[] = before;
     setDraft((d) => {
       const out = skipExercise(d.exercises, exKey);
       skipped = out.skippedSets;
@@ -2352,11 +2386,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
       return { ...d, exercises: out.exercises };
     });
     markActivity();
-    // ⚠️ **초점을 반드시 다시 잡는다** (2026-08-09 사용자 신고 "운동완료 버튼이
-    //    안눌림"). 종목이 빠지면 같은 인덱스가 **다른 종목**을 가리키고, 그 자리가
-    //    완료된 세트면 `✓ 운동 완료`가 눌러도 아무 일이 없다. `ensurePendingFocus`
-    //    주석에 증상 셋이 적혀 있다.
-    refocusPending(nextExercises);
+    // ⚠️ **초점을 반드시 다시 잡는다** — 이유는 `afterListChange` 주석
+    afterListChange(before, nextExercises);
     if (skipped === 0) return;
     showToast(
       doneCount > 0
@@ -2369,7 +2400,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
   function addExercises(items: CatalogExercise[]) {
     if (items.length === 0) return;
     // 운동 중 '바꾸기'로 연 피커면 추가가 아니라 교체다 (2026-08-09)
-    if (replaceFocusedExercise(items[0])) return;
+    if (
+      replaceFocusedExercise(items[0], defaultSets(items[0].exercise_type, items[0].measure))
+    )
+      return;
     const added: LocalExercise[] = items.map((item) => ({
       key: localId(),
       name: item.name,
@@ -2418,7 +2452,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     // ⚠️ 운동 중 '바꾸기'로 연 피커면 추가가 아니라 교체다. 2026-10-05부터 검색도
     //    이 경로로 오므로(피커의 `바로 추가`) 여기서 안 거르면 바꾸기가 추가가 된다.
     //    추천 경로는 그 전부터 이 분기가 없어서 바꾸기가 추가로 새고 있었다.
-    if (replaceFocusedExercise(picks[0].item)) return;
+    if (replaceFocusedExercise(picks[0].item, picks[0].sets)) return;
     const added: LocalExercise[] = picks.map(({ item, sets }) => ({
       key: localId(),
       name: item.name,
@@ -2460,7 +2494,15 @@ function WorkoutScreen({ userId }: { userId: string }) {
   }
 
   async function loadLastExercise(exercise: LocalExercise) {
-    if (active || loadingExerciseKey !== null) return;
+    if (loadingExerciseKey !== null) return;
+    if (!canLoadLastRecord(active, exercise)) {
+      showToast("이미 끝낸 세트가 있어서 이전 기록을 불러올 수 없어요");
+      return;
+    }
+    if (isTiming(exercise.key)) {
+      showToast("시간을 재는 중이에요. 멈춘 뒤에 불러와 주세요");
+      return;
+    }
 
     setLoadingExerciseKey(exercise.key);
     try {
@@ -2478,6 +2520,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
         recordedSets,
       });
       if (!applied.loaded) return;
+      if (active) {
+        markActivity();
+        afterListChange(current.exercises, applied.exercises);
+      }
 
       const nextDraft = {
         ...current,
@@ -3334,12 +3380,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
             }
           : exercise,
       );
-      const moved = advanceSetFocus(after, {
-        exerciseIndex: focusIndex,
-        setIndex: focusSetIndex,
-      });
-      setFocusIndex(moved.exerciseIndex);
-      setFocusSetIndex(moved.setIndex);
+      const checked = {
+        exerciseIndex: after.findIndex((exercise) => exercise.key === exKey),
+        setIndex: si,
+      };
+      setFocusPos((focus) => focusAfterComplete(after, focus, checked));
     }
 
     // 0kg 웨이트 세트면 그 자리에서 되묻는다 (2026-08-04) — 데이터로 추측해
@@ -3499,13 +3544,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     if (active) {
       const before = draftRef.current.exercises;
       const exIndex = before.findIndex((ex) => ex.key === exKey);
-      const moved = focusAfterAddSet(
-        before,
-        { exerciseIndex: focusIndex, setIndex: focusSetIndex },
-        exIndex,
-      );
-      setFocusIndex(moved.exerciseIndex);
-      setFocusSetIndex(moved.setIndex);
+      setFocusPos((focus) => focusAfterAddSet(before, focus, exIndex));
     }
     updateExercise(exKey, (ex) => {
       const last = ex.sets.at(-1);
@@ -3530,28 +3569,126 @@ function WorkoutScreen({ userId }: { userId: string }) {
   }
 
   function removeSet(exKey: string) {
-    updateExercise(exKey, (ex) =>
-      ex.sets.length > 1 ? { ...ex, sets: ex.sets.slice(0, -1) } : ex,
+    const target = draftRef.current.exercises.find((ex) => ex.key === exKey);
+    const last = target?.sets.at(-1);
+    if (!target || !last || target.sets.length <= 1) return;
+    const run = () => {
+      markActivity();
+      const before = draftRef.current.exercises;
+      // 묻는 사이에 목록이 바뀌었을 수 있어 세트를 key로 찾는다
+      const after = before.map((ex) =>
+        ex.key === exKey && ex.sets.length > 1
+          ? { ...ex, sets: ex.sets.filter((set) => set.key !== last.key) }
+          : ex,
+      );
+      setDraft((d) => ({ ...d, exercises: after }));
+      afterListChange(before, after);
+    };
+    if (!last.done && !isTiming(exKey, last.key)) {
+      run();
+      return;
+    }
+    setConfirmAsk({
+      title: `${target.name} ${target.sets.length}세트를 지울까요?`,
+      body: last.done ? "이미 끝낸 세트예요. 지우면 되돌릴 수 없어요." : "지금 재고 있는 시간도 사라져요.",
+      confirmLabel: "세트 지우기",
+      onConfirm: run,
+    });
+  }
+
+  /** 이 종목(또는 이 세트)의 시간을 재는 중인가 — 화면에 안 보이는 세트의 시계도 센다 */
+  function isTiming(exKey: string, setKey?: string): boolean {
+    if (!timer) return false;
+    const exercise = draftRef.current.exercises.find((ex) => ex.key === exKey);
+    return Boolean(
+      exercise?.sets.some(
+        (set) =>
+          (setKey === undefined || set.key === setKey) &&
+          timer.focusKey === setTimerFocusKey(exKey, set.key, true),
+      ),
     );
   }
 
   /**
-   * 초점을 성한 자리로 다시 잡는다 (2026-08-09 사용자 신고 "운동완료 버튼이 안눌림").
+   * 종목 목록을 바꾼 뒤 **초점과 시계를 정리한다** (2026-08-09 신고 "운동완료 버튼이 안눌림",
+   * 2026-12-30에 key 기준으로 바꿈).
    *
-   * ⚠️ **종목 배열을 줄이는 모든 경로가 이걸 불러야 한다.** 안 부르면 같은
-   * 인덱스가 **다른 종목**을 가리키게 되고, 그 자리가 이미 완료된 세트면
-   * `✓ 운동 완료`가 눌러도 아무 일이 없다(증상 셋은 `ensurePendingFocus` 주석).
-   * 지금 부르는 곳: `handleSkipExercise` · `replaceFocusedExercise` ·
-   * `removeExercise` · `ExerciseReorderSheet`의 삭제.
+   * ⚠️ **종목·세트 배열을 줄이거나 자리를 바꾸는 모든 경로가 이걸 불러야 한다.** 안 부르면
+   * 같은 순번이 **다른 종목**을 가리켜, 끝낸 세트가 떠서 `이 세트 완료`가 안 눌리거나 1세트를
+   * 건너뛴다. 지금 부르는 곳: `handleSkipExercise` · `replaceFocusedExercise` ·
+   * `removeExercise` · `removeSet` · `moveExercise`.
    */
-  function refocusPending(exercises: LocalExercise[]) {
-    // `toggleDone`과 같은 규약 — 이벤트 핸들러에서만 부르므로 클로저 값이 최신이다.
-    const moved = ensurePendingFocus(exercises, {
-      exerciseIndex: focusIndex,
-      setIndex: focusSetIndex,
-    });
-    setFocusIndex(moved.exerciseIndex);
-    setFocusSetIndex(moved.setIndex);
+  function afterListChange(before: LocalExercise[], after: LocalExercise[]) {
+    setFocusPos((focus) => followFocus(before, after, focus));
+    // 재던 세트가 사라졌으면 시계도 끈다 — 남겨 두면 새로고침 때 되살아날 수 있다
+    const alive = after.some((ex) =>
+      ex.sets.some((set) => timer?.focusKey === setTimerFocusKey(ex.key, set.key, true)),
+    );
+    if (timer && !alive) {
+      setTimer(null);
+      clearSetTimer(userId);
+    }
+  }
+
+  /** 순서 시트에서 옮긴 종목들 — 시트를 닫을 때 어디를 볼지 정하는 데 쓴다 */
+  const movedKeysRef = useRef(new Set<string>());
+
+  function openReorder() {
+    movedKeysRef.current = new Set();
+    setReorderOpen(true);
+  }
+
+  function closeReorder() {
+    setReorderOpen(false);
+    if (!active) return;
+    const movedKeys = movedKeysRef.current;
+    const exercises = draftRef.current.exercises;
+    setFocusPos((focus) =>
+      focusAfterReorder(exercises, focus, { timing: timer !== null, movedKeys }),
+    );
+  }
+
+  function moveExercise(from: number, to: number) {
+    const current = draftRef.current;
+    if (current.tabataMinutes !== null && !active) {
+      // 시작 전: 블록은 덩어리로 움직이고, 블록을 건너가면 시작 위치가 같이 바뀐다 (2026-11-22)
+      const moved = reorderWithIntervalBlock(
+        current.exercises,
+        current.intervalStartIndex,
+        from,
+        to,
+      );
+      if (!moved) {
+        showToast(INTERVAL_COPY.blockLocked);
+        return;
+      }
+      setDraft((d) => ({
+        ...d,
+        exercises: moved.exercises,
+        intervalStartIndex: moved.startIndex,
+      }));
+      return;
+    }
+    // 시작한 뒤: 블록은 자리를 옮기지 않고, 블록을 가로질러 옮기지도 않는다 —
+    // 저장 순서(sort_order)가 DB에 적힌 시작 위치와 어긋난다 (2026-09-29, 11-22)
+    if (
+      !canMoveAcrossIntervalBlock(
+        current.tabataMinutes,
+        current.intervalStartIndex,
+        from,
+        to,
+      )
+    ) {
+      showToast(INTERVAL_COPY.blockLocked);
+      return;
+    }
+    const before = current.exercises;
+    const after = moveItem(before, from, to);
+    const moved = before[from];
+    if (moved) movedKeysRef.current.add(moved.key);
+    if (active) markActivity();
+    setDraft((d) => ({ ...d, exercises: after }));
+    afterListChange(before, after);
   }
 
   /**
@@ -3596,9 +3733,19 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }
     const removedIndex = draftRef.current.exercises.findIndex((ex) => ex.key === exKey);
     const removed = draftRef.current.exercises[removedIndex];
+    if (!removed) return;
+    askBeforeRemoving(removed, () => removeExerciseNow(exKey));
+  }
+
+  function removeExerciseNow(exKey: string) {
+    const before = draftRef.current.exercises;
+    const removedIndex = before.findIndex((ex) => ex.key === exKey);
+    const removed = before[removedIndex];
+    if (!removed) return;
+    if (liveSpreadOffer?.exKey === exKey) setSpreadOffer(null);
     const wasFollowUp = (draftRef.current.intervalFollowUpKeys ?? []).includes(exKey);
     markActivity();
-    const next = draftRef.current.exercises.filter((ex) => ex.key !== exKey);
+    const next = before.filter((ex) => ex.key !== exKey);
     setDraft((d) => ({
       ...d,
       exercises: d.exercises.filter((ex) => ex.key !== exKey),
@@ -3625,7 +3772,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       });
     }
     // 접어 두고 카드에서 지운 뒤 다시 펴는 경로가 여기다 (사용자 질문 2026-08-09).
-    refocusPending(next);
+    afterListChange(before, next);
   }
 
   /**
@@ -3824,7 +3971,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           restSecondsForExercise(undefined, current.restSeconds),
         );
       }
-      refocusPending(exercises);
+      setFocusPos((focus) => ensurePendingFocus(exercises, focus));
       showToast(INTERVAL_COPY.followUpStart);
       return;
     }
@@ -4343,8 +4490,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         startedAtMs,
       }));
       setMinimized(false); // 시작하면 큰 팝업으로 전환한다 (설계 ②)
-      setFocusIndex(0);
-      setFocusSetIndex(0);
+      setFocusPos({ exerciseIndex: 0, setIndex: 0 });
       showToast("운동 시작! 💪");
     } catch (e) {
       showToast(errorMessage(e));
@@ -5145,7 +5291,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     ? `${draft.sessionId}:${normalizeIntervalStartIndex(draft.intervalStartIndex)}`
     : null;
   const overlayOpen = active && !minimized && !intervalPlaying && !intervalTurn;
-  const nextUp = nextUpSet(draft.exercises);
+  const nextUp = nextUpSet(draft.exercises, active ? setFocus : undefined);
   /*
     인터벌 차례의 시트는 **effect로 열지 않고 렌더에서 도출한다** — 효과 안의 `setState`는
     `react-hooks/set-state-in-effect`가 막고 연쇄 렌더를 만든다. 차례이고, 시트가 안 열려 있고, 사람이
@@ -5219,10 +5365,6 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * 컴포넌트를 만들지 않는 이유는 프리필·볼륨 계산·완료 토글이 두 벌이 되면
    * 갈라지기 때문이다.
    */
-  const setFocus = clampSetFocus(draft.exercises, {
-    exerciseIndex: focusIndex,
-    setIndex: focusSetIndex,
-  });
   const activeGuide = guideExerciseName
     ? guideForExercise(guideExerciseName)
     : null;
@@ -5231,6 +5373,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
     : null;
   const focus = setFocus.exerciseIndex;
   const focusedExercise = draft.exercises[focus] ?? null;
+  /** 이 종목을 마치면 할 종목 — 순서 안내(운동 중 한 줄·카드 배지·순서 시트)가 같이 쓴다 */
+  const nextExercise = nextExerciseIndex(draft.exercises, focus);
   /** 운동 중 화면 ①제목·③다음 운동의 그림 (2026-10-05). 직접 만든 운동·그림 없는 운동은 null */
   function overlayImageOf(
     exercise: LocalExercise | null | undefined,
@@ -5284,7 +5428,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
       onAddSet={() => addSet(ex.key)}
       onRemoveSet={() => removeSet(ex.key)}
       onRemoveExercise={() => removeExercise(ex.key)}
-      onLongPress={() => setReorderOpen(true)}
+      onLongPress={openReorder}
+      turn={
+        !active
+          ? null
+          : i === focus && ex.sets.some((set) => !set.done)
+            ? "now"
+            : i === nextExercise
+              ? "next"
+              : null
+      }
       onOpenGuide={setGuideExerciseName}
     />,
       ],
@@ -5847,7 +6000,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         )}
         {toast && (
           <div
-            className="fixed inset-x-8 z-50 rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
+            className="fixed inset-x-8 z-[60] rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
             style={{ bottom: "calc(env(safe-area-inset-bottom) + 130px)" }}
           >
             <ToastBody toast={toast} onDone={() => setToast(null)} />
@@ -6193,7 +6346,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           />
           {toast && (
             <div
-              className="fixed inset-x-8 z-50 rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
+              className="fixed inset-x-8 z-[60] rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
               style={{ bottom: "calc(env(safe-area-inset-bottom) + 130px)" }}
             >
               <ToastBody toast={toast} onDone={() => setToast(null)} />
@@ -6622,54 +6775,22 @@ function WorkoutScreen({ userId }: { userId: string }) {
           )}
 
           {/* 팝업이 열려 있으면 카드는 그 안에만 그린다 — 같은 카드를 두 곳에 두지 않는다 */}
-          {!overlayOpen && exerciseCards}
-
-          {reorderOpen && (
-            <ExerciseReorderSheet
-              exercises={draft.exercises}
-              onMove={(from, to) => {
-                const current = draftRef.current;
-                if (current.tabataMinutes !== null && !active) {
-                  // 시작 전: 블록은 덩어리로 움직이고, 블록을 건너가면 시작 위치가 같이 바뀐다 (2026-11-22)
-                  const moved = reorderWithIntervalBlock(
-                    current.exercises,
-                    current.intervalStartIndex,
-                    from,
-                    to,
-                  );
-                  if (!moved) {
-                    showToast(INTERVAL_COPY.blockLocked);
-                    return;
-                  }
-                  setDraft((d) => ({
-                    ...d,
-                    exercises: moved.exercises,
-                    intervalStartIndex: moved.startIndex,
-                  }));
-                  return;
-                }
-                // 시작한 뒤: 블록은 자리를 옮기지 않고, 블록을 가로질러 옮기지도 않는다 —
-                // 저장 순서(sort_order)가 DB에 적힌 시작 위치와 어긋난다 (2026-09-29, 11-22)
-                if (
-                  !canMoveAcrossIntervalBlock(
-                    current.tabataMinutes,
-                    current.intervalStartIndex,
-                    from,
-                    to,
-                  )
-                ) {
-                  showToast(INTERVAL_COPY.blockLocked);
-                  return;
-                }
-                setDraft((d) => ({
-                  ...d,
-                  exercises: moveItem(d.exercises, from, to),
-                }));
-              }}
-              onRemove={removeExercise}
-              onClose={() => setReorderOpen(false)}
-            />
+          {!overlayOpen && draft.exercises.length > 1 && (
+            <div className="flex items-center justify-between gap-2 px-1">
+              <p className="text-[12.5px] font-bold text-muted">
+                위에서부터 차례로 해요
+              </p>
+              <button
+                type="button"
+                onClick={openReorder}
+                className="inline-flex h-10 flex-none items-center gap-1 rounded-full border border-line-strong px-3.5 text-[12.5px] font-bold text-text"
+              >
+                순서 바꾸기
+                <Icon name="chevron" size={13} />
+              </button>
+            </div>
           )}
+          {!overlayOpen && exerciseCards}
 
           {/*
         운동 추가는 **보조 버튼**이다 (사용자 지시 2026-08-06) — 목록이 있으면
@@ -6860,6 +6981,24 @@ function WorkoutScreen({ userId }: { userId: string }) {
             />
           )}
 
+          {reorderOpen && (
+            <ExerciseReorderSheet
+              exercises={draft.exercises}
+              currentKey={active ? (focusedExercise?.key ?? null) : null}
+              nextKey={
+                active && nextExercise !== null
+                  ? (draft.exercises[nextExercise]?.key ?? null)
+                  : null
+              }
+              onMove={moveExercise}
+              onRemove={removeExercise}
+              onClose={closeReorder}
+            />
+          )}
+          {confirmAsk && (
+            <ConfirmSheet ask={confirmAsk} onClose={() => setConfirmAsk(null)} />
+          )}
+
           <ExercisePicker
             open={pickerOpen}
             initialMode={pickerMode}
@@ -6933,7 +7072,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
 
           {toast && (
             <div
-              className="fixed inset-x-8 z-50 rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
+              className="fixed inset-x-8 z-[60] rounded-card border border-line bg-surface px-4 py-3 text-center text-sm font-bold shadow-card"
               style={{ bottom: "calc(env(safe-area-inset-bottom) + 130px)" }}
             >
               <ToastBody toast={toast} onDone={() => setToast(null)} />
@@ -7121,13 +7260,34 @@ function WorkoutScreen({ userId }: { userId: string }) {
         canReplaceExercise={canReplaceExercise(focusedExercise)}
         onReplaceExercise={() => {
           if (!focusedExercise) return;
+          const exKey = focusedExercise.key;
+          if (isTiming(exKey)) {
+            setConfirmAsk({
+              title: `${focusedExercise.name}, 다른 운동으로 바꿀까요?`,
+              body: "지금 재고 있는 시간은 사라지고, 새 운동은 0초부터 시작해요.",
+              confirmLabel: "운동 바꾸기",
+              onConfirm: () => void openExercisePicker("search", exKey),
+            });
+            return;
+          }
           // 바꾸기는 검색으로 바로 연다 — 허브의 입구(프로그램·지난 운동·루틴)는
           // 바꾸기에서 숨겨서 허브에 남는 것이 '운동 직접 고르기' 하나뿐이다
-          void openExercisePicker("search", focusedExercise.key);
+          void openExercisePicker("search", exKey);
         }}
         onSkipExercise={() => {
           if (focusedExercise) handleSkipExercise(focusedExercise.key);
         }}
+        order={
+          draft.exercises.length > 1
+            ? {
+                position: focus + 1,
+                total: draft.exercises.length,
+                nextName:
+                  nextExercise === null ? null : draft.exercises[nextExercise].name,
+              }
+            : null
+        }
+        onOpenOrder={openReorder}
         onAdjustRest={(delta) => stepRest(delta)}
         onPickRestPreset={(seconds) => setRestSeconds(seconds)}
         onStartNext={() => {

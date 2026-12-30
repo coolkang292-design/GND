@@ -124,8 +124,27 @@ describe("applyLastRecordedSetsToExercises", () => {
     { key: "recorded", weightKg: 70, reps: 5, distanceKm: 0, durationMin: 0, done: true },
   ];
 
-  it("운동이 시작됐으면 응답을 적용하지 않는다", () => {
-    const exercises = [exercise({ key: "bench", name: "벤치 프레스", exerciseType: "weight" })];
+  const withSet = (done: boolean) =>
+    exercise({
+      key: "bench",
+      name: "벤치 프레스",
+      exerciseType: "weight",
+      sets: [{ key: "now", weightKg: 0, reps: 10, distanceKm: 0, durationMin: 0, done }],
+    });
+
+  it("운동 중이라도 끝낸 세트가 없으면 불러온다", () => {
+    const result = applyLastRecordedSetsToExercises({
+      active: true,
+      exercises: [withSet(false)],
+      targetKey: "bench",
+      recordedSets,
+    });
+
+    expect(result.loaded?.sets).toEqual([{ ...recordedSets[0], done: false }]);
+  });
+
+  it("응답을 기다리는 동안 세트를 끝냈으면 덮어쓰지 않는다", () => {
+    const exercises = [withSet(true)];
 
     const result = applyLastRecordedSetsToExercises({
       active: true,

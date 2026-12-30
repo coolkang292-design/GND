@@ -91,10 +91,19 @@ describe("ExerciseCard 직전 기록 불러오기", () => {
     expect(loadLastButton(html)).not.toContain('disabled=""');
   });
 
-  it("운동 중에는 직전 기록 불러오기 버튼을 비활성화한다", () => {
-    const html = renderCard({ active: true });
+  it("운동 중이라도 끝낸 세트가 없으면 직전 기록을 불러올 수 있다", () => {
+    const button = loadLastButton(renderCard({ active: true }));
 
-    expect(loadLastButton(html)).toContain('disabled=""');
+    expect(button).not.toContain('disabled=""');
+    expect(button).not.toContain("aria-disabled=");
+  });
+
+  it("운동 중 끝낸 세트가 있으면 흐리게 하되 눌러서 이유를 들을 수 있다", () => {
+    const done = { ...exercise, sets: [{ ...exercise.sets[0], done: true }] };
+    const button = loadLastButton(renderCard({ active: true, item: done }));
+
+    expect(button).toContain('aria-disabled="true"');
+    expect(button).not.toContain('disabled=""');
   });
 
   it("직전 기록을 조회하는 동안 문구를 바꾸고 버튼을 비활성화한다", () => {

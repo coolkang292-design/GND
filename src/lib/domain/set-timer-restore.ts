@@ -21,10 +21,9 @@ import { amountFields, timedField } from "./set-input";
  *
  * ## 왜 순번이 아니라 종목 key인가
  *
- * 화면의 시계 주인은 `보고 있는 종목 순번:세트 순번:진행 중`이고, 새로고침하면
- * 순번이 0으로 돌아간다. 순번으로 저장하면 종목 순서를 바꾼 뒤 엉뚱한 종목에
- * 붙는다. 그래서 key로 찾아 **순번을 되돌려 준다** — 화면은 그 순번으로
- * 초점을 옮겨야 시계가 보인다.
+ * 순번으로 저장하면 종목 순서를 바꾼 뒤 엉뚱한 종목에 붙는다. 그래서 key로 찾아
+ * **순번을 되돌려 준다** — 화면은 그 순번으로 초점을 옮겨야 시계가 보인다.
+ * 화면의 시계 주인도 2026-12-30부터 key다(`setTimerFocusKey`).
  */
 
 /**
@@ -67,13 +66,16 @@ export type RestoredSetTimer = {
 /**
  * 화면의 시계 주인 표기. `page.tsx`의 `timerFocusKey`와 복원이 **같은 함수**를
  * 써야 한다 — 모양이 한 글자라도 갈라지면 되살린 시계가 화면에 안 붙는다.
+ *
+ * ⚠️ **순번으로 되돌리지 마라** (2026-12-30). 순번이던 시절엔 러닝을 재다 순서를
+ *    바꾸면 그 시간이 같은 자리에 온 사이클에 붙었고, 종목을 바꿔도 이어서 셌다.
  */
 export function setTimerFocusKey(
-  exerciseIndex: number,
-  setIndex: number,
+  exerciseKey: string | undefined,
+  setKey: string | undefined,
   active: boolean,
 ): string {
-  return `${exerciseIndex}:${setIndex}:${active}`;
+  return `${exerciseKey ?? ""}:${setKey ?? ""}:${active}`;
 }
 
 export function restoreSetTimer(input: {

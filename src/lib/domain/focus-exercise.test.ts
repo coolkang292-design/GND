@@ -7,6 +7,10 @@ import {
   ensurePendingFocus,
   focusAfterAddSet,
   type FocusExercise,
+  focusAfterComplete,
+  focusAfterReorder,
+  followFocus,
+  nextExerciseIndex,
 } from "./focus-exercise";
 
 /**
@@ -293,5 +297,94 @@ describe("focusAfterAddSet — 이미 지나온 종목에 세트를 더하면 �
 
   it("없는 종목이면 초점을 그대로 둔다", () => {
     expect(focusAfterAddSet(before, focusOnDy, 9)).toEqual(focusOnDy);
+  });
+});
+
+describe("목록이 바뀔 때 초점 (2026-12-30)", () => {
+  /** `ex("a", "xo")` = a 종목, 1세트 완료·2세트 남음 */
+  const ex = (key: string, sets: string) => ({
+    key,
+    name: key,
+    sets: [...sets].map((mark, i) => ({ key: `${key}${i}`, done: mark === "x" })),
+  });
+  const bench = ex("bench", "xoo");
+  const squat = ex("squat", "ooo");
+  const lunge = ex("lunge", "oo");
+  const none = { timing: false, movedKeys: new Set<string>() };
+
+  it("순서가 바뀌어도 보던 세트를 따라간다", () => {
+    expect(followFocus([bench, squat, lunge], [squat, lunge, bench], { exerciseIndex: 0, setIndex: 1 }))
+      .toEqual({ exerciseIndex: 2, setIndex: 1 });
+  });
+
+  it("앞의 끝낸 종목을 빼도 하던 종목에 남는다", () => {
+    const doing = ex("squat", "xoo");
+    expect(followFocus([ex("bench", "xxx"), doing, lunge], [doing, lunge], { exerciseIndex: 1, setIndex: 1 }))
+      .toEqual({ exerciseIndex: 0, setIndex: 1 });
+  });
+
+  it("하던 종목이 빠지면 다음 종목의 1세트부터 본다", () => {
+    expect(followFocus([bench, squat], [squat], { exerciseIndex: 0, setIndex: 1 }))
+      .toEqual({ exerciseIndex: 0, setIndex: 0 });
+  });
+
+  it("바꾼 종목은 같은 자리의 1세트다", () => {
+    expect(followFocus([squat, lunge], [ex("press", "ooo"), lunge], { exerciseIndex: 0, setIndex: 2 }))
+      .toEqual({ exerciseIndex: 0, setIndex: 0 });
+  });
+
+  it("보던 세트를 빼면 남은 미완료로 간다", () => {
+    expect(followFocus([ex("a", "xo"), squat], [ex("a", "x"), squat], { exerciseIndex: 0, setIndex: 1 }))
+      .toEqual({ exerciseIndex: 1, setIndex: 0 });
+  });
+
+  it("지금 종목을 뒤로 미루면 새 순서의 첫 미완료 1세트를 본다", () => {
+    expect(focusAfterReorder([squat, lunge, bench], { exerciseIndex: 2, setIndex: 1 }, {
+      timing: false, movedKeys: new Set(["bench"]),
+    })).toEqual({ exerciseIndex: 0, setIndex: 0 });
+  });
+
+  it("하던 중이면 다른 종목을 옮겨도 그대로다", () => {
+    expect(focusAfterReorder([lunge, bench, squat], { exerciseIndex: 1, setIndex: 1 }, {
+      timing: false, movedKeys: new Set(["lunge"]),
+    })).toEqual({ exerciseIndex: 1, setIndex: 1 });
+  });
+
+  it("시작 전 종목이면 앞으로 옮긴 종목을 본다 — 끝낸 종목은 건너뛴다", () => {
+    expect(focusAfterReorder([ex("done", "xx"), lunge, squat], { exerciseIndex: 2, setIndex: 0 }, {
+      timing: false, movedKeys: new Set(["lunge"]),
+    })).toEqual({ exerciseIndex: 1, setIndex: 0 });
+  });
+
+  it("시간을 재는 중이면 옮겨도 그 종목이다", () => {
+    expect(focusAfterReorder([squat, lunge], { exerciseIndex: 1, setIndex: 0 }, {
+      timing: true, movedKeys: new Set(["lunge"]),
+    })).toEqual({ exerciseIndex: 1, setIndex: 0 });
+  });
+
+  it("아무것도 안 옮기고 닫으면 그대로다", () => {
+    expect(focusAfterReorder([squat, lunge], { exerciseIndex: 1, setIndex: 0 }, none))
+      .toEqual({ exerciseIndex: 1, setIndex: 0 });
+  });
+
+  it("보던 세트를 끝내면 다음 세트다", () => {
+    expect(focusAfterComplete([ex("a", "xo"), squat], { exerciseIndex: 0, setIndex: 0 }, { exerciseIndex: 0, setIndex: 0 }))
+      .toEqual({ exerciseIndex: 0, setIndex: 1 });
+  });
+
+  it("같은 종목의 다른 세트를 체크해도 보던 세트를 건너뛰지 않는다", () => {
+    expect(focusAfterComplete([ex("a", "oxo")], { exerciseIndex: 0, setIndex: 0 }, { exerciseIndex: 0, setIndex: 1 }))
+      .toEqual({ exerciseIndex: 0, setIndex: 0 });
+  });
+
+  it("다른 종목을 체크하면 그 종목의 남은 세트로 간다", () => {
+    expect(focusAfterComplete([squat, ex("b", "xo")], { exerciseIndex: 0, setIndex: 0 }, { exerciseIndex: 1, setIndex: 0 }))
+      .toEqual({ exerciseIndex: 1, setIndex: 1 });
+  });
+
+  it("다음 종목은 뒤에서 먼저, 없으면 앞에서 찾는다", () => {
+    expect(nextExerciseIndex([squat, ex("d", "x"), lunge], 0)).toBe(2);
+    expect(nextExerciseIndex([squat, lunge], 1)).toBe(0);
+    expect(nextExerciseIndex([ex("d", "x"), lunge], 1)).toBeNull();
   });
 });

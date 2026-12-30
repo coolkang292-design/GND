@@ -176,3 +176,109 @@ export function ensurePendingFocus(
   if (set && !set.done) return current;
   return advanceSetFocus(exercises, current);
 }
+
+// ── 목록이 바뀔 때 초점 (2026-12-30) ─────────────────────────────
+//
+// 초점은 순번(`종목 번호:세트 번호`)이라, 목록이 바뀌면 같은 번호가 **다른 종목**을 가리킨다.
+// 순서를 바꾸면 끝낸 종목이 떠서 `이 세트 완료`가 안 눌리거나 1세트를 건너뛰었다.
+// 그래서 목록을 바꾸는 모든 경로는 아래 함수로 **key를 따라** 초점을 옮긴다.
+
+export type KeyedFocusExercise = {
+  key: string;
+  sets: readonly { key: string; done: boolean }[];
+};
+
+/** 도메인 함수들이 `name`을 요구하지만 판정에는 안 쓴다 */
+function asFocus(exercises: readonly KeyedFocusExercise[]): FocusExercise[] {
+  return exercises.map((ex) => ({ name: ex.key, sets: [...ex.sets] }));
+}
+
+/**
+ * 목록이 `before` → `after`로 바뀐 뒤에도 **보던 세트를 계속 본다.**
+ *
+ * 보던 종목이 없어졌으면(빼기·바꾸기) 그 자리에 들어온 종목의 첫 세트부터 본다.
+ * 옛 세트 번호를 그대로 들고 가면 새 종목의 1세트를 건너뛴다.
+ */
+export function followFocus(
+  before: readonly KeyedFocusExercise[],
+  after: readonly KeyedFocusExercise[],
+  focus: SetFocus,
+): SetFocus {
+  const current = clampSetFocus(asFocus(before), focus);
+  const exercise = before[current.exerciseIndex];
+  const nextIndex = exercise
+    ? after.findIndex((ex) => ex.key === exercise.key)
+    : -1;
+  if (nextIndex === -1) {
+    return ensurePendingFocus(asFocus(after), {
+      exerciseIndex: current.exerciseIndex,
+      setIndex: 0,
+    });
+  }
+  const setKey = exercise.sets[current.setIndex]?.key;
+  const setIndex = after[nextIndex].sets.findIndex((set) => set.key === setKey);
+  return ensurePendingFocus(asFocus(after), {
+    exerciseIndex: nextIndex,
+    setIndex: setIndex === -1 ? current.setIndex : setIndex,
+  });
+}
+
+/**
+ * 순서 이동을 **마쳤을 때** 어디를 볼지.
+ *
+ * - 시간을 재는 중이면 그대로 — 재던 운동이 화면에서 사라지면 안 된다
+ * - 세트를 하던 종목이고 그 종목을 직접 옮기지 않았으면 그대로
+ * - 아직 시작 안 한 종목이거나 지금 종목을 직접 옮겼으면 새 순서의 첫 미완료 세트.
+ *   "기구가 차서 뒤로 미룬다"가 순서 이동의 이유라, 미룬 종목을 계속 보여주면 안 된다
+ */
+export function focusAfterReorder(
+  exercises: readonly KeyedFocusExercise[],
+  focus: SetFocus,
+  options: { timing: boolean; movedKeys: ReadonlySet<string> },
+): SetFocus {
+  const list = asFocus(exercises);
+  const current = ensurePendingFocus(list, focus);
+  if (options.timing || options.movedKeys.size === 0) return current;
+  const exercise = exercises[current.exerciseIndex];
+  if (!exercise) return current;
+  const started = exercise.sets.some((set) => set.done);
+  if (started && !options.movedKeys.has(exercise.key)) return current;
+  return ensurePendingFocus(list, ORIGIN);
+}
+
+/**
+ * 세트를 체크한 뒤 초점 — 카드 목록에서는 **보고 있지 않은 세트**도 체크할 수 있다.
+ *
+ * 예전엔 무엇을 체크하든 지금 초점의 다음 세트로 옮겨서, 다른 종목을 체크하면 보고 있던
+ * 세트를 건너뛰었다. `after`는 체크가 반영된 목록이다.
+ */
+export function focusAfterComplete(
+  after: FocusExercise[],
+  focus: SetFocus,
+  checked: SetFocus,
+): SetFocus {
+  const current = clampSetFocus(after, focus);
+  if (checked.exerciseIndex !== current.exerciseIndex) {
+    // 다른 종목을 하고 있다 — 그 종목의 남은 세트, 없으면 그다음 종목
+    const pending = after[checked.exerciseIndex]?.sets.findIndex((set) => !set.done) ?? -1;
+    return pending === -1
+      ? advanceSetFocus(after, checked)
+      : { exerciseIndex: checked.exerciseIndex, setIndex: pending };
+  }
+  if (checked.setIndex !== current.setIndex) return ensurePendingFocus(after, current);
+  return advanceSetFocus(after, current);
+}
+
+/** 이 종목 다음에 할 종목의 위치 — `advanceSetFocus`와 같은 순서(뒤 먼저, 없으면 앞) */
+export function nextExerciseIndex(
+  exercises: FocusExercise[],
+  currentIndex: number,
+): number | null {
+  for (let i = currentIndex + 1; i < exercises.length; i++) {
+    if (hasPending(exercises[i])) return i;
+  }
+  for (let i = 0; i < currentIndex && i < exercises.length; i++) {
+    if (hasPending(exercises[i])) return i;
+  }
+  return null;
+}

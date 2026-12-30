@@ -53,6 +53,19 @@ export function replaceWithLastRecordedSets(
   };
 }
 
+/**
+ * 이전 기록으로 세트를 덮어써도 되는가 (2026-12-30).
+ *
+ * 운동 중에는 **끝낸 세트가 없는 종목만** 된다 — 끝낸 세트를 덮으면 오늘 한 기록이 사라진다.
+ * 예전엔 운동 중이면 전부 막아서, 운동 중에 추가한 종목이 0kg으로 남았다.
+ */
+export function canLoadLastRecord(
+  active: boolean,
+  exercise: { sets: readonly { done: boolean }[] },
+): boolean {
+  return !active || !exercise.sets.some((set) => set.done);
+}
+
 export function applyLastRecordedSetsToExercises({
   active,
   exercises,
@@ -64,10 +77,10 @@ export function applyLastRecordedSetsToExercises({
   targetKey: string;
   recordedSets: LocalSet[];
 }): { exercises: LocalExercise[]; loaded: LocalExercise | null } {
-  if (active) return { exercises, loaded: null };
-
   const target = exercises.find((exercise) => exercise.key === targetKey);
-  if (!target) return { exercises, loaded: null };
+  if (!target || !canLoadLastRecord(active, target)) {
+    return { exercises, loaded: null };
+  }
 
   const loaded = replaceWithLastRecordedSets(target, recordedSets);
   return {

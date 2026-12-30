@@ -5,9 +5,8 @@ import type { ExerciseType } from "@/lib/types";
  * 휴식 중에 보여줄 **다음 진행 항목** (2026-08-04, 설계 ②).
  *
  * 기준은 "아직 완료하지 않은 첫 세트"다. 방금 한 세트를 완료해 휴식이 시작된
- * 참이므로, 남은 것 중 처음이 곧 다음이다. 목록 순서가 진행 순서이므로
- * 사용자가 중간 종목을 먼저 했더라도 순서상 앞의 미완료를 먼저 가리킨다
- * — 순서를 바꾸고 싶으면 종목 순서 이동 시트를 쓰는 게 이 앱의 방식이다.
+ * 참이므로, 남은 것 중 처음이 곧 다음이다. 단, 화면이 가리키는 세트(`focus`)가
+ * 있으면 그것이 먼저다 — 휴식이 끝나면 실제로 뜨는 화면과 같은 말을 해야 한다.
  */
 export type NextUpExercise = {
   name: string;
@@ -40,27 +39,46 @@ export type NextUp = {
 };
 
 /** 남은 세트가 하나도 없으면 null — 화면이 "다 했어요"를 말할 수 있어야 한다 */
-export function nextUpSet(exercises: NextUpExercise[]): NextUp | null {
+/**
+ * `focus`는 화면이 지금 가리키는 세트다. 그 세트가 미완료면 **그것이 다음**이다 (2026-12-30).
+ *
+ * 휴식 화면은 "목록의 첫 미완료", 입력 화면은 초점을 따로 봐서, 순서를 바꾸거나 건너뛰면
+ * "다음: 벤치"라고 하고는 스쿼트가 떴다. 둘을 하나로 맞춘다.
+ */
+export function nextUpSet(
+  exercises: NextUpExercise[],
+  focus?: { exerciseIndex: number; setIndex: number },
+): NextUp | null {
+  const focused = focus && exercises[focus.exerciseIndex]?.sets[focus.setIndex];
+  if (focus && focused && !focused.done) {
+    return describe(exercises, focus.exerciseIndex, focus.setIndex);
+  }
   for (let exerciseIndex = 0; exerciseIndex < exercises.length; exerciseIndex++) {
-    const exercise = exercises[exerciseIndex];
-    const index = exercise.sets.findIndex((set) => !set.done);
-    if (index === -1) continue;
-
-    const set = exercise.sets[index];
-    return {
-      exerciseName: exercise.name,
-      exerciseIndex,
-      setNumber: index + 1,
-      amount: formatSetAmount({
-        exerciseType: exercise.exerciseType,
-        measure: exercise.measure,
-        weightKg: set.weightKg,
-        reps: set.reps,
-        distanceKm: set.distanceKm,
-        durationMin: set.durationMin,
-        durationSec: set.durationSec,
-      }),
-    };
+    const index = exercises[exerciseIndex].sets.findIndex((set) => !set.done);
+    if (index !== -1) return describe(exercises, exerciseIndex, index);
   }
   return null;
+}
+
+function describe(
+  exercises: NextUpExercise[],
+  exerciseIndex: number,
+  setIndex: number,
+): NextUp {
+  const exercise = exercises[exerciseIndex];
+  const set = exercise.sets[setIndex];
+  return {
+    exerciseName: exercise.name,
+    exerciseIndex,
+    setNumber: setIndex + 1,
+    amount: formatSetAmount({
+      exerciseType: exercise.exerciseType,
+      measure: exercise.measure,
+      weightKg: set.weightKg,
+      reps: set.reps,
+      distanceKm: set.distanceKm,
+      durationMin: set.durationMin,
+      durationSec: set.durationSec,
+    }),
+  };
 }

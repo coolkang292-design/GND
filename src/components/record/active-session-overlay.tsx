@@ -276,6 +276,8 @@ export function ActiveSessionOverlay({
   onStopTimer,
   onReplaceExercise,
   onSkipExercise,
+  order = null,
+  onOpenOrder,
   onAdjustRest,
   onPickRestPreset,
   onStartNext,
@@ -400,8 +402,11 @@ export function ActiveSessionOverlay({
   */
   /** 종목 바꾸기 — 부모가 운동 피커를 연다 */
   onReplaceExercise: () => void;
-  /** 종목 건너뛰기 — 남은 세트만 지운다(완료분은 남는다) */
+  /** 이 종목 빼기 — 완료한 세트도 함께 사라지므로 부모가 먼저 묻는다 */
   onSkipExercise: () => void;
+  /** 몇 번째 운동인지와 그다음 종목 — 종목이 하나면 `null` (2026-12-30) */
+  order?: { position: number; total: number; nextName: string | null } | null;
+  onOpenOrder?: () => void;
   onAdjustRest: (deltaSeconds: number) => void;
   onPickRestPreset: (seconds: number) => void;
   onStartNext: () => void;
@@ -599,6 +604,31 @@ export function ActiveSessionOverlay({
               {progress.percent}%
             </p>
           </div>
+
+          {/*
+            운동 순서 한 줄 (사용자 지시 2026-12-30 "운동 순서를 유저가 쉽게 알 수 있게").
+            누르면 전체 순서가 열리고 거기서 바로 바꾼다. 예전엔 접은 뒤 카드 제목을
+            길게 눌러야만 순서를 볼 수 있어서 아는 사람이 없었다.
+          */}
+          {order && onOpenOrder && !allDone && (
+            <button
+              type="button"
+              onClick={onOpenOrder}
+              disabled={busy}
+              className="mt-1.5 flex h-11 w-full items-center gap-2 rounded-[14px] border border-line px-3 text-left disabled:opacity-50"
+            >
+              <span className="flex-none text-[12.5px] font-extrabold text-accent tabular-nums">
+                {order.total}개 중 {order.position}번째
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-muted">
+                {order.nextName ? `다음 ${order.nextName}` : "마지막 운동"}
+              </span>
+              <span className="flex flex-none items-center gap-0.5 text-[12px] font-bold text-text">
+                순서 바꾸기
+                <Icon name="chevron" size={13} />
+              </span>
+            </button>
+          )}
 
           {/* 유산소는 이름을 한 줄로 줄인다 — 큰 그림 카드까지 두면 `운동 끝`·`이 세트 완료`가
               화면 밖으로 밀린다 (2026-12-26 화면 확인) */}
@@ -1126,7 +1156,7 @@ export function ActiveSessionOverlay({
 
                 ⚠️ `바꾸기`는 완료한 세트가 없을 때만 그린다(`canReplaceExercise`).
                 기록이 있는 종목을 바꾸면 그 기록이 다른 운동 것으로 둔갑한다 —
-                그 경우엔 `건너뛰기`가 답이다(완료분을 보존한다).
+                그 경우엔 버튼을 숨긴다.
               */}
               <div className="mt-3 flex gap-2">
                 {canReplaceExercise && (

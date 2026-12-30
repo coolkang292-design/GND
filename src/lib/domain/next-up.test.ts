@@ -38,6 +38,13 @@ describe("nextUpSet", () => {
     });
   });
 
+  it("화면이 가리키는 세트가 있으면 목록의 첫 미완료보다 먼저다", () => {
+    const squat = { ...bench, name: "스쿼트", sets: [set(true), set(false, { weightKg: 80, reps: 5 })] };
+    expect(nextUpSet([bench, squat], { exerciseIndex: 1, setIndex: 1 })?.exerciseName).toBe("스쿼트");
+    // 이미 끝낸 세트를 가리키면 예전 규칙으로 돌아간다
+    expect(nextUpSet([bench, squat], { exerciseIndex: 1, setIndex: 0 })?.exerciseName).toBe("벤치 프레스");
+  });
+
   it("현재 종목을 다 끝냈으면 다음 종목의 첫 세트로 넘어간다", () => {
     const done: NextUpExercise = {
       ...bench,
