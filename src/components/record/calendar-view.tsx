@@ -1391,7 +1391,7 @@ export function CalendarView({
                     ? "border border-dashed border-veil/25 bg-veil/[0.035]"
                     : state === "empty"
                       ? "border border-veil/[0.09] bg-veil/[0.02]"
-                      : "border border-veil/[0.09] bg-veil/[0.02]"
+                      : "cal-done border border-veil/[0.09] bg-veil/[0.02]"
                 } ${
                   isToday
                     ? "border-2 !border-solid !border-accent shadow-[0_0_0_1px_rgb(200_255_61/0.2),0_0_12px_rgb(200_255_61/0.25)]"
@@ -1399,7 +1399,7 @@ export function CalendarView({
                 } ${openable ? "cursor-pointer" : "cursor-default"}`}
               >
                 <span
-                  className={`font-mono text-[11px] leading-none ${
+                  className={`cal-num font-mono text-[11px] leading-none ${
                     state === "scheduled"
                       ? "text-veil/80"
                       : state === "completed"

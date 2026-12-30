@@ -120,8 +120,16 @@ describe("색표", () => {
     }
   });
 
-  it("가장 옅은 글자도 배경과 카드 위에서 읽힌다", () => {
-    for (const on of ["bg", "surface"]) expect(contrast(light.faint, light[on]), on).toBeGreaterThanOrEqual(4.5);
+  it("작은 설명 글자와 초록 글자는 7 이상, 가장 옅은 글자도 5 이상이다", () => {
+    for (const on of ["bg", "surface", "surface-2", "surface-3"]) {
+      expect(contrast(light.muted, light[on]), `muted / ${on}`).toBeGreaterThanOrEqual(on === "surface-3" ? 6 : 7);
+      expect(contrast(light["accent-text"], light[on]), `accent-text / ${on}`).toBeGreaterThanOrEqual(on === "surface-3" ? 6 : 7);
+      expect(contrast(light.faint, light[on]), `faint / ${on}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it("진행 막대는 카드와 막대 바닥 위에서 3 이상이다", () => {
+    for (const on of ["surface", "surface-3"]) expect(contrast(light["accent-fill"], light[on]), on).toBeGreaterThanOrEqual(3);
   });
 
   it("꽉 채운 배지 위 글자도 4.5 이상이다", () => {

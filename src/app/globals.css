@@ -60,55 +60,57 @@
 
 /* ── 라이트 모드 (2026-12-30 사용자 지시) ─────────────────────────────────────
    `<html data-theme>`는 `lib/theme.ts`가 정한다. 다크 값은 위 그대로다.
-   글자색은 배경·카드·보조 카드 셋 위에서 대비 4.5 이상이다(`theme.test.ts`가 잰다).
+   흰 종이 위 검은 잉크, 라임은 형광펜이다 (2026-12-30 "가독성이 떨어진다" 피드백으로 다시 잡음).
+   회색에는 초록기를 섞지 않는다 — 섞으면 화면 전체가 뿌옇게 뜬다. 초록은 글자용·막대용 둘뿐이다.
+   설명 글자와 초록 글자는 배경·카드·보조 카드 위에서 대비 7 이상이다(`theme.test.ts`가 잰다).
    ⚠️ 어두운 그림 위에 만든 자리(대결 카드·시작 화면·사진 찍기)는 그 상자에 `data-theme="dark"`를
       붙여 **그 안만** 다크로 고정한다. 라이트용 색을 따로 만들지 마라. */
 [data-theme="light"] {
   --bg: #f5f6f3;
   --surface: #ffffff;
-  --surface-2: #ecefe9;
-  --surface-3: #dde2d8;
+  --surface-2: #f0f1ee;
+  --surface-3: #e2e4df;
   --text: #171a17;
-  --muted: #5c655e;
-  --faint: #636b65;
-  --line: #e0e4dc;
-  --line-strong: #c6cdc1;
-  --accent-text: #416600;
-  --accent-fill: #6f9b2d;
-  --accent-weak: #e9f6c8;
-  --gold: #7d5e12;
-  --gold-weak: #f6ecd2;
-  --silver: #5f6670;
-  --bronze: #8f5a2b;
-  --good: #1a7a42;
-  --good-weak: #dcf3e4;
-  --danger: #c2303a;
-  --danger-weak: #fbe4e5;
-  --warn: #a84b0c;
+  --muted: #454a46;
+  --faint: #595e5a;
+  --line: #d5d8d2;
+  --line-strong: #b0b5ad;
+  --accent-text: #2f5600;
+  --accent-fill: #4f8a00;
+  --accent-weak: #e3f8ab;
+  --gold: #6b4d00;
+  --gold-weak: #faecc4;
+  --silver: #4c535d;
+  --bronze: #7a471c;
+  --good: #0b6636;
+  --good-weak: #d3f3df;
+  --danger: #b01c28;
+  --danger-weak: #fde2e3;
+  --warn: #ad3800;
   --shadow: 0 1px 2px rgba(23, 26, 23, 0.06), 0 8px 24px rgba(23, 26, 23, 0.07);
   --veil: #171a17;
   --shade: #ffffff;
   --on-solid: #ffffff;
-  --picked: #e9f6c8;
-  --logo-filter: brightness(0) opacity(0.9);
-  --team-red: #c2303a;
-  --team-blue: #1c64b4;
-  --badge-level: #dfeaf6;
-  --badge-level-ink: #1c5cb0;
-  --badge-award: #f6ecd2;
-  --badge-award-ink: #7d5e12;
+  --picked: #e3f8ab;
+  --logo-filter: brightness(0);
+  --team-red: #b81f2b;
+  --team-blue: #1455a3;
+  --badge-level: #dceafa;
+  --badge-level-ink: #134a8e;
+  --badge-award: #faecc4;
+  --badge-award-ink: #6b4d00;
   color-scheme: light;
 
   /* 화면이 직접 쓰는 Tailwind 기본색도 밝은 바탕에서 읽히게 진하게 바꾼다 */
-  --color-red-300: #b3262f;
-  --color-red-400: #b3262f;
-  --color-green-400: #1a7a42;
-  --color-blue-400: #1c5cb0;
-  --color-purple-400: #7434b0;
-  --color-rose-400: #b02450;
-  --color-sky-300: #0b608f;
-  --color-amber-400: #855000;
-  --color-amber-600: #855000;
+  --color-red-300: #b01c28;
+  --color-red-400: #b01c28;
+  --color-green-400: #0b6636;
+  --color-blue-400: #134a8e;
+  --color-purple-400: #64279e;
+  --color-rose-400: #a01a45;
+  --color-sky-300: #07527c;
+  --color-amber-400: #734300;
+  --color-amber-600: #734300;
 }
 
 @layer base {
@@ -130,6 +132,37 @@ html[data-theme="light"] .photo-deco {
 html[data-theme="light"] .photo-cover {
   filter: brightness(1.6) contrast(0.6);
   opacity: 0.42;
+}
+
+/* 못 누르는 라임 버튼: 흐리게만 하면 흰 바탕에서 글자가 사라진다 — 회색 판에 읽히는 글자로 바꾼다 */
+html[data-theme="light"] .bg-accent:disabled {
+  background-color: var(--surface-3);
+  color: var(--muted);
+  opacity: 1;
+}
+/* 라임이 아닌 못 누르는 버튼은 덜 흐리게 — 40%면 흰 바탕에서 안 읽힌다 */
+html[data-theme="light"] :disabled[class*="disabled:opacity-"]:not(.bg-accent, [class*="disabled:opacity-0"]) {
+  opacity: 0.72;
+}
+/* 어둡게 고정한 자리(로그인·대결 카드·사진 찍기) 안의 버튼은 원래대로 */
+html[data-theme="light"] [data-theme="dark"] .bg-accent:disabled {
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  opacity: 0.6;
+}
+/* 달력: 도장이 날짜를 덮지 않게 — 운동한 날은 형광펜 칸, 도장은 옅은 무늬, 숫자는 그 위 */
+html[data-theme="light"] .cal-done {
+  background-color: var(--accent-weak);
+  border-color: #b7d977;
+}
+html[data-theme="light"] .cal-done .cal-num {
+  position: relative;
+  z-index: 1;
+  color: var(--text);
+  font-weight: 800;
+}
+html[data-theme="light"] .cal-done > svg {
+  opacity: 0.45 !important;
 }
 
 /* 설치한 아이폰 앱은 시계·배터리 글자가 늘 흰색이다(`black-translucent`). 밝은 화면에서는
