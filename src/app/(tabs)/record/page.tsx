@@ -82,7 +82,6 @@ import { FinishConfirm } from "@/components/record/finish-confirm";
 import { useFinishCamera, type FinishShot } from "@/hooks/use-finish-camera";
 import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
 import { loadPhotoPrompt } from "@/lib/photo-prompt";
-import { CaptionPicker } from "@/components/feed/caption-picker";
 import {
   applyMyWeights,
   referenceLabel,
@@ -98,7 +97,7 @@ import {
 } from "@/lib/domain/idle-guard";
 import { summarizeVolume, type VolumeSummary } from "@/lib/domain/volume";
 import { formatWorkoutLog } from "@/lib/domain/workout-log";
-import { workoutRecap, type WorkoutRecap } from "@/lib/domain/workout-recap";
+import { recordAmount, workoutRecap, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import {
   applyLastRecordedSetsToExercises,
   buildEffortMessage,
@@ -252,7 +251,6 @@ import {
 } from "@/lib/domain/previous-set";
 import { bottomOffset, MINIMIZED_BAR } from "@/lib/domain/floating-bars";
 import {
-  completionHero,
   lastSetCheer,
   workoutCompletionMessage,
 } from "@/lib/domain/workout-complete-message";
@@ -273,7 +271,8 @@ import { getMyBadgeMetrics } from "@/lib/badges";
 import { loadCatalogCache, sameCatalog, saveCatalogCache } from "@/lib/catalog-cache";
 import { TodayStatusCard } from "@/components/record/today-status-card";
 import { Icon } from "@/components/ui/icon";
-import { CompletionHeroCard } from "@/components/record/completion-hero-card";
+import { RecordPoster } from "@/components/record/record-poster";
+import { WorkoutMoodScreen } from "@/components/record/workout-mood-screen";
 import { WorkoutWeekStampCelebration } from "@/components/record/workout-week-stamp-celebration";
 import { claimWorkoutStamp, type StampAward } from "@/lib/stamps";
 import type { StampVariant } from "@/lib/domain/workout-stamps";
@@ -287,8 +286,9 @@ import { applyChallengePlanAddition } from "@/lib/domain/challenge-plan-addition
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import { hasPendingChallengeProof, togetherPaceLimit, upcomingPhotoRoom, type ActiveChallengeContext, type UpcomingPhotoRoom } from "@/lib/domain/challenge-confirmation";
 import { CompletionDetails } from "@/components/record/completion-details";
-import { pickNextCompletionHero } from "@/lib/completion-hero-pick";
-import { captionForEffort } from "@/lib/domain/session-caption";
+import { pickNextWorkoutPhoto } from "@/lib/completion-hero-pick";
+import { workoutKind } from "@/lib/domain/workout-photo-pick";
+import { captionForEffort, normalizeCaption } from "@/lib/domain/session-caption";
 import type { EffortLevel } from "@/lib/domain/workout-analysis";
 import { CumulativeStatsCard } from "@/components/record/cumulative-stats-card";
 import { weeklyBars } from "@/lib/domain/today-status";
@@ -539,6 +539,7 @@ type PhotoPromptMoment = {
   durationMinutes: number;
   required: boolean;
   recap: WorkoutRecap;
+  backdrop: string;
   resume: () => void;
 };
 
@@ -554,7 +555,8 @@ type CompletedResult = {
   /** All active, joined challenges, snapshotted before clearing the workout draft. */
   challengeResults: { context: ActiveChallengeContext; gains: GoalContribution[]; distanceKm: number; skippedKm: number }[];
   /** 완료 카드 사진 번호 — 완료 순간 한 번 뽑는다. 렌더마다 뽑으면 사진이 바뀐다 (2026-09-29) */
-  heroImageIndex: number;
+  /** 한 운동의 갈래에 맞춰 뽑은 배경 사진 */
+  backdrop: string;
   /** 곧 시작할 방에서라면 사진이 꼭 필요했을 기록인가 — 그 방의 시작일 */
   photoFrom: string | null;
 };
@@ -974,10 +976,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
   /**
    * 완료 화면에서 고른 오늘 한마디 (2026-08-30) — `workout_sessions.title`.
    *
-   * 저장은 `CaptionPicker`가 즉시 한다. 여기 상태는 **칩이 눌린 것으로 보이게**
-   * 하는 용도다(낙관적 반영·롤백의 되돌릴 자리이기도 하다).
+   * 저장은 `WorkoutMoodScreen`이 한다. 여기 상태는 기록 포스터에 보이는 말이다.
    */
   const [resultCaption, setResultCaption] = useState<string | null>(null);
+  /** 결과보다 먼저 오늘 기분을 묻는다. 포스터에서 다시 열 수도 있다 (2026-12-30) */
+  const [moodOpen, setMoodOpen] = useState(false);
+  /** 포스터 배경이 될 내 땀샷 */
+  const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
 
   /**
    * 강도 한 번으로 크루 피드 한마디까지 (2026-09-29 사용자 결정).
@@ -4650,6 +4655,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
       // 새 결과 화면이니 지난 회차의 한마디 선택을 지운다 (2026-08-30)
       setResultCaption(null);
       setFailedPhoto(null);
+      const recapExercises = withoutIntervalBlock(
+        draft.tabataMinutes,
+        draft.exercises,
+        draft.intervalStartIndex,
+      );
+      // 인터벌을 건너뛰고 끝낸 날에는 했다고 보지 않는다
+      const didInterval = draft.exercises.some(
+        (exercise) =>
+          isIntervalBlockExercise(draft, exercise.key) && exercise.sets.some((set) => set.done),
+      );
       const completedResult: CompletedResult = {
         sessionId,
         feedPath: completedWorkoutFeedPath(sessionId, s?.visibility),
@@ -4661,7 +4676,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           draft.exercises,
         ),
         recordNote,
-        heroImageIndex: pickNextCompletionHero(),
+        backdrop: pickNextWorkoutPhoto(workoutKind(recapExercises, didInterval)),
         photoFrom:
           upcomingRoom && doneDistanceKm(draft.exercises, upcomingRoom.paceLimit) > 0
             ? upcomingRoom.startDate
@@ -4716,6 +4731,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
         clearAutoFinish();
         finishRevealRef.current = null;
         setStampMoment(null);
+        setResultPhotoUrl(null);
+        setMoodOpen(true);
         setResult(completedResult);
         setDraft(emptyDraft(draft.restSeconds));
         // Pull pending plans only after the draft is emptied.
@@ -4748,21 +4765,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
           sessionId,
           durationMinutes: completedResult.durationMinutes,
           required: hasPendingChallengeProof(completedResult.challengeResults, false),
-          recap: workoutRecap(
-            withoutIntervalBlock(
-              draft.tabataMinutes,
-              draft.exercises,
-              draft.intervalStartIndex,
-            ),
-            // 인터벌을 건너뛰고 끝낸 날에는 했다고 적지 않는다
-            draft.exercises.some(
-              (exercise) =>
-                isIntervalBlockExercise(draft, exercise.key) &&
-                exercise.sets.some((set) => set.done),
-            )
-              ? draft.tabataMinutes
-              : null,
-          ),
+          backdrop: completedResult.backdrop,
+          recap: workoutRecap(recapExercises, didInterval ? draft.tabataMinutes : null),
           resume,
         };
         photoPromptRef.current = moment;
@@ -5755,46 +5759,53 @@ function WorkoutScreen({ userId }: { userId: string }) {
     // 이번 운동으로 받은 XP — 이벤트가 없으면(0 XP·멱등 재생) 모르는 값으로 두고 칸을 뺀다
     const xpAwarded =
       xpEvents.find((e): e is Extract<XpEvent, { type: "xp" }> => e.type === "xp")?.amount ?? null;
+    const caption = normalizeCaption(todayAnchor ? todayAnchor.title : resultCaption);
     const rewardSummary = xpEvents.length > 0 ? summarizeXpEvents(xpEvents).join(" · ") : null;
     return (
       <div className="flex flex-col gap-3">
-        <header className="pt-1 pb-0.5">
-          <h1 className="text-[28px] font-black tracking-tight">
-            운동 기록
-          </h1>
-        </header>
         {/*
-          운동 완료 화면 구조 (이슈 #16, 2026-10-19 사용자 결정 — 시안
-          `docs/ux/workout-complete-ux-reference-20261019.svg`). 3초 안에 ① 해낸 일 ② 인증이
-          필요한지 ③ 다음 행동이 보이게:
-            완료 카드(축하 + 운동 시간·운동한 날·XP) → 챌린지 반영 상태 → 인증 사진
-            → 크루 피드 한마디 → [접힘] 분석·보상·기록 상세 → 이동 버튼
-          ⚠️ 옛 순서(2026-09-29: 완료 카드 → 사진 → 챌린지 기여 → AI 코치)에서 챌린지 상태를 사진
-             **위**로 올렸다 — "인증 대기"를 먼저 말해야 바로 아래 사진 버튼이 왜 있는지 읽힌다.
+          순서 (2026-12-30 사용자 지시): 땀샷 → (도장) → **오늘 기분** → 이 화면.
+          이 화면: 기록 포스터 → 챌린지 반영 상태 → 인증 사진 → 이번 주 → [접힘] 분석·보상 → 이동.
+          ⚠️ 챌린지 상태는 사진 **위**다 — "인증 대기"를 먼저 말해야 바로 아래 사진 버튼이 왜 있는지
+             읽힌다 (이슈 #16, 2026-10-19 사용자 결정).
         */}
-        <CompletionHeroCard
-          hero={completionHero({ workoutDays, imageIndex: result.heroImageIndex })}
-          statsLine={[
-            `${result.durationMinutes}분`,
-            workoutDays !== null ? `운동한 날 ${workoutDays}일째` : null,
-            xpAwarded !== null ? `+${xpAwarded} XP` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-          stats={{ minutes: result.durationMinutes, workoutDays, xp: xpAwarded }}
-          recordNote={result.recordNote}
+        {moodOpen && (
+          <WorkoutMoodScreen
+            sessionId={todayAnchor ? todayAnchor.id : result.sessionId}
+            caption={caption}
+            backdrop={result.backdrop}
+            note={
+              // 같은 날 두 번째 운동은 피드에서 첫 운동 카드에 합쳐진다(`mergeSameDayFeed`) — 말도 거기 붙는다
+              result.feedPath === null
+                ? null
+                : todayAnchor
+                  ? "오늘 올린 피드에 이어서 보여요"
+                  : "크루 피드에 같이 보여요"
+            }
+            onSaved={(next) => {
+              if (!todayAnchor) return setResultCaption(next);
+              setTodaySessions((prev) =>
+                prev.map((x) => (x.id === todayAnchor.id ? { ...x, title: next } : x)),
+              );
+            }}
+            onDone={() => setMoodOpen(false)}
+          />
+        )}
+        <RecordPoster
+          photoUrl={resultPhotoUrl}
+          backdrop={result.backdrop}
+          workoutDays={workoutDays}
+          minutes={result.durationMinutes}
+          amount={recordAmount(result.summary)}
+          xp={xpAwarded}
           achievementLine={achievementMomentLine({
             previousCompletedAts: sessionMinutes?.map((row) => row.completedAt) ?? null,
             completedAt: new Date(result.completedAtMs),
             timeZone: resolveTimeZone(),
           })}
-        />
-        <WorkoutWeekStampCelebration
-          key={result.sessionId}
-          sessionId={result.sessionId}
-          userId={userId}
-          completedAtMs={result.completedAtMs}
-          awardedStamp={resultStampAward}
+          recordNote={result.recordNote}
+          caption={caption}
+          onMood={() => setMoodOpen(true)}
         />
         {/*
           챌린지 반영 상태 (이슈 #16 P0-B). 예정형(인증 대기)과 확정형(반영됐어요)을 문장으로 가른다.
@@ -5832,6 +5843,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             onPhotosChange={(list) => {
               setResultPhotoCount(list.length);
               setResultPhotoDone(list.length > 0);
+              setResultPhotoUrl(list[0]?.url ?? null);
             }}
           />
         ) : (
@@ -5858,50 +5870,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
           />
         )}
 
-        {/*
-          크루 피드 한마디 (2026-08-30 원탭 칩) — **늘 보인다** (이슈 #16 P0-C).
-
-          ⚠️ **자유 입력창을 첫 화면에 놓지 마라 (사용자 결정).** 방금 운동을 끝낸 사람은
-          땀나고 숨찬 상태다. 지친 사람이 지불할 수 있는 비용은 **탭 1회**다. 자유 입력은
-          `CaptionPicker` 안에 접혀 있다.
-          ⚠️ 옛 구조(2026-09-29)는 한마디를 리포트 칸 **안**에 두었다. 리포트를 기본 접힘으로 바꾸면서
-             한마디를 밖으로 뺐다 — 접으면 잃어버린다. 리포트에서 강도를 고르면 여전히 한마디를
-             채운다(`fillCaptionFromEffort`, 이미 고른 한마디는 덮지 않는다).
-        */}
-        <section className="rounded-card border border-line bg-surface p-4 shadow-card">
-          <p className="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-faint">
-            <Icon name="users" size={13} /> 크루 피드 한마디
-          </p>
-          {/*
-            같은 날 두 번째 이후 운동 (사용자 지시 2026-11-11): 피드에는 **오늘 올린 카드 하나**에
-            종목이 이어 붙는다(`mergeSameDayFeed`). 그래서 한마디도 오늘 카드(첫 운동)에 붙인다.
-            사진은 이 운동에 그대로 올린다 — 사진 인증이 필요한 챌린지는 **세션마다** 사진을 보기
-            때문이다. 합쳐진 카드에는 두 운동의 사진이 같이 보인다.
-          */}
-          {todayAnchor && (
-            <p
-              data-testid="feed-append-note"
-              className="mb-2 text-[12.5px] leading-5 text-muted"
-            >
-              오늘 올린 피드에 이 운동이 이어서 추가됐어요
-            </p>
-          )}
-          <CaptionPicker
-            sessionId={todayAnchor ? todayAnchor.id : result.sessionId}
-            caption={todayAnchor ? todayAnchor.title : resultCaption}
-            onSaved={(next) => {
-              if (!todayAnchor) return setResultCaption(next);
-              setTodaySessions((prev) =>
-                prev.map((x) =>
-                  x.id === todayAnchor.id ? { ...x, title: next } : x,
-                ),
-              );
-            }}
-            onToast={showToast}
-            variant="complete"
-          />
-        </section>
-
+        <WorkoutWeekStampCelebration
+          key={result.sessionId}
+          sessionId={result.sessionId}
+          userId={userId}
+          completedAtMs={result.completedAtMs}
+          awardedStamp={resultStampAward}
+        />
         {/*
           내 운동 분석 · 보상 보기 — 기본 접힘 (이슈 #16 P0-C).
           ⚠️ 접혀 있어도 받은 보상 한 줄은 보인다(`rewardSummary`). 상세는 기존 `XpResultModal`.
@@ -7125,6 +7100,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           durationMinutes={photoPrompt.durationMinutes}
           required={photoPrompt.required}
           recap={photoPrompt.recap}
+          backdrop={photoPrompt.backdrop}
           shot={photoPrompt.shot}
           onToast={showToast}
           onUploaded={() => {

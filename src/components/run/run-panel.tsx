@@ -41,7 +41,11 @@ import { useScreenAwake } from "@/hooks/use-screen-awake";
 import { formatPace, paceSecondsPerKm } from "@/lib/domain/cardio-pace";
 import { errorText } from "@/lib/domain/error-text";
 import { formatDurationAmount } from "@/lib/domain/set-timer";
+import { pickNextWorkoutPhoto } from "@/lib/completion-hero-pick";
 import type { WorkoutRecap } from "@/lib/domain/workout-recap";
+import { resolveTimeZone } from "@/lib/domain/time";
+import { getTodayCompletedSessions } from "@/lib/workout";
+import { WorkoutMoodScreen } from "@/components/record/workout-mood-screen";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 import {
   beginRun,
@@ -99,10 +103,14 @@ export function RunPanel({
   const [run, setRun] = useState<RunState | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [kind, setKind] = useState<RunKind>("run");
-  const [open, setOpen] = useState<"clock" | "form" | "photo" | "result" | null>(null);
+  const [open, setOpen] = useState<"clock" | "form" | "photo" | "mood" | "result" | null>(null);
   /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
   const [failedPhoto, setFailedPhoto] = useState<{ sessionId: string; attempt: PhotoAttempt } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
+  /** 땀샷 화면 배경 — 저장하는 순간 한 번 뽑는다 */
+  const [backdrop, setBackdrop] = useState("");
+  /** 기분이 붙을 운동 — 오늘 두 번째면 피드 대표(첫 운동)다 (`mergeSameDayFeed`) */
+  const [mood, setMood] = useState<{ sessionId: string; caption: string | null } | null>(null);
   /** 적기 화면에서 고른 사진 (저장에 실패하면 카메라로 찍은 것도 여기로 와서 남는다) */
   const [formPhoto, setFormPhoto] = useState<FormPhoto | null>(null);
   /** 저장 버튼이 연 카메라로 찍은 사진 */
@@ -119,7 +127,7 @@ export function RunPanel({
   const camera = useFinishCamera((_key, answer) => {
     if (busy) return; // 아직 저장 중 — 끝난 `save`가 읽는다
     if (open === "photo") {
-      if (answer === "none") setOpen("result");
+      if (answer === "none") setOpen("mood");
       else setShot(answer);
     } else if (open === "form" && answer !== "none") {
       setFormPhoto(toFormPhoto(answer.file, "camera")); // 저장이 안 됐다 — 사진은 잃지 않는다
@@ -223,6 +231,13 @@ export function RunPanel({
       const done = await completeRun({ userId, run: target, kind, ...input });
       setRun(null);
       setResult(done);
+      setBackdrop(pickNextWorkoutPhoto("cardio"));
+      setMood({ sessionId: done.sessionId, caption: null });
+      void getTodayCompletedSessions(userId, new Date(), resolveTimeZone())
+        .then(([first]) => {
+          if (first) setMood({ sessionId: first.id, caption: first.title });
+        })
+        .catch(() => undefined); // 못 읽으면 방금 뛴 운동에 붙인다
       setFailedPhoto(null);
       // 적으면서 사진을 이미 골랐으면 다시 묻지 않는다(못 올렸으면 결과 화면이 다시 부탁한다)
       const answer = camera.answerFor(RUN_CAMERA);
@@ -237,7 +252,7 @@ export function RunPanel({
           : answer !== "none";
       setShot(answer !== null && typeof answer === "object" ? answer : null);
       setFormPhoto(null);
-      setOpen(ask ? "photo" : "result");
+      setOpen(ask ? "photo" : "mood");
       onSaved(done);
     } catch (e) {
       const answer = camera.answerFor(RUN_CAMERA);
@@ -415,11 +430,23 @@ export function RunPanel({
           durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
           required={photoRequired && !isSkipped(result, paceLimit)}
           recap={runRecap(result)}
+          backdrop={backdrop}
           shot={shot}
           onToast={onToast}
           onUploaded={() => photoUploaded(result.sessionId)}
           onFailed={(attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt })}
-          onClose={() => setOpen("result")}
+          onClose={() => setOpen("mood")}
+        />
+      )}
+
+      {open === "mood" && mood && (
+        <WorkoutMoodScreen
+          sessionId={mood.sessionId}
+          caption={mood.caption}
+          backdrop={backdrop}
+          note="크루에게 보이는 운동이면 피드에 같이 나와요"
+          onSaved={(caption) => setMood({ ...mood, caption })}
+          onDone={() => setOpen("result")}
         />
       )}
 

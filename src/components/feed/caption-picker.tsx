@@ -11,6 +11,7 @@ import {
 } from "@/lib/domain/session-caption";
 import { updateSessionCaption } from "@/lib/workout";
 import { Icon } from "@/components/ui/icon";
+import { MoodText } from "@/components/ui/mood-text";
 
 /**
  * 운동에 **내 말** 한 줄 붙이기 — 원탭 칩 (2026-08-30).
@@ -28,23 +29,20 @@ import { Icon } from "@/components/ui/icon";
  * ⚠️ 같은 칩을 다시 누르면 **해제**다. 잘못 누른 것을 되돌릴 길이 없으면
  *    원탭은 위험한 조작이 된다.
  *
- * 완료 화면과 피드 본인 카드가 **같은 컴포넌트를 쓴다** — 옛 게시물에도 나중에
- * 붙일 수 있어야 하고(`LatePhotoButton`과 같은 사상), 규칙이 갈라지면 안 된다.
+ * 피드 본인 카드용이다 — 옛 게시물에도 나중에 붙일 수 있어야 한다(`LatePhotoButton`과 같은
+ * 사상). 운동 직후 화면은 `WorkoutMoodScreen`이고, 후보·규칙은 `session-caption.ts`를 같이 쓴다.
  */
 export function CaptionPicker({
   sessionId,
   caption,
   onSaved,
   onToast,
-  variant = "card",
 }: {
   sessionId: string;
   /** 현재 저장된 캡션 (`workout_sessions.title`) */
   caption: string | null;
   onSaved: (next: string | null) => void;
   onToast?: (message: string) => void;
-  /** `complete`는 완료 화면 — 안내 문구를 더 크게 낸다 */
-  variant?: "card" | "complete";
 }) {
   const [saving, setSaving] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -55,9 +53,9 @@ export function CaptionPicker({
    *
    * ⚠️ **피드 카드에서는 접혀 있어야 한다.** 카드마다 기분 6개가 가로 스크롤로
    *    깔리면 게시물보다 편집 도구가 더 크다 — 남의 글에는 없는 것이라 내 글만
-   *    유독 시끄러워 보인다. 완료 화면은 **고르라고 만든 화면**이라 펼쳐서 연다.
+   *    유독 시끄러워 보인다. 운동 직후에는 `WorkoutMoodScreen`이 따로 묻는다.
    */
-  const [picking, setPicking] = useState(variant === "complete");
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const current = normalizeCaption(caption);
@@ -72,7 +70,7 @@ export function CaptionPicker({
       await updateSessionCaption(sessionId, next);
       setWriting(false);
       // 고르고 나면 카드에서는 도로 접는다 — 고른 기분은 캡션 줄이 보여 준다
-      if (variant === "card") setPicking(false);
+      setPicking(false);
       onToast?.(next === null ? "한마디를 지웠어요" : "한마디를 남겼어요");
     } catch {
       onSaved(previous); // 롤백
@@ -117,12 +115,6 @@ export function CaptionPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      {variant === "complete" && (
-        <p className="text-[12.5px] font-bold text-muted">
-          오늘 어땠어요? 한 번만 누르면 돼요
-        </p>
-      )}
-
       {/* 가로 스크롤 한 줄. 지친 상태에서 훑는 데 1초를 안 넘겨야 한다 */}
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
         {CAPTION_CHIPS.map((chip) => {
@@ -140,7 +132,7 @@ export function CaptionPicker({
                   : "border-line bg-surface-2 text-muted"
               }`}
             >
-              {chip}
+              <MoodText caption={chip} size={22} />
             </button>
           );
         })}
@@ -191,15 +183,13 @@ export function CaptionPicker({
             한마디 지우기
           </button>
         )}
-        {variant === "card" && (
-          <button
-            type="button"
-            onClick={() => setPicking(false)}
-            className="inline-flex min-h-11 items-center text-[11.5px] font-bold text-faint"
-          >
-            접기 ▲
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setPicking(false)}
+          className="inline-flex min-h-11 items-center text-[11.5px] font-bold text-faint"
+        >
+          접기 ▲
+        </button>
       </div>
 
       {error && <p className="text-[11.5px] font-bold text-accent">{error}</p>}

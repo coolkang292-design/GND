@@ -57,6 +57,7 @@ export function WorkoutPhotoPrompt({
   durationMinutes,
   required,
   recap,
+  backdrop,
   shot = null,
   onToast,
   onUploaded,
@@ -70,6 +71,8 @@ export function WorkoutPhotoPrompt({
   required: boolean;
   /** 오늘 한 운동 요약 */
   recap: WorkoutRecap;
+  /** 찍기 전에 보여 줄 배경 사진 */
+  backdrop: string;
   /** 종료 버튼이 연 카메라로 찍은 사진. 이 화면이 뜬 뒤에 올 수도 있다 */
   shot?: FinishShot | null;
   onToast?: (message: string) => void;
@@ -152,9 +155,11 @@ export function WorkoutPhotoPrompt({
       <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={photo ?? "/gnd/photos/login-sweat-860.webp"}
+          src={photo ?? backdrop}
           alt={photo ? "방금 고른 사진" : ""}
-          className={`absolute inset-0 h-full w-full object-cover ${photo ? "" : "gnd-photo-prompt-in object-top"}`}
+          className={`absolute inset-x-0 top-0 w-full object-cover ${
+            photo ? "h-full" : "gnd-photo-prompt-in gnd-hero-fade h-[64%] object-top"
+          }`}
         />
         <div
           aria-hidden

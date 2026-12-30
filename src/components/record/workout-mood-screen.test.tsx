@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CAPTION_CHIPS } from "@/lib/domain/session-caption";
+import { WorkoutMoodScreen } from "./workout-mood-screen";
+
+const { save } = vi.hoisted(() => ({ save: vi.fn() }));
+vi.mock("@/lib/workout", () => ({ updateSessionCaption: save }));
+
+beforeEach(() => save.mockReset().mockResolvedValue(undefined));
+afterEach(cleanup);
+
+function open(caption: string | null = null) {
+  const onSaved = vi.fn();
+  const onDone = vi.fn();
+  render(
+    <WorkoutMoodScreen sessionId="s1" caption={caption} backdrop="/b.webp" note={null} onSaved={onSaved} onDone={onDone} />,
+  );
+  return { onSaved, onDone };
+}
+
+describe("WorkoutMoodScreen", () => {
+  it("기분을 한 번 누르면 저장하고 저절로 넘어간다", async () => {
+    const { onSaved, onDone } = open();
+    expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);
+    fireEvent.click(screen.getByRole("button", { name: "컨디션 좋았다" }));
+    fireEvent.click(screen.getByRole("button", { name: "목표 채웠다" })); // 저장 중의 두 번째 탭은 무시한다
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls).toEqual([["s1", "🔥 컨디션 좋았다"]]);
+    expect(onSaved).toHaveBeenCalledWith("🔥 컨디션 좋았다");
+  });
+
+  it("저장에 실패하면 넘어가지 않고 알리며, 다시 누를 수 있다", async () => {
+    save.mockRejectedValueOnce(new Error("offline"));
+    const { onSaved, onDone } = open();
+    fireEvent.click(screen.getByRole("button", { name: "목표 채웠다" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("저장하지 못했어요");
+    await act(() => new Promise((r) => setTimeout(r, 700)));
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "목표 채웠다" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
+  it("건너뛰면 아무것도 저장하지 않는다", () => {
+    const { onDone } = open();
+    fireEvent.click(screen.getByRole("button", { name: "건너뛰기" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("입력 칸은 '직접 쓰기'를 눌러야 나오고, 쓴 말을 저장한다", async () => {
+    const { onSaved } = open();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "직접 쓰기" }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "  등이 터질 뻔  " } });
+    fireEvent.click(screen.getByRole("button", { name: "남기기" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith("등이 터질 뻔"));
+    expect(save).toHaveBeenCalledWith("s1", "등이 터질 뻔");
+  });
+});

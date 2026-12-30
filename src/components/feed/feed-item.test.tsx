@@ -323,7 +323,7 @@ describe("FeedItemCard — 캡션", () => {
     const html = renderToStaticMarkup(
       <FeedItemCard item={item} userId="me" onProfileClick={() => {}} />,
     );
-    expect(html).toContain("💀 오늘 다 털렸다");
+    expect(html).toContain("오늘 다 털렸다");
   });
 
   it("사진 카드에서도 같은 캡션이 나온다 — 두 변형이 같은 footer를 쓴다", () => {
@@ -334,7 +334,7 @@ describe("FeedItemCard — 캡션", () => {
     const html = renderToStaticMarkup(
       <FeedItemCard item={item} userId="me" onProfileClick={() => {}} />,
     );
-    expect(html).toContain("🔥 컨디션 좋았다");
+    expect(html).toContain("컨디션 좋았다");
   });
 
   /**
@@ -372,8 +372,8 @@ describe("FeedItemCard — 캡션", () => {
       />,
     );
     expect(html).toContain("오늘 기분 남기기");
-    expect(html).not.toContain("💀 오늘 다 털렸다"); // CAPTION_CHIPS[0]
-    expect(html).not.toContain("🧊 몸이 무거웠다"); // CAPTION_CHIPS[5]
+    expect(html).not.toContain("오늘 다 털렸다"); // CAPTION_CHIPS[0]
+    expect(html).not.toContain("몸이 무거웠다"); // CAPTION_CHIPS[5]
     expect(html).not.toContain("직접 쓰기");
   });
 
@@ -387,9 +387,9 @@ describe("FeedItemCard — 캡션", () => {
         onItemChange={() => {}}
       />,
     );
-    expect(screen.queryByText("💀 오늘 다 털렸다")).toBeNull();
+    expect(screen.queryByText("오늘 다 털렸다")).toBeNull();
     fireEvent.click(screen.getByText("오늘 기분 남기기"));
-    expect(screen.getByText("💀 오늘 다 털렸다")).toBeTruthy();
+    expect(screen.getByText("오늘 다 털렸다")).toBeTruthy();
   });
 
   it("이미 고른 기분이 있으면 그것만 캡션 줄에 보이고 칩은 접혀 있다", () => {
@@ -406,8 +406,8 @@ describe("FeedItemCard — 캡션", () => {
         onItemChange={() => {}}
       />,
     );
-    expect(html).toContain("🔥 컨디션 좋았다");
-    expect(html).not.toContain("💀 오늘 다 털렸다");
+    expect(html).toContain("컨디션 좋았다");
+    expect(html).not.toContain("오늘 다 털렸다");
     expect(html).toContain("기분 바꾸기");
   });
 

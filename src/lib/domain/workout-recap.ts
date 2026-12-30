@@ -1,4 +1,5 @@
 import { durationSecondsOf, formatDurationAmount } from "./set-timer";
+import type { VolumeSummary } from "./volume";
 import type { LogExercise, LogSet } from "./workout-log";
 
 /**
@@ -69,6 +70,19 @@ export function workoutRecap(
   // 한 개만 줄일 바에는 그 자리에 그 운동을 보여 준다
   const shown = rows.length > MAX_ROWS ? MAX_ROWS - 1 : rows.length;
   return { totals, rows: rows.slice(0, shown), more: rows.length - shown };
+}
+
+/** 기록 포스터에 놓을 오늘의 양 하나 — 무게, 없으면 거리, 없으면 세트 */
+export function recordAmount(summary: VolumeSummary): { value: string; label: string } | null {
+  if (summary.weightVolumeKg > 0) {
+    return { value: `${Math.round(summary.weightVolumeKg).toLocaleString("ko-KR")}kg`, label: "든 무게" };
+  }
+  if (summary.cardioDistanceMeters > 0) {
+    return { value: `${Math.round(summary.cardioDistanceMeters / 10) / 100}km`, label: "움직인 거리" };
+  }
+  return summary.completedSetCount > 0
+    ? { value: `${summary.completedSetCount}세트`, label: "해낸 세트" }
+    : null;
 }
 
 /**

@@ -20,7 +20,7 @@ const recap = {
   more: 1,
 };
 const show = (required = false) =>
-  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} recap={recap} {...on} />);
+  render(<WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={required} recap={recap} backdrop="/b.webp" {...on} />);
 const pick = (selector: string) =>
   fireEvent.change(document.querySelector(selector) as HTMLInputElement, {
     target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
@@ -115,7 +115,7 @@ describe("운동 완료 직후 사진 화면", () => {
   it("종료 버튼에서 찍어 온 사진은 셔터 없이 한 번만 올린다", async () => {
     const shot = { file: new File(["x"], "a.jpg", { type: "image/jpeg" }), at: new Date(1000) };
     const ui = (s: typeof shot | null) => (
-      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} recap={recap} shot={s} {...on} />
+      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} recap={recap} backdrop="/b.webp" shot={s} {...on} />
     );
     const { rerender } = render(ui(null));
     expect(api.uploadWorkoutImage).not.toHaveBeenCalled();

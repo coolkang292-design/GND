@@ -1,0 +1,194 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  CAPTION_CHIPS,
+  CAPTION_MAX_LENGTH,
+  isChipSelected,
+  isValidCaption,
+  normalizeCaption,
+} from "@/lib/domain/session-caption";
+import { MoodIcon, moodParts } from "@/components/ui/mood-text";
+import { useHoldSetupGuide } from "@/lib/guide-hold";
+import { updateSessionCaption } from "@/lib/workout";
+
+/** 고른 줄이 켜진 것을 보고 넘어갈 만큼 */
+const PICKED_HOLD_MS = 550;
+
+/**
+ * 땀샷 다음, 기록 앞에 나오는 "오늘 기분" 화면 (2026-12-30 사용자 지시).
+ *
+ * 저장하는 곳은 피드 한마디(`workout_sessions.title`)와 같다 — 규칙은 `session-caption.ts`.
+ * 방금 운동을 끝낸 사람이 낼 수 있는 힘은 **탭 한 번**이다: 누르면 저장하고 저절로 넘어간다.
+ * 저장에 실패하면 넘어가지 않고 말한다. 건너뛰기는 언제나 된다.
+ *
+ * ⚠️ `document.body`에 그린다 — 스크롤 영역 안에 두면 아이폰에서 잘린다(10/5).
+ */
+export function WorkoutMoodScreen({
+  sessionId,
+  caption,
+  backdrop,
+  note,
+  onSaved,
+  onDone,
+}: {
+  /** 한마디가 붙을 운동 — 오늘 두 번째 운동이면 피드 대표(첫 운동)다 */
+  sessionId: string;
+  caption: string | null;
+  backdrop: string;
+  /** 이 말이 어디에 보이는지 */
+  note: string | null;
+  onSaved: (next: string) => void;
+  onDone: () => void;
+}) {
+  const current = normalizeCaption(caption);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useHoldSetupGuide(true);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
+
+  const doneRef = useRef(onDone);
+  useEffect(() => {
+    doneRef.current = onDone;
+  });
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => doneRef.current(), PICKED_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  async function pick(next: string) {
+    if (picked !== null) return;
+    setError(null);
+    setPicked(next);
+    try {
+      if (next !== current) {
+        await updateSessionCaption(sessionId, next);
+        onSaved(next);
+      }
+      setSaved(true);
+    } catch {
+      setPicked(null);
+      setError("저장하지 못했어요. 다시 눌러 주세요");
+    }
+  }
+
+  function submit() {
+    const value = normalizeCaption(inputRef.current?.value);
+    if (value === null) return setError("한마디를 적어 주세요");
+    if (!isValidCaption(value)) return setError(`${CAPTION_MAX_LENGTH}자까지 쓸 수 있어요`);
+    void pick(value);
+  }
+
+  const shown = picked ?? current;
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mood-title"
+      data-theme="dark"
+      className="fixed inset-0 z-[60] overflow-hidden bg-black text-white"
+    >
+      <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={backdrop} alt="" className="gnd-hero-fade absolute inset-x-0 top-0 h-[64%] w-full object-cover object-top opacity-45" />
+        <div
+          className="relative flex h-full flex-col overflow-y-auto px-6"
+          style={{
+            paddingTop: "calc(env(safe-area-inset-top) + 24px)",
+            paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)",
+          }}
+        >
+          <div className="mt-auto">
+            <h1
+              id="mood-title"
+              ref={titleRef}
+              tabIndex={-1}
+              className="text-[46px] leading-[1.08] font-black tracking-[-0.045em] break-keep outline-none"
+            >
+              오늘 어땠어요?
+            </h1>
+            {note && <p className="mt-2 text-[14px] font-semibold break-keep text-white/80">{note}</p>}
+          </div>
+
+          <ul className="mt-5 border-t border-white/20">
+            {CAPTION_CHIPS.map((chip) => {
+              const mood = moodParts(chip)!;
+              const on = isChipSelected(shown, chip);
+              return (
+                <li key={chip} className="border-b border-white/20">
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    disabled={picked !== null}
+                    onClick={() => void pick(chip)}
+                    className={`flex min-h-[58px] w-full items-center justify-between gap-3 text-left text-[23px] font-black tracking-[-0.03em] transition-[color,opacity,padding] duration-200 active:pl-2 motion-reduce:transition-none ${
+                      on ? "pl-2 text-accent" : picked !== null ? "opacity-30" : "text-white"
+                    }`}
+                  >
+                    {mood.label}
+                    <MoodIcon src={mood.icon} size={46} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {writing && (
+            <div className="mt-3 flex gap-2">
+              <input
+                ref={inputRef}
+                autoFocus
+                defaultValue={current ?? ""}
+                maxLength={CAPTION_MAX_LENGTH}
+                placeholder="오늘 운동 한마디"
+                aria-label="오늘 운동 한마디"
+                onKeyDown={(e) => {
+                  // 한글을 조합하는 중의 Enter는 글자를 확정하는 것이다
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) submit();
+                }}
+                className="h-12 min-w-0 flex-1 rounded-[14px] border border-white/30 bg-black/60 px-4 text-[16px] outline-none focus:border-accent"
+              />
+              <button
+                type="button"
+                disabled={picked !== null}
+                onClick={submit}
+                className="h-12 flex-none rounded-[14px] bg-accent px-5 text-[15px] font-extrabold text-accent-ink disabled:opacity-60"
+              >
+                남기기
+              </button>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="mt-3 text-[14px] font-bold text-warn">
+              {error}
+            </p>
+          )}
+
+          <div className="mt-2 flex justify-between text-[15px] font-bold text-white/85">
+            <button
+              type="button"
+              aria-expanded={writing}
+              disabled={picked !== null}
+              onClick={() => setWriting((open) => !open)}
+              className="min-h-12 pr-4"
+            >
+              직접 쓰기
+            </button>
+            <button type="button" onClick={onDone} className="min-h-12 pl-4">
+              건너뛰기
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

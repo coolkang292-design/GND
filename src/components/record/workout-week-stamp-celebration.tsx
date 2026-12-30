@@ -46,11 +46,11 @@ export function WorkoutWeekStampCelebration({
     <section
       data-testid="week-stamp-celebration"
       aria-label="이번 주 운동 완료 도장"
-      className="rounded-card border border-line bg-surface px-3 py-3.5 shadow-card"
+      className="py-3"
     >
       <div className="mb-3 flex items-center justify-between gap-2 px-1">
-        <h2 className="text-[14px] font-extrabold">이번 주 운동 달력</h2>
-        <span className="text-[12px] font-bold text-accent">{snapshot.workoutDaysThisWeek}일 완료</span>
+        <h2 className="text-[17px] font-black">이번 주 운동 달력</h2>
+        <span className="text-[14px] font-bold text-accent">{snapshot.workoutDaysThisWeek}일 완료</span>
       </div>
       <ol className="grid grid-cols-7 gap-1.5" aria-label={ariaDays}>
         {snapshot.days.map(d => (
@@ -58,13 +58,12 @@ export function WorkoutWeekStampCelebration({
             <span className="mb-1 block text-[11px] font-bold text-muted">{d.weekday}</span>
             <div
               aria-label={`${d.dateKey} ${d.completed ? "운동 완료" : "운동 기록 없음"}`}
-              className="relative aspect-square rounded-[10px] border border-line bg-surface-2/70"
+              className="relative grid aspect-square place-items-center"
             >
-              <span className="absolute left-1 top-1 font-mono text-[10px] text-muted">{d.dayOfMonth}</span>
-              {d.completed && (
-                <span className="absolute inset-x-[12%] bottom-[2px] h-[72%]">
-                  <WorkoutCompleteStamp seed={d.dateKey} variant={colors[d.dateKey] ?? "basic"} className="h-full w-full" />
-                </span>
+              {d.completed ? (
+                <WorkoutCompleteStamp seed={d.dateKey} variant={colors[d.dateKey] ?? "basic"} className="h-full w-full" />
+              ) : (
+                <span className="text-[15px] font-bold text-muted tabular-nums">{d.dayOfMonth}</span>
               )}
             </div>
           </li>

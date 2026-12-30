@@ -19,6 +19,7 @@ import { PhotoCarousel } from "@/components/feed/photo-carousel";
 import { PhotoStamp } from "@/components/photo-stamp";
 import { Icon } from "@/components/ui/icon";
 import { allocateExerciseMinutes, exerciseSetSummary, feedStatCells, type WorkoutSummaryInput } from "@/lib/domain/feed-card";
+import { MoodText } from "@/components/ui/mood-text";
 import { normalizeCaption } from "@/lib/domain/session-caption";
 import {
   latestWorkoutCheer,
@@ -300,10 +301,10 @@ function CaptionText({ item, onPhoto }: { item: Pick<FeedItem, "title">; onPhoto
   return onPhoto ? (
     /* 인증 도장(날짜·시각·WORKOUT COMPLETED 세 줄, 약 64px) 위에 놓는다 */
     <p className="pointer-events-none absolute inset-x-0 bottom-[78px] line-clamp-2 px-3.5 text-[19px] font-black leading-tight break-words text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
-      {caption}
+      <MoodText caption={caption} />
     </p>
   ) : (
-    <p className="px-3.5 pt-2 text-[16px] font-extrabold leading-snug break-words">{caption}</p>
+    <p className="px-3.5 pt-2 text-[16px] font-extrabold leading-snug break-words"><MoodText caption={caption} /></p>
   );
 }
 

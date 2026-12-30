@@ -9,6 +9,18 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/run-session", () => api);
 vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote, initialAttempt }: { optionalNote?: string; initialAttempt?: unknown }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p>{initialAttempt ? <p>못 올린 사진 있음</p> : null}</> }));
 vi.mock("@/components/record/workout-photo-prompt", () => ({ WorkoutPhotoPrompt: ({ required, shot, onUploaded, onFailed, onClose }: { required: boolean; shot?: { file: File } | null; onUploaded: () => void; onFailed: (a: unknown) => void; onClose: () => void }) => <div role="dialog" aria-label="사진 화면">{required ? <p>사진 필수</p> : null}{shot ? <p>찍어 온 사진 {shot.file.name}</p> : null}<button onClick={() => { onUploaded(); onClose(); }}>올림</button><button onClick={() => onFailed({})}>실패</button><button onClick={onClose}>나중에</button></div> }));
+const mood = vi.hoisted(() => ({ ask: false, today: vi.fn() }));
+vi.mock("@/lib/workout", async (original) => ({ ...(await original<object>()), getTodayCompletedSessions: mood.today }));
+// 기분 화면은 아래 한 곳에서만 멈춰 보고, 나머지는 바로 건너뛴다
+vi.mock("@/components/record/workout-mood-screen", async () => {
+  const { useEffect } = await import("react");
+  return {
+    WorkoutMoodScreen: ({ sessionId, onDone }: { sessionId: string; onDone: () => void }) => {
+      useEffect(() => { if (!mood.ask) onDone(); });
+      return <div role="dialog" aria-label="기분 화면"><p>기분 대상 {sessionId}</p><button onClick={onDone}>건너뛰기</button></div>;
+    },
+  };
+});
 
 import { RunPanel } from "./run-panel";
 
@@ -26,6 +38,8 @@ const ready = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.setItem("gnd-photo-prompt:me", "off"); // 사진 화면은 아래 따로 본다
+  mood.ask = false;
+  mood.today.mockResolvedValue([]);
   api.loadRun.mockReturnValue(null);
   api.isRunAlive.mockResolvedValue(true);
   api.cancelRun.mockResolvedValue(undefined);
@@ -50,7 +64,7 @@ describe("RunPanel", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(api.beginRun).toHaveBeenCalledWith("me", "run", true);
     expect(api.completeRun).toHaveBeenCalledWith(expect.objectContaining({ km: 5.2, seconds: 1800, photo: null }));
-    expect(screen.getByText("사진 올리는 자리")).toBeTruthy(); // 끝난 뒤에도 바로 올릴 수 있다
+    expect(await screen.findByText("사진 올리는 자리")).toBeTruthy(); // 끝난 뒤에도 바로 올릴 수 있다
   });
 
   it("적는 숫자는 크게, 1km 시간은 분·초로 보인다", async () => {
@@ -139,7 +153,7 @@ describe("RunPanel", () => {
     expect(api.beginRun).not.toHaveBeenCalled();
     click(/그대로 저장/);
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(screen.getByText("잘했어요!")).toBeTruthy();
+    expect(await screen.findByText("잘했어요!")).toBeTruthy();
     expect(screen.getByText(/느려서 챌린지 거리에 더해지지 않아요/)).toBeTruthy();
     expect(screen.queryByText(/사진을 올려야/)).toBeNull();
   });
@@ -177,7 +191,7 @@ describe("곧 시작할 사진 필수 방 (2026-12-27)", () => {
     type("시간 분", "30");
     click(/저장하기/);
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(screen.getByText("1월 1일부터는 꼭 올려 주세요")).toBeTruthy();
+    expect(await screen.findByText("1월 1일부터는 꼭 올려 주세요")).toBeTruthy();
   });
 
   it("어차피 안 더해질 걷기·느린 달리기에는 사진을 조르지 않는다", async () => {
@@ -282,6 +296,17 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
     click(/^올림$/);
     expect(screen.queryByRole("dialog", { name: "사진 화면" })).toBeNull();
     expect(screen.getByText("5.2km 더했어요!")).toBeTruthy();
+  });
+
+  it("사진 다음에 기분을 묻고, 오늘 첫 운동에 붙인다", async () => {
+    mood.ask = true;
+    mood.today.mockResolvedValue([{ id: "first", title: null }, { id: "s", title: null }]);
+    await saveRunWithoutPhoto();
+    click(/^나중에$/);
+    expect(await screen.findByText("기분 대상 first")).toBeTruthy();
+    expect(screen.queryByText("기록했어요")).toBeNull();
+    click(/^건너뛰기$/);
+    expect(screen.getByText("기록했어요")).toBeTruthy();
   });
 
   it("못 올리고 나중에를 누르면 그 사진을 결과 화면이 이어받는다", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogExercise } from "./workout-log";
-import { PRAISES, praiseStart, workoutRecap } from "./workout-recap";
+import { PRAISES, praiseStart, recordAmount, workoutRecap } from "./workout-recap";
 
 const set = (over: Partial<LogExercise["sets"][number]> = {}) => ({
   weightKg: 0, reps: 0, distanceKm: 0, durationMin: 0, done: true, ...over,
@@ -66,4 +66,15 @@ it("칭찬은 여러 개이고, 시작 문구는 운동마다 정해져 있다",
   expect(praiseStart("abc")).toBe(praiseStart("abc"));
   const starts = new Set(Array.from({ length: 50 }, (_, i) => praiseStart(`session-${i}`)));
   expect(starts.size).toBeGreaterThan(3);
+});
+
+describe("recordAmount", () => {
+  const none = { weightVolumeKg: 0, cardioDistanceMeters: 0, completedSetCount: 0 };
+  const amount = (over: Partial<typeof none>) => recordAmount({ ...none, ...over } as never);
+  it("무게 → 거리 → 세트 순으로 하나만 고르고, 없으면 비운다", () => {
+    expect(amount({ weightVolumeKg: 1040, cardioDistanceMeters: 500, completedSetCount: 5 })?.value).toBe("1,040kg");
+    expect(amount({ cardioDistanceMeters: 3250, completedSetCount: 1 })?.value).toBe("3.25km");
+    expect(amount({ completedSetCount: 5 })?.value).toBe("5세트");
+    expect(amount({})).toBeNull();
+  });
 });
