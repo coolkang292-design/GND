@@ -22,14 +22,22 @@ function open(caption: string | null = null, praise: PraiseNote | null = null) {
 }
 
 describe("WorkoutMoodScreen", () => {
-  it("땀샷 화면에서 못 본 칭찬을 하나만 보여 주고, 없으면 자리를 두지 않는다", () => {
+  it("땀샷 화면에서 못 본 칭찬을 먼저 보여 주고, 누르면 기분을 고른다", () => {
     const praises = [{ fact: "사실1", effort: "행동1" }, { fact: "사실2", effort: "행동2" }];
     open(null, { nickname: "오뎅", praises });
-    expect(screen.getByText("사실1").parentElement!.textContent).toBe("오뎅님,사실1");
-    expect(screen.queryByText("사실2")).toBeNull();
-    cleanup();
+    expect(screen.getByRole("heading").textContent).toBe("오뎅님,사실1");
+    expect(screen.getByText("행동1")).toBeTruthy();
+    expect(screen.getByText("사실2")).toBeTruthy();
+    expect(screen.queryByText("오늘 어땠어요?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "오늘 기분 고르기" }));
+    expect(document.activeElement?.textContent).toBe("오늘 어땠어요?");
+    expect(screen.queryByText("사실1")).toBeNull();
+    expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);
+  });
+
+  it("칭찬이 없으면 바로 기분을 고른다", () => {
     open(null, { nickname: "오뎅", praises: [] });
-    expect(screen.queryByText("오뎅")).toBeNull();
+    expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
   });
 
   it("기분을 한 번 누르면 저장하고 저절로 넘어간다", async () => {

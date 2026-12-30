@@ -42,12 +42,14 @@ export function WorkoutMoodScreen({
   backdrop: string;
   /** 이 말이 어디에 보이는지 */
   note: string | null;
-  /** 땀샷 화면에서 칭찬을 못 본 사람에게만 준다 (2026-12-31). 고르는 화면이라 하나만, 움직이지 않게 */
+  /** 땀샷 화면에서 칭찬을 못 본 사람에게만 준다 (2026-12-31).
+   *  고르는 칸과 같이 두면 눈이 칸으로 가서 안 읽힌다 — **먼저 한 화면으로** 보여 준다 (사용자 지적) */
   praise?: PraiseNote | null;
   onSaved: (next: string) => void;
   onDone: () => void;
 }) {
   const current = normalizeCaption(caption);
+  const [praising, setPraising] = useState((praise?.praises.length ?? 0) > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -57,7 +59,7 @@ export function WorkoutMoodScreen({
   useHoldSetupGuide(true);
   useEffect(() => {
     titleRef.current?.focus();
-  }, []);
+  }, [praising]);
 
   const doneRef = useRef(onDone);
   useEffect(() => {
@@ -93,7 +95,7 @@ export function WorkoutMoodScreen({
   }
 
   const shown = picked ?? current;
-  const topPraise = praise?.praises[0];
+  const [topPraise, ...morePraises] = praise?.praises ?? [];
   return createPortal(
     <div
       role="dialog"
@@ -112,15 +114,34 @@ export function WorkoutMoodScreen({
             paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)",
           }}
         >
-          <div className="mt-auto">
-            {praise && topPraise && (
-              <p className="mb-4">
+          {praise && topPraise && praising ? (
+            <div className="mt-auto">
+              <h1 id="mood-title" ref={titleRef} tabIndex={-1} className="outline-none">
                 <PraiseName nickname={praise.nickname} />
-                <span className="block text-[19px] leading-snug font-extrabold text-balance break-keep">
-                  {topPraise.fact}
+                <span className="mt-1 block text-[30px] leading-[1.25] font-black tracking-[-0.035em] text-balance break-keep whitespace-pre-line">
+                  {/* "벤치프레스 21kg!"가 두 줄로 갈라지지 않게 느낌표 뒤에서 바꾼다 */}
+                  {topPraise.fact.replace("! ", "!\n")}
                 </span>
-              </p>
-            )}
+              </h1>
+              <p className="mt-3 text-[17px] font-semibold break-keep text-white/85">{topPraise.effort}</p>
+              {morePraises.length > 0 && (
+                <ul className="mt-6 space-y-2 border-t border-white/20 pt-4 text-[16px] font-bold break-keep">
+                  {morePraises.map((more) => (
+                    <li key={more.fact}>{more.fact}</li>
+                  ))}
+                </ul>
+              )}
+              <button
+                type="button"
+                onClick={() => setPraising(false)}
+                className="mt-8 h-14 w-full rounded-full bg-accent text-[17px] font-extrabold text-accent-ink"
+              >
+                오늘 기분 고르기
+              </button>
+            </div>
+          ) : (
+            <>
+          <div className="mt-auto">
             <h1
               id="mood-title"
               ref={titleRef}
@@ -200,6 +221,8 @@ export function WorkoutMoodScreen({
               건너뛰기
             </button>
           </div>
+            </>
+          )}
         </div>
       </div>
     </div>,
