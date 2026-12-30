@@ -952,7 +952,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   );
   const [challengePhotoRequired, setChallengePhotoRequired] = useState(false);
   /** 챌린지 화면에서 시작한 달리기가 남아 있나 — 있으면 여기서도 이어 볼 수 있게 한다 (0169) */
-  const [hasSavedRun] = useState(() => loadRun(userId) !== null);
+  const [hasSavedRun, setHasSavedRun] = useState(() => loadRun(userId) !== null);
   /**
    * 챌린지 조회가 한 번 **성공**했는가 (2026-11-22). `challengeGoals`는 챌린지가 없어도 못 읽어도
    * `null`이라 "없다"와 "아직 모른다"를 못 가른다 — 모르는 동안 진화 미션을 깜빡 보였다가
@@ -6448,7 +6448,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
               paceLimit={runPaceLimit}
               upcoming={upcomingRoom}
               onSaved={(done) => {
-                if (done) dropLoggedRun(RUN_KIND[done.kind].exerciseName);
+                if (done) {
+                  // 목록에서 빼면 유산소만 담은 날엔 이 칸이 사라진다 — 땀샷·결과 화면까지 같이 사라지지 않게 붙잡는다
+                  setHasSavedRun(true);
+                  dropLoggedRun(RUN_KIND[done.kind].exerciseName);
+                }
                 setDidWorkoutToday(true);
                 setPastLoaded(false);
                 void refreshTodaySessions();
