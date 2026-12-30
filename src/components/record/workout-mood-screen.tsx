@@ -9,6 +9,8 @@ import {
   isValidCaption,
   normalizeCaption,
 } from "@/lib/domain/session-caption";
+import type { PraiseNote } from "@/lib/domain/workout-praise";
+import { PraiseName } from "@/components/record/praise-name";
 import { MoodIcon, moodParts } from "@/components/ui/mood-text";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 import { updateSessionCaption } from "@/lib/workout";
@@ -30,6 +32,7 @@ export function WorkoutMoodScreen({
   caption,
   backdrop,
   note,
+  praise = null,
   onSaved,
   onDone,
 }: {
@@ -39,6 +42,8 @@ export function WorkoutMoodScreen({
   backdrop: string;
   /** 이 말이 어디에 보이는지 */
   note: string | null;
+  /** 땀샷 화면에서 칭찬을 못 본 사람에게만 준다 (2026-12-31). 고르는 화면이라 하나만, 움직이지 않게 */
+  praise?: PraiseNote | null;
   onSaved: (next: string) => void;
   onDone: () => void;
 }) {
@@ -88,6 +93,7 @@ export function WorkoutMoodScreen({
   }
 
   const shown = picked ?? current;
+  const topPraise = praise?.praises[0];
   return createPortal(
     <div
       role="dialog"
@@ -107,6 +113,14 @@ export function WorkoutMoodScreen({
           }}
         >
           <div className="mt-auto">
+            {praise && topPraise && (
+              <p className="mb-4">
+                <PraiseName nickname={praise.nickname} />
+                <span className="block text-[19px] leading-snug font-extrabold text-balance break-keep">
+                  {topPraise.fact}
+                </span>
+              </p>
+            )}
             <h1
               id="mood-title"
               ref={titleRef}

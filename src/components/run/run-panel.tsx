@@ -115,6 +115,8 @@ export function RunPanel({
   const [formPhoto, setFormPhoto] = useState<FormPhoto | null>(null);
   /** 저장 버튼이 연 카메라로 찍은 사진 */
   const [shot, setShot] = useState<FinishShot | null>(null);
+  /** 땀샷 화면에서 칭찬을 이미 봤나 — 못 본 사람에게만 기분 화면에서 보여 준다 */
+  const [praiseSeen, setPraiseSeen] = useState(false);
   const formPhotoUrl = formPhoto?.url;
   useEffect(() => {
     if (!formPhotoUrl) return;
@@ -244,14 +246,15 @@ export function RunPanel({
       const ask =
         answer === null
           ? shouldShowPhotoPrompt({
-              enabled: loadPhotoPrompt(userId),
+              enabled: !input.photo && loadPhotoPrompt(userId),
               replay: false,
-              photoCount: input.photo ? 1 : 0,
+              photoCount: 0,
               pendingUploads: 0,
             })
           : answer !== "none";
       setShot(answer !== null && typeof answer === "object" ? answer : null);
       setFormPhoto(null);
+      setPraiseSeen(false);
       setOpen(ask ? "photo" : "mood");
       onSaved(done);
     } catch (e) {
@@ -436,7 +439,10 @@ export function RunPanel({
           onToast={onToast}
           onUploaded={() => photoUploaded(result.sessionId)}
           onFailed={(attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt })}
-          onClose={() => setOpen("mood")}
+          onClose={() => {
+            setPraiseSeen(true);
+            setOpen("mood");
+          }}
         />
       )}
 
@@ -445,6 +451,7 @@ export function RunPanel({
           sessionId={mood.sessionId}
           caption={mood.caption}
           backdrop={backdrop}
+          praise={praiseSeen ? null : result?.praise}
           note="크루에게 보이는 운동이면 피드에 같이 나와요"
           onSaved={(caption) => setMood({ ...mood, caption })}
           onDone={() => setOpen("result")}

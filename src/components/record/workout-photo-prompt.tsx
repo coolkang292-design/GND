@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import type { FinishShot } from "@/hooks/use-finish-camera";
 import { useProofUpload, type PhotoAttempt } from "@/hooks/use-proof-upload";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
+import { PraiseName } from "@/components/record/praise-name";
 import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { PRAISES, praiseStart, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
@@ -34,13 +35,7 @@ function PraiseLine({ sessionId, praise: { nickname, praises } }: { sessionId: s
     const timer = setInterval(() => setTurn((n) => n + 1), PRAISE_MS);
     return () => clearInterval(timer);
   }, [count]);
-  // 이름이 길면 이름만 줄인다 — `님`까지 잘리면 안 된다 (`HomeGreeting`과 같은 규칙)
-  const call = nickname && (
-    <span className="mb-0.5 flex text-[16px] font-bold text-accent">
-      <span className="min-w-0 truncate">{nickname}</span>
-      <span className="flex-none">님,</span>
-    </span>
-  );
+  const call = <PraiseName nickname={nickname} />;
   if (praises.length > 0) {
     return (
       <>

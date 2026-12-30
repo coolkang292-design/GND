@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTION_CHIPS } from "@/lib/domain/session-caption";
+import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { WorkoutMoodScreen } from "./workout-mood-screen";
 
 const { save } = vi.hoisted(() => ({ save: vi.fn() }));
@@ -11,16 +12,26 @@ vi.mock("@/lib/workout", () => ({ updateSessionCaption: save }));
 beforeEach(() => save.mockReset().mockResolvedValue(undefined));
 afterEach(cleanup);
 
-function open(caption: string | null = null) {
+function open(caption: string | null = null, praise: PraiseNote | null = null) {
   const onSaved = vi.fn();
   const onDone = vi.fn();
   render(
-    <WorkoutMoodScreen sessionId="s1" caption={caption} backdrop="/b.webp" note={null} onSaved={onSaved} onDone={onDone} />,
+    <WorkoutMoodScreen sessionId="s1" caption={caption} backdrop="/b.webp" note={null} praise={praise} onSaved={onSaved} onDone={onDone} />,
   );
   return { onSaved, onDone };
 }
 
 describe("WorkoutMoodScreen", () => {
+  it("땀샷 화면에서 못 본 칭찬을 하나만 보여 주고, 없으면 자리를 두지 않는다", () => {
+    const praises = [{ fact: "사실1", effort: "행동1" }, { fact: "사실2", effort: "행동2" }];
+    open(null, { nickname: "오뎅", praises });
+    expect(screen.getByText("사실1").parentElement!.textContent).toBe("오뎅님,사실1");
+    expect(screen.queryByText("사실2")).toBeNull();
+    cleanup();
+    open(null, { nickname: "오뎅", praises: [] });
+    expect(screen.queryByText("오뎅")).toBeNull();
+  });
+
   it("기분을 한 번 누르면 저장하고 저절로 넘어간다", async () => {
     const { onSaved, onDone } = open();
     expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);

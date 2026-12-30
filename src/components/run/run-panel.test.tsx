@@ -15,9 +15,9 @@ vi.mock("@/lib/workout", async (original) => ({ ...(await original<object>()), g
 vi.mock("@/components/record/workout-mood-screen", async () => {
   const { useEffect } = await import("react");
   return {
-    WorkoutMoodScreen: ({ sessionId, onDone }: { sessionId: string; onDone: () => void }) => {
+    WorkoutMoodScreen: ({ sessionId, praise, onDone }: { sessionId: string; praise?: unknown; onDone: () => void }) => {
       useEffect(() => { if (!mood.ask) onDone(); });
-      return <div role="dialog" aria-label="기분 화면"><p>기분 대상 {sessionId}</p><button onClick={onDone}>건너뛰기</button></div>;
+      return <div role="dialog" aria-label="기분 화면"><p>기분 대상 {sessionId}</p>{praise ? <p>칭찬 있음</p> : null}<button onClick={onDone}>건너뛰기</button></div>;
     },
   };
 });
@@ -289,6 +289,19 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
     click(/^나중에$/);
     expect(screen.getByText("기록했어요")).toBeTruthy();
     expect(screen.getByText("사진을 올려야 5.2km가 더해져요")).toBeTruthy();
+  });
+
+  it("칭찬은 사진 화면에서 못 본 사람에게만 기분 화면에서 보여 준다", async () => {
+    mood.ask = true;
+    api.completeRun.mockResolvedValue({ sessionId: "s", kind: "run", km: 5.2, seconds: 1800, completedAtMs: 1, xp: 110, photoDone: false, photoFailed: false, praise: { nickname: "오뎅", praises: [{ fact: "사실", effort: "행동" }] } });
+    await saveRunWithoutPhoto();
+    click(/^나중에$/);
+    expect(screen.getByRole("dialog", { name: "기분 화면" })).toBeTruthy();
+    expect(screen.queryByText("칭찬 있음")).toBeNull();
+    cleanup();
+    await saveRunWithoutPhoto();
+    fireEvent(camera(), new Event("cancel", { bubbles: true })); // 찍다 말았다
+    expect(screen.getByText("칭찬 있음")).toBeTruthy();
   });
 
   it("올리면 바로 결과로 가고 더해졌다고 말한다", async () => {

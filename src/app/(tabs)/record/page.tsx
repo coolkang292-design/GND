@@ -97,6 +97,7 @@ import {
 } from "@/lib/domain/idle-guard";
 import { summarizeVolume, type VolumeSummary } from "@/lib/domain/volume";
 import { formatWorkoutLog } from "@/lib/domain/workout-log";
+import { MAX_WORKOUT_PHOTOS } from "@/lib/domain/workout-photos";
 import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { recordAmount, workoutRecap, type WorkoutRecap } from "@/lib/domain/workout-recap";
 import { loadPraiseNote } from "@/lib/workout-praise";
@@ -984,6 +985,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const [resultCaption, setResultCaption] = useState<string | null>(null);
   /** 결과보다 먼저 오늘 기분을 묻는다. 포스터에서 다시 열 수도 있다 (2026-12-30) */
   const [moodOpen, setMoodOpen] = useState(false);
+  /** 땀샷 화면에서 칭찬을 못 본 사람에게 기분 화면에서 보여 줄 것. 봤으면 null */
+  const [moodPraise, setMoodPraise] = useState<PraiseNote | null>(null);
   /** 포스터 배경이 될 내 땀샷 */
   const [resultPhotoUrl, setResultPhotoUrl] = useState<string | null>(null);
 
@@ -4521,9 +4524,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }, COMPLETION_AUTO_FINISH_MS);
   }
 
-  /** 종료 버튼에서 사진도 권할까 — 이미 찍었거나 설정에서 껐으면 그냥 끝낸다 */
+  /** 종료 버튼에서 사진도 권할까 — 자리가 다 찼거나 설정에서 껐으면 그냥 끝낸다 */
   function offersPhoto() {
-    return resultPhotoCount === 0 && loadPhotoPrompt(userId);
+    return resultPhotoCount < MAX_WORKOUT_PHOTOS && loadPhotoPrompt(userId);
   }
 
   function incompleteSets() {
@@ -4760,10 +4763,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
         }
       };
       // ⚠️ 카메라의 답은 이 기다림 **뒤에** 읽는다 — 먼저 읽으면 그사이 찍어 온 사진을 놓친다
-      const praise: PraiseNote =
-        finishCamera.answerFor(sessionId) === "none"
-          ? { nickname: null, praises: [] }
-          : await praiseLoading;
+      const praise = await praiseLoading;
+      setMoodPraise(praise);
       const answer = finishCamera.answerFor(sessionId);
       const showPhotoScreen =
         answer === null
@@ -4780,7 +4781,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           shot: answer !== null && typeof answer === "object" ? answer : null,
           sessionId,
           durationMinutes: completedResult.durationMinutes,
-          required: hasPendingChallengeProof(completedResult.challengeResults, false),
+          required: hasPendingChallengeProof(completedResult.challengeResults, (photoCount ?? 0) > 0),
           backdrop: completedResult.backdrop,
           recap: workoutRecap(recapExercises, didInterval ? draft.tabataMinutes : null),
           praise,
@@ -5763,6 +5764,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       사진 필수 챌린지에 보탤 몫이 있는데 사진이 없으면 피드 버튼을 빼고, 사진을 올리면
       (`resultPhotoDone`) 그 자리에서 다시 생긴다. 비공개는 원래부터 `feedPath`가 null이다.
     */
+    const retryPhoto = failedPhoto?.sessionId === result.sessionId ? failedPhoto.attempt : null;
     const proofPending = hasPendingChallengeProof(result.challengeResults, resultPhotoDone);
     const feedPath = feedPathAfterProof(result.feedPath, proofPending);
     // ⚠️ 방금 끝낸 운동을 **합쳐서** 센다. `sessionMinutes`는 완료 전에 읽은
@@ -5791,6 +5793,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             sessionId={todayAnchor ? todayAnchor.id : result.sessionId}
             caption={caption}
             backdrop={result.backdrop}
+            praise={moodPraise}
             note={
               // 같은 날 두 번째 운동은 피드에서 첫 운동 카드에 합쳐진다(`mergeSameDayFeed`) — 말도 거기 붙는다
               result.feedPath === null
@@ -5805,7 +5808,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 prev.map((x) => (x.id === todayAnchor.id ? { ...x, title: next } : x)),
               );
             }}
-            onDone={() => setMoodOpen(false)}
+            onDone={() => {
+              setMoodPraise(null);
+              setMoodOpen(false);
+            }}
           />
         )}
         <RecordPoster
@@ -5852,8 +5858,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
           ⚠️ 인증 대기면 `emphasis="required"` — 사진 인증이 화면의 단 하나의 강한 CTA다(이슈 #16 P1).
           ⚠️ 사진을 올려도 화면을 떠나지 않는다(아래 이동 버튼 주석).
         */}
-        {resultPhotoCount > 0 ? (
+        {resultPhotoCount > 0 && (
           <SessionPhotoManager
+            // 못 올렸던 사진이 아래에서 올라가면 목록을 새로 읽는다
+            key={retryPhoto ? "with-retry" : "photos"}
             userId={userId}
             sessionId={result.sessionId}
             onToast={showToast}
@@ -5863,12 +5871,14 @@ function WorkoutScreen({ userId }: { userId: string }) {
               setResultPhotoUrl(list[0]?.url ?? null);
             }}
           />
-        ) : (
+        )}
+        {/* 운동 중에 찍은 사진이 있어도, 끝나고 찍다 못 올린 사진은 잃지 않는다 */}
+        {(resultPhotoCount === 0 || retryPhoto) && (
           <VerificationPhoto
             // 사진 화면을 닫은 뒤에 실패가 도착할 수도 있다 — 그때 "다시 시도"로 새로 연다
             // 다른 운동의 사진은 이어받지 않는다
-            key={failedPhoto?.sessionId === result.sessionId ? "retry" : "new"}
-            initialAttempt={failedPhoto?.sessionId === result.sessionId ? failedPhoto.attempt : null}
+            key={retryPhoto ? "retry" : "new"}
+            initialAttempt={retryPhoto}
             userId={userId}
             sessionId={result.sessionId}
             durationMinutes={result.durationMinutes}
@@ -5880,9 +5890,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
             }
             collapsedInitially={!proofPending}
             onUploaded={() => {
+              setFailedPhoto(null);
               setResultPhotoDone(true);
               // 0장 → 1장이 되면 관리 화면으로 넘어간다
-              setResultPhotoCount(1);
+              setResultPhotoCount((n) => n + 1);
             }}
           />
         )}
@@ -7127,10 +7138,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
             if (current !== null && current !== photoPrompt.sessionId) return;
             setFailedPhoto(null);
             setResultPhotoDone(true);
-            setResultPhotoCount(1);
+            setResultPhotoCount((n) => n + 1); // 운동 중에 찍은 사진에 더해진다
           }}
           onFailed={(attempt) => setFailedPhoto({ sessionId: photoPrompt.sessionId, attempt })}
-          onClose={closePhotoPrompt}
+          onClose={() => {
+            setMoodPraise(null); // 여기서 봤다 — 기분 화면에서 또 말하지 않는다
+            closePhotoPrompt();
+          }}
         />
       )}
 
