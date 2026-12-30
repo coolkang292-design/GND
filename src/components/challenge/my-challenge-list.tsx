@@ -131,15 +131,16 @@ function ChallengeCard({
       <article className="overflow-hidden rounded-card border border-line-strong bg-surface shadow-card">
         <button
           type="button"
+          data-theme="dark"
           onClick={() => onOpen(c.id)}
           aria-label={`${c.name} 열기`}
-          className="relative block h-[150px] w-full text-left"
+          className="relative block h-[150px] w-full bg-surface text-left"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={cardArtFor(c.id, c.recruit_image_url, together)}
             alt=""
-            className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
+            className="absolute inset-0 h-full w-full object-cover object-right"
           />
           <span aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/10" />
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />

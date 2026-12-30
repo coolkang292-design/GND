@@ -718,12 +718,12 @@ export function ChallengeDetail({
         />
       ) : (
       <section className="overflow-hidden rounded-card border border-line-strong bg-surface shadow-card">
-          <div className="relative h-[190px]">
+          <div data-theme="dark" className="relative h-[190px] bg-surface">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={detailArtFor(challenge.recruit_image_url, together)}
               alt=""
-              className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
+              className="absolute inset-0 h-full w-full object-cover object-right"
             />
             <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/70 to-surface/5" />
             <div aria-hidden className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />

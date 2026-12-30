@@ -125,13 +125,10 @@ img[src$="/brand/logo.png"] {
   filter: var(--logo-filter);
 }
 /* 밝은 화면은 사진 없는 깨끗한 바탕에 하얀 카드다 (2026-12-30 사용자 시안).
-   장식 사진(.photo-deco)은 빼고, 챌린지 표지처럼 내용인 사진(.photo-cover)만 옅게 남긴다. */
+   장식 사진(.photo-deco)은 뺀다. 챌린지 표지처럼 내용인 사진은 흐리게 덮지 말고 그 칸만
+   `data-theme="dark"`로 고정한다 (2026-12-30 "사진이 너무 허옇다"). */
 html[data-theme="light"] .photo-deco {
   display: none;
-}
-html[data-theme="light"] .photo-cover {
-  filter: brightness(1.6) contrast(0.6);
-  opacity: 0.42;
 }
 
 /* 못 누르는 라임 버튼: 흐리게만 하면 흰 바탕에서 글자가 사라진다 — 회색 판에 읽히는 글자로 바꾼다 */

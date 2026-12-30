@@ -34,13 +34,13 @@ export function ChallengeHero({
   const shown = members.slice(0, 3);
   const more = members.length - shown.length;
   return (
-    <section className="relative -mx-4 -mt-1 overflow-hidden">
+    <section data-theme="dark" className="relative -mx-4 -mt-1 overflow-hidden bg-bg">
       <div className="relative h-[200px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={detailArtFor(recruitImageUrl, together)}
           alt=""
-          className="photo-cover absolute inset-0 h-full w-full object-cover object-right"
+          className="absolute inset-0 h-full w-full object-cover object-right"
         />
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-bg via-bg/75 to-bg/10" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg to-transparent" />
