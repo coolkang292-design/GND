@@ -4,19 +4,29 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CAPTION_CHIPS } from "@/lib/domain/session-caption";
 import type { PraiseNote } from "@/lib/domain/workout-praise";
-import { WorkoutMoodScreen } from "./workout-mood-screen";
+import { WorkoutMoodScreen, type MoodPhoto } from "./workout-mood-screen";
 
-const { save } = vi.hoisted(() => ({ save: vi.fn() }));
+const { save, upload } = vi.hoisted(() => ({ save: vi.fn(), upload: vi.fn() }));
+vi.mock("@/hooks/use-proof-upload", () => ({
+  useProofUpload: ({ sessionId }: { sessionId: string }) => ({
+    state: upload.mock.calls.length ? "uploading" : "idle",
+    previewUrl: null,
+    onPick: () => upload(sessionId),
+  }),
+}));
 vi.mock("@/lib/workout", () => ({ updateSessionCaption: save }));
 
-beforeEach(() => save.mockReset().mockResolvedValue(undefined));
+beforeEach(() => {
+  save.mockReset().mockResolvedValue(undefined);
+  upload.mockReset();
+});
 afterEach(cleanup);
 
-function open(caption: string | null = null, praise: PraiseNote | null = null) {
+function open(caption: string | null = null, praise: PraiseNote | null = null, photo: MoodPhoto | null = null) {
   const onSaved = vi.fn();
   const onDone = vi.fn();
   render(
-    <WorkoutMoodScreen sessionId="s1" caption={caption} backdrop="/b.webp" note={null} praise={praise} onSaved={onSaved} onDone={onDone} />,
+    <WorkoutMoodScreen sessionId="s1" caption={caption} backdrop="/b.webp" note={null} praise={praise} photo={photo} onSaved={onSaved} onDone={onDone} />,
   );
   return { onSaved, onDone };
 }
@@ -33,6 +43,34 @@ describe("WorkoutMoodScreen", () => {
     expect(document.activeElement?.textContent).toBe("오늘 어땠어요?");
     expect(screen.queryByText("사실1")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);
+  });
+
+  describe("칭찬 다음에 땀샷", () => {
+    const praise = { nickname: "오뎅", praises: [{ fact: "사실1", effort: "행동1" }] };
+    const photo = { userId: "me", sessionId: "just-now", required: true, onUploaded: vi.fn(), onFailed: vi.fn() };
+
+    it("찍으면 방금 끝낸 운동에 올리면서 바로 기분을 고른다. 카메라를 닫으면 그대로 있다", () => {
+      open(null, praise, photo);
+      expect(screen.getByText("사진을 올려야 챌린지에 더해져요")).toBeTruthy();
+      const camera = screen.getByLabelText("땀샷") as HTMLInputElement;
+      const click = vi.spyOn(camera, "click").mockImplementation(() => undefined);
+      fireEvent.click(screen.getByRole("button", { name: "땀샷 찍고 자랑하러 가기" }));
+      expect(click).toHaveBeenCalledTimes(1);
+      fireEvent.change(camera, { target: { files: [] } });
+      expect(upload).not.toHaveBeenCalled();
+      expect(screen.getByText("사실1")).toBeTruthy();
+      fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
+      expect(upload).toHaveBeenCalledWith("just-now"); // 한마디가 붙는 s1이 아니다
+      expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
+      expect(screen.getByText("땀샷 올리는 중…")).toBeTruthy();
+    });
+
+    it("사진 없이도 기분을 고를 수 있다", () => {
+      open(null, praise, photo);
+      fireEvent.click(screen.getByRole("button", { name: "사진 없이 기분 고르기" }));
+      expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
+      expect(upload).not.toHaveBeenCalled();
+    });
   });
 
   it("칭찬이 없으면 바로 기분을 고른다", () => {

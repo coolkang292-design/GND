@@ -11,9 +11,23 @@ import {
 } from "@/lib/domain/session-caption";
 import type { PraiseNote } from "@/lib/domain/workout-praise";
 import { PraiseName } from "@/components/record/praise-name";
+import { Icon } from "@/components/ui/icon";
 import { MoodIcon, moodParts } from "@/components/ui/mood-text";
+import { useProofUpload, type PhotoAttempt } from "@/hooks/use-proof-upload";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
 import { updateSessionCaption } from "@/lib/workout";
+
+/** 칭찬 화면에서 땀샷을 찍을 수 있을 때 필요한 것 */
+export type MoodPhoto = {
+  userId: string;
+  /** ⚠️ 사진은 **방금 끝낸 운동**에 붙는다 — 한마디가 붙는 `sessionId`(오늘 첫 운동)와 다를 수 있다 */
+  sessionId: string;
+  /** 사진이 있어야 챌린지에 더해진다 */
+  required: boolean;
+  onToast?: (message: string) => void;
+  onUploaded: () => void;
+  onFailed: (attempt: PhotoAttempt) => void;
+};
 
 /** 고른 줄이 켜진 것을 보고 넘어갈 만큼 */
 const PICKED_HOLD_MS = 550;
@@ -33,6 +47,7 @@ export function WorkoutMoodScreen({
   backdrop,
   note,
   praise = null,
+  photo = null,
   onSaved,
   onDone,
 }: {
@@ -45,6 +60,8 @@ export function WorkoutMoodScreen({
   /** 땀샷 화면에서 칭찬을 못 본 사람에게만 준다 (2026-12-31).
    *  고르는 칸과 같이 두면 눈이 칸으로 가서 안 읽힌다 — **먼저 한 화면으로** 보여 준다 (사용자 지적) */
   praise?: PraiseNote | null;
+  /** 칭찬 → 땀샷 → 기분 (사용자 지시 2026-12-31). 사진 자리가 없거나 설정에서 껐으면 null */
+  photo?: MoodPhoto | null;
   onSaved: (next: string) => void;
   onDone: () => void;
 }) {
@@ -56,6 +73,21 @@ export function WorkoutMoodScreen({
   const [error, setError] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  // 올리기를 기다리게 하지 않는다 — 올라가는 동안 기분을 고른다. 이 화면이 닫혀도 계속 올라간다
+  const upload = useProofUpload({
+    userId: photo?.userId ?? "",
+    sessionId: photo?.sessionId ?? "",
+    onToast: (message) => photo?.onToast?.(message),
+    onUploaded: photo?.onUploaded,
+    onFailed: photo?.onFailed,
+  });
+  const photoLine = {
+    idle: null,
+    uploading: "땀샷 올리는 중…",
+    failed: "땀샷을 못 올렸어요. 다음 화면에서 다시 올릴 수 있어요",
+    done: "땀샷을 남겼어요",
+  }[upload.state];
   useHoldSetupGuide(true);
   useEffect(() => {
     titleRef.current?.focus();
@@ -106,7 +138,7 @@ export function WorkoutMoodScreen({
     >
       <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={backdrop} alt="" className="gnd-hero-fade absolute inset-x-0 top-0 h-[64%] w-full object-cover object-top opacity-45" />
+        <img src={upload.previewUrl ?? backdrop} alt="" className="gnd-hero-fade absolute inset-x-0 top-0 h-[64%] w-full object-cover object-top opacity-45" />
         <div
           className="relative flex h-full flex-col overflow-y-auto px-6"
           style={{
@@ -131,13 +163,50 @@ export function WorkoutMoodScreen({
                   ))}
                 </ul>
               )}
-              <button
-                type="button"
-                onClick={() => setPraising(false)}
-                className="mt-8 h-14 w-full rounded-full bg-accent text-[17px] font-extrabold text-accent-ink"
-              >
-                오늘 기분 고르기
-              </button>
+              {photo ? (
+                <>
+                  {photo.required && (
+                    <p className="mt-6 text-[14px] font-bold break-keep text-accent">
+                      사진을 올려야 챌린지에 더해져요
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => cameraInput.current?.click()}
+                    className={`${photo.required ? "mt-3" : "mt-8"} flex h-14 w-full items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-extrabold text-accent-ink`}
+                  >
+                    <Icon name="camera" size={20} /> 땀샷 찍고 자랑하러 가기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPraising(false)}
+                    className="mt-1 min-h-12 w-full text-[15px] font-bold text-white/85"
+                  >
+                    사진 없이 기분 고르기
+                  </button>
+                  <input
+                    ref={cameraInput}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    aria-label="땀샷"
+                    className="hidden"
+                    onChange={(e) => {
+                      if (!e.target.files?.length) return;
+                      upload.onPick(e, "camera");
+                      setPraising(false);
+                    }}
+                  />
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPraising(false)}
+                  className="mt-8 h-14 w-full rounded-full bg-accent text-[17px] font-extrabold text-accent-ink"
+                >
+                  오늘 기분 고르기
+                </button>
+              )}
             </div>
           ) : (
             <>
@@ -150,6 +219,9 @@ export function WorkoutMoodScreen({
             >
               오늘 어땠어요?
             </h1>
+            <p aria-live="polite" className="[&:not(:empty)]:mt-2 text-[14px] font-bold break-keep text-accent">
+              {photoLine}
+            </p>
             {note && <p className="mt-2 text-[14px] font-semibold break-keep text-white/80">{note}</p>}
           </div>
 

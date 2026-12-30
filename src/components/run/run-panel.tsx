@@ -452,6 +452,18 @@ export function RunPanel({
           caption={mood.caption}
           backdrop={backdrop}
           praise={praiseSeen ? null : result?.praise}
+          photo={
+            result && !result.photoDone && !result.photoFailed && loadPhotoPrompt(userId)
+              ? {
+                  userId,
+                  sessionId: result.sessionId,
+                  required: photoRequired && !isSkipped(result, paceLimit),
+                  onToast,
+                  onUploaded: () => photoUploaded(result.sessionId),
+                  onFailed: (attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt }),
+                }
+              : null
+          }
           note="크루에게 보이는 운동이면 피드에 같이 나와요"
           onSaved={(caption) => setMood({ ...mood, caption })}
           onDone={() => setOpen("result")}

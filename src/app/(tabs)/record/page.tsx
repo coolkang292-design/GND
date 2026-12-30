@@ -977,6 +977,17 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * 1장 이상이면 `SessionPhotoManager`(추가·삭제·순서)로 그린다.
    */
   const [resultPhotoCount, setResultPhotoCount] = useState(0);
+  /** 결과 화면이 이미 떠 있을 때 땀샷이 올라가면 사진 목록을 새로 읽게 한다 */
+  const [photoReloads, setPhotoReloads] = useState(0);
+  function finishPhotoUploaded(sessionId: string) {
+    // 닫은 뒤 늦게 끝났는데 그새 다른 운동을 시작했으면 그 운동의 사진 수가 아니다
+    const current = draftRef.current.sessionId;
+    if (current !== null && current !== sessionId) return;
+    setFailedPhoto(null);
+    setResultPhotoDone(true);
+    setResultPhotoCount((n) => n + 1); // 운동 중에 찍은 사진에 더해진다
+    setPhotoReloads((n) => n + 1);
+  }
   /**
    * 완료 화면에서 고른 오늘 한마디 (2026-08-30) — `workout_sessions.title`.
    *
@@ -5794,6 +5805,18 @@ function WorkoutScreen({ userId }: { userId: string }) {
             caption={caption}
             backdrop={result.backdrop}
             praise={moodPraise}
+            photo={
+              offersPhoto()
+                ? {
+                    userId,
+                    sessionId: result.sessionId,
+                    required: proofPending,
+                    onToast: showToast,
+                    onUploaded: () => finishPhotoUploaded(result.sessionId),
+                    onFailed: (attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt }),
+                  }
+                : null
+            }
             note={
               // 같은 날 두 번째 운동은 피드에서 첫 운동 카드에 합쳐진다(`mergeSameDayFeed`) — 말도 거기 붙는다
               result.feedPath === null
@@ -5860,8 +5883,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         */}
         {resultPhotoCount > 0 && (
           <SessionPhotoManager
-            // 못 올렸던 사진이 아래에서 올라가면 목록을 새로 읽는다
-            key={retryPhoto ? "with-retry" : "photos"}
+            key={photoReloads}
             userId={userId}
             sessionId={result.sessionId}
             onToast={showToast}
@@ -5890,10 +5912,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
             }
             collapsedInitially={!proofPending}
             onUploaded={() => {
-              setFailedPhoto(null);
-              setResultPhotoDone(true);
               // 0장 → 1장이 되면 관리 화면으로 넘어간다
-              setResultPhotoCount((n) => n + 1);
+              finishPhotoUploaded(result.sessionId);
             }}
           />
         )}
@@ -7132,14 +7152,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           backdrop={photoPrompt.backdrop}
           shot={photoPrompt.shot}
           onToast={showToast}
-          onUploaded={() => {
-            // 닫은 뒤 늦게 끝났는데 그새 다른 운동을 시작했으면 그 운동의 사진 수가 아니다
-            const current = draftRef.current.sessionId;
-            if (current !== null && current !== photoPrompt.sessionId) return;
-            setFailedPhoto(null);
-            setResultPhotoDone(true);
-            setResultPhotoCount((n) => n + 1); // 운동 중에 찍은 사진에 더해진다
-          }}
+          onUploaded={() => finishPhotoUploaded(photoPrompt.sessionId)}
           onFailed={(attempt) => setFailedPhoto({ sessionId: photoPrompt.sessionId, attempt })}
           onClose={() => {
             setMoodPraise(null); // 여기서 봤다 — 기분 화면에서 또 말하지 않는다
