@@ -1338,6 +1338,25 @@ describe("ActiveSessionOverlay — 완료 화면 (B안)", () => {
     expect(onFinish).toHaveBeenCalled();
   });
 
+  it.each([["다 끝냈을 때", true], ["세트가 남았을 때", false]])("%s 사진을 권하면 두 갈래로 끝낼 수 있다", (_when, all) => {
+    const onFinish = vi.fn();
+    const onFinishWithoutPhoto = vi.fn();
+    const props = { onFinish, onFinishWithoutPhoto };
+    if (all) renderRest({ ...done, ...props });
+    else renderInput(props);
+    fireEvent.click(screen.getByRole("button", { name: "사진 없이 끝내기" }));
+    expect(onFinishWithoutPhoto).toHaveBeenCalledTimes(1);
+    expect(onFinish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "끝내고 사진 찍기" }));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /^(운동 종료|지금 저장하기)$/ })).toBeNull();
+  });
+  it("세트가 남은 채 저장에 실패하면 다시 저장만 남는다", () => {
+    render(<ActiveSessionOverlay {...inputProps} finishSaveError onFinishWithoutPhoto={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toContain("저장하지 못했어요");
+    expect(screen.getByRole("button", { name: "다시 저장" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "사진 없이 끝내기" })).toBeNull();
+  });
   it("saving shows no fake stamp and disables completion navigation", () => {
     renderRest({ ...done, busy: true });
     expect(screen.getByText("운동 기록 저장 중…")).toBeTruthy();

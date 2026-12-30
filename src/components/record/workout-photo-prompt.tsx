@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PrivacyHint } from "@/components/privacy/privacy-hint";
 import { Icon } from "@/components/ui/icon";
+import type { FinishShot } from "@/hooks/use-finish-camera";
 import { useProofUpload, type PhotoAttempt } from "@/hooks/use-proof-upload";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
@@ -16,6 +17,7 @@ const DONE_HOLD_MS = 900;
  *
  * 화면이 곧 카메라다: 아래 가운데 셔터 하나, 찍은 사진이 화면을 가득 채운다.
  * 카메라는 **셔터를 눌러야** 열린다(폰 기본 카메라). 저절로 켜지 않는다.
+ * 종료 버튼에서 이미 찍어 왔으면(`shot`) 셔터 없이 그 사진을 바로 올린다.
  *
  * 운동은 **이미 저장된 뒤**다. 올리든 나중에 하든 원래 가던 길(도장 → 결과)로 이어진다.
  *
@@ -28,6 +30,7 @@ export function WorkoutPhotoPrompt({
   sessionId,
   durationMinutes,
   required,
+  shot = null,
   onToast,
   onUploaded,
   onFailed,
@@ -38,6 +41,8 @@ export function WorkoutPhotoPrompt({
   durationMinutes: number;
   /** 사진이 있어야 더해지는 챌린지가 있다 */
   required: boolean;
+  /** 종료 버튼이 연 카메라로 찍은 사진. 이 화면이 뜬 뒤에 올 수도 있다 */
+  shot?: FinishShot | null;
   onToast?: (message: string) => void;
   onUploaded: () => void;
   /** 못 올린 사진 — 결과 화면이 이어받아 다시 올릴 수 있게 넘긴다 */
@@ -48,7 +53,7 @@ export function WorkoutPhotoPrompt({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const albumInput = useRef<HTMLInputElement>(null);
-  const { state, previewUrl, onPick, retry, reset } = useProofUpload({
+  const { state, previewUrl, onPick, start, retry, reset } = useProofUpload({
     userId,
     sessionId,
     onToast: (message) => {
@@ -62,6 +67,17 @@ export function WorkoutPhotoPrompt({
   useEffect(() => {
     titleRef.current?.focus();
   }, []);
+
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  const taken = useRef<FinishShot | null>(null); // 같은 사진을 두 번 올리지 않는다
+  useEffect(() => {
+    if (!shot || taken.current === shot) return;
+    taken.current = shot;
+    void startRef.current(shot.file, "camera", shot.at);
+  }, [shot]);
 
   const closeRef = useRef(onClose);
   useEffect(() => {

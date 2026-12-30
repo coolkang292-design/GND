@@ -19,4 +19,15 @@ describe("일시정지 팝업의 운동 취소", () => {
     render(<IdlePauseModal {...base} manual />);
     expect(screen.queryByRole("button", { name: /운동 취소/ })).toBeNull();
   });
+
+  it("사진을 권할 때는 사진 없이 끝내는 길도 둔다", () => {
+    const onFinish = vi.fn();
+    const onFinishWithoutPhoto = vi.fn();
+    render(<IdlePauseModal {...base} onFinish={onFinish} onFinishWithoutPhoto={onFinishWithoutPhoto} />);
+    fireEvent.click(screen.getByRole("button", { name: "사진 없이 끝내기" }));
+    expect(onFinishWithoutPhoto).toHaveBeenCalledTimes(1);
+    expect(onFinish).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "끝내고 사진 찍기" }));
+    expect(onFinish).toHaveBeenCalledTimes(1);
+  });
 });

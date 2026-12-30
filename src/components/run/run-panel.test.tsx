@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/run-session", () => api);
 vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote, initialAttempt }: { optionalNote?: string; initialAttempt?: unknown }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p>{initialAttempt ? <p>못 올린 사진 있음</p> : null}</> }));
-vi.mock("@/components/record/workout-photo-prompt", () => ({ WorkoutPhotoPrompt: ({ required, onUploaded, onFailed, onClose }: { required: boolean; onUploaded: () => void; onFailed: (a: unknown) => void; onClose: () => void }) => <div role="dialog" aria-label="사진 화면">{required ? <p>사진 필수</p> : null}<button onClick={() => { onUploaded(); onClose(); }}>올림</button><button onClick={() => onFailed({})}>실패</button><button onClick={onClose}>나중에</button></div> }));
+vi.mock("@/components/record/workout-photo-prompt", () => ({ WorkoutPhotoPrompt: ({ required, shot, onUploaded, onFailed, onClose }: { required: boolean; shot?: { file: File } | null; onUploaded: () => void; onFailed: (a: unknown) => void; onClose: () => void }) => <div role="dialog" aria-label="사진 화면">{required ? <p>사진 필수</p> : null}{shot ? <p>찍어 온 사진 {shot.file.name}</p> : null}<button onClick={() => { onUploaded(); onClose(); }}>올림</button><button onClick={() => onFailed({})}>실패</button><button onClick={onClose}>나중에</button></div> }));
 
 import { RunPanel } from "./run-panel";
 
@@ -211,9 +211,61 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
     click(/뛰고 왔어요/);
     type("거리 km", "5.2");
     type("시간 분", "30");
-    click(/저장하기/);
+    click(/^저장하고 사진 찍기$/);
     await screen.findByRole("dialog", { name: "사진 화면" });
   };
+  const camera = () => document.querySelector("[data-finish-camera]") as HTMLInputElement;
+  const shoot = () =>
+    fireEvent.change(camera(), { target: { files: [new File(["x"], "run.jpg", { type: "image/jpeg" })] } });
+  const fill = async () => {
+    localStorage.removeItem("gnd-photo-prompt:me");
+    URL.createObjectURL = vi.fn(() => "blob:p");
+    URL.revokeObjectURL = vi.fn();
+    show();
+    await ready();
+    click(/뛰고 왔어요/);
+    type("거리 km", "5.2");
+    type("시간 분", "30");
+  };
+
+  it("저장을 누른 그 자리에서 카메라가 열리고, 찍은 사진이 사진 화면으로 간다", async () => {
+    await fill();
+    const open = vi.spyOn(camera(), "click");
+    click(/^저장하고 사진 찍기$/);
+    expect(open).toHaveBeenCalledTimes(1); // 저장을 기다리지 않는다
+    shoot();
+    expect(await screen.findByText("찍어 온 사진 run.jpg")).toBeTruthy();
+  });
+
+  it("카메라를 그냥 닫으면 다시 조르지 않고 결과로 간다", async () => {
+    await saveRunWithoutPhoto();
+    fireEvent(camera(), new Event("cancel", { bubbles: true }));
+    expect(screen.queryByRole("dialog", { name: "사진 화면" })).toBeNull();
+    expect(screen.getByText("기록했어요")).toBeTruthy();
+  });
+
+  it("저장에 실패해도 찍은 사진은 남고, 다시 저장하면 같이 간다", async () => {
+    api.completeRun.mockRejectedValueOnce(new Error("network"));
+    await fill();
+    click(/^저장하고 사진 찍기$/);
+    shoot();
+    expect(await screen.findByAltText("올릴 사진")).toBeTruthy();
+    click(/^저장하기$/);
+    await waitFor(() => expect(api.completeRun).toHaveBeenCalledTimes(2));
+    expect(api.completeRun.mock.calls[1][0].photo.file.name).toBe("run.jpg");
+  });
+
+  it("사진 필수 방에서 사진 없이 저장하면 한 번 알리고, 카메라도 사진 화면도 없다", async () => {
+    await fill();
+    const open = vi.spyOn(camera(), "click");
+    click(/^사진 없이 저장하기$/);
+    expect(screen.getByText(/챌린지에 더해지지 않아요/)).toBeTruthy();
+    expect(api.completeRun).not.toHaveBeenCalled();
+    click(/^사진 없이 저장하기$/);
+    expect(await screen.findByText("기록했어요")).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "사진 화면" })).toBeNull();
+  });
 
   it("되묻지 않고 저장한 뒤 사진 화면을 먼저 보여 준다. 나중에 하면 결과로 간다", async () => {
     await saveRunWithoutPhoto();

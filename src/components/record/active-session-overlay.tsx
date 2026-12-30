@@ -282,6 +282,7 @@ export function ActiveSessionOverlay({
   onMinimize,
   onCancel,
   onFinish,
+  onFinishWithoutPhoto,
   onOpenGuide,
   prescription,
   photoSlot,
@@ -407,6 +408,8 @@ export function ActiveSessionOverlay({
   onMinimize: () => void;
   onCancel: () => void;
   onFinish: () => void;
+  /** 있으면 `onFinish`가 카메라까지 연다 — 사진 없이 끝내는 길을 따로 둔다 */
+  onFinishWithoutPhoto?: () => void;
   /**
    * 자세 안내 열기 (계획 2026-08-12). 넘기지 않으면 버튼이 안 나온다.
    * 자세가 헷갈리는 순간은 세트 사이라, 준비 화면과 **같은 안내**를 여기서도 연다.
@@ -792,14 +795,18 @@ export function ActiveSessionOverlay({
               <p className="mt-4 text-[12px] font-bold text-muted">
                 {completionStamp ? "잠시 후 운동 결과로 이동해요…" : busy ? "기록을 안전하게 저장하고 있어요…" : finishSaveError ? "다시 저장해 주세요." : "운동 기록을 저장하고 있어요…"}
               </p>
-              <button
-                type="button"
-                onClick={onFinish}
-                disabled={busy}
-                className="mt-2 inline-flex min-h-11 items-center justify-center px-3 text-[12px] font-bold text-accent underline underline-offset-4 disabled:opacity-60"
-              >
-                {busy ? "처리 중…" : completionStamp ? "결과 바로 보기" : finishSaveError ? "다시 저장" : "지금 저장하기"}
-              </button>
+              {onFinishWithoutPhoto && !busy && !completionStamp && !finishSaveError ? (
+                <FinishWithPhoto onFinish={onFinish} onFinishWithoutPhoto={onFinishWithoutPhoto} />
+              ) : (
+                <button
+                  type="button"
+                  onClick={onFinish}
+                  disabled={busy}
+                  className="mt-2 inline-flex min-h-11 items-center justify-center px-3 text-[12px] font-bold text-accent underline underline-offset-4 disabled:opacity-60"
+                >
+                  {busy ? "처리 중…" : completionStamp ? "결과 바로 보기" : finishSaveError ? "다시 저장" : "지금 저장하기"}
+                </button>
+              )}
             </>
           ) : resting ? (
             <>
@@ -1152,17 +1159,61 @@ export function ActiveSessionOverlay({
         </section>
 
         {/* 다 끝냈을 때는 카드 안의 주 버튼이 종료라 여기 두면 같은 게 둘이 된다 */}
-        {!allDone && (
-          <button
-            type="button"
-            onClick={onFinish}
-            disabled={busy}
-            className="mt-3 h-11 w-full rounded-full text-[13px] font-bold text-muted underline-offset-4 hover:underline disabled:opacity-60"
-          >
-            {busy ? "처리 중…" : "운동 종료"}
-          </button>
+        {!allDone && finishSaveError && !busy && (
+          <p role="alert" className="mt-3 text-center text-[13px] font-bold text-warn">
+            기록을 저장하지 못했어요. 다시 눌러 주세요
+          </p>
         )}
+        {!allDone &&
+          (onFinishWithoutPhoto && !busy && !finishSaveError ? (
+            <FinishWithPhoto quiet onFinish={onFinish} onFinishWithoutPhoto={onFinishWithoutPhoto} />
+          ) : (
+            <button
+              type="button"
+              onClick={onFinish}
+              disabled={busy}
+              className={`mt-3 w-full rounded-full font-bold disabled:opacity-60 ${
+                finishSaveError && !busy
+                  ? "h-12 bg-accent text-[14px] text-accent-ink active:bg-accent-press"
+                  : "h-11 text-[13px] text-muted underline-offset-4 hover:underline"
+              }`}
+            >
+              {busy ? "처리 중…" : finishSaveError ? "다시 저장" : "운동 종료"}
+            </button>
+          ))}
       </div>
+    </div>
+  );
+}
+
+/** 종료 버튼 짝 — 큰 쪽은 카메라까지 연다. `quiet`은 아직 할 세트가 남았을 때(주 버튼은 세트 완료다) */
+function FinishWithPhoto({
+  quiet = false,
+  onFinish,
+  onFinishWithoutPhoto,
+}: {
+  quiet?: boolean;
+  onFinish: () => void;
+  onFinishWithoutPhoto: () => void;
+}) {
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={onFinish}
+        className={`flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-extrabold ${
+          quiet ? "border border-line-strong text-text" : "bg-accent text-accent-ink active:bg-accent-press"
+        }`}
+      >
+        <Icon name="camera" size={17} /> 끝내고 사진 찍기
+      </button>
+      <button
+        type="button"
+        onClick={onFinishWithoutPhoto}
+        className="h-11 w-full text-[13px] font-bold text-muted"
+      >
+        사진 없이 끝내기
+      </button>
     </div>
   );
 }

@@ -9,6 +9,8 @@ import {
 } from "@/components/challenge/bottom-sheet";
 import { PrivacyHint } from "@/components/privacy/privacy-hint";
 import { VerificationPhoto } from "@/components/record/verification-photo";
+import { FinishCameraInput } from "@/components/record/finish-camera-input";
+import { useFinishCamera, type FinishShot } from "@/hooks/use-finish-camera";
 import type { PhotoAttempt } from "@/hooks/use-proof-upload";
 import { WorkoutPhotoPrompt } from "@/components/record/workout-photo-prompt";
 import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
@@ -89,10 +91,28 @@ export function RunPanel({
   /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
   const [failedPhoto, setFailedPhoto] = useState<{ sessionId: string; attempt: PhotoAttempt } | null>(null);
   const [result, setResult] = useState<RunResult | null>(null);
+  /** 적기 화면에서 고른 사진 (저장에 실패하면 카메라로 찍은 것도 여기로 와서 남는다) */
+  const [formPhoto, setFormPhoto] = useState<FormPhoto | null>(null);
+  /** 저장 버튼이 연 카메라로 찍은 사진 */
+  const [shot, setShot] = useState<FinishShot | null>(null);
+  const formPhotoUrl = formPhoto?.url;
+  useEffect(() => {
+    if (!formPhotoUrl) return;
+    return () => URL.revokeObjectURL(formPhotoUrl);
+  }, [formPhotoUrl]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(0);
   useHoldSetupGuide(open !== null);
+  const camera = useFinishCamera((_key, answer) => {
+    if (busy) return; // 아직 저장 중 — 끝난 `save`가 읽는다
+    if (open === "photo") {
+      if (answer === "none") setOpen("result");
+      else setShot(answer);
+    } else if (open === "form" && answer !== "none") {
+      setFormPhoto(toFormPhoto(answer.file, "camera")); // 저장이 안 됐다 — 사진은 잃지 않는다
+    }
+  });
 
   const update = useCallback(
     (next: RunState | null) => {
@@ -173,8 +193,12 @@ export function RunPanel({
     }
   }
 
-  async function save(input: { km: number; seconds: number; photo: RunPhoto | null }) {
+  /** ⚠️ 카메라를 여는 데까지 await를 넣지 마라 (`useFinishCamera`) */
+  async function save({ next, ...input }: RunFormInput) {
     if (busy) return;
+    if (next === "camera") camera.open(RUN_CAMERA);
+    else if (next === "skip") camera.skip(RUN_CAMERA);
+    else camera.clear();
     setBusy(true);
     setError(null);
     try {
@@ -189,15 +213,23 @@ export function RunPanel({
       setResult(done);
       setFailedPhoto(null);
       // 적으면서 사진을 이미 골랐으면 다시 묻지 않는다(못 올렸으면 결과 화면이 다시 부탁한다)
-      const ask = shouldShowPhotoPrompt({
-        enabled: loadPhotoPrompt(userId),
-        replay: false,
-        photoCount: input.photo ? 1 : 0,
-        pendingUploads: 0,
-      });
+      const answer = camera.answerFor(RUN_CAMERA);
+      const ask =
+        answer === null
+          ? shouldShowPhotoPrompt({
+              enabled: loadPhotoPrompt(userId),
+              replay: false,
+              photoCount: input.photo ? 1 : 0,
+              pendingUploads: 0,
+            })
+          : answer !== "none";
+      setShot(answer !== null && typeof answer === "object" ? answer : null);
+      setFormPhoto(null);
       setOpen(ask ? "photo" : "result");
       onSaved(done);
     } catch (e) {
+      const answer = camera.answerFor(RUN_CAMERA);
+      if (answer !== null && typeof answer === "object") setFormPhoto(toFormPhoto(answer.file, "camera"));
       setError(runErrorMessage(e));
     } finally {
       setBusy(false);
@@ -213,6 +245,7 @@ export function RunPanel({
 
   function openLog() {
     setError(null);
+    setFormPhoto(null);
     setOpen("form");
   }
 
@@ -311,6 +344,7 @@ export function RunPanel({
             const now = Date.now();
             setNowMs(now);
             update(pauseRun(run, now, "form"));
+            setFormPhoto(null);
             setOpen("form");
           }}
           onHide={() => setOpen(null)}
@@ -332,6 +366,8 @@ export function RunPanel({
           // 기록 탭은 챌린지와 상관없는 걷기도 적는 곳이다. 이미 걷기로 시작한 것도 고칠 수 있어야 한다
           kindFixed={paceLimit !== null && variant === "challenge" && kind === "run"}
           asksPhotoNext={loadPhotoPrompt(userId)}
+          photo={formPhoto}
+          onPhoto={setFormPhoto}
           busy={busy}
           error={error}
           onSave={(input) => void save(input)}
@@ -347,6 +383,7 @@ export function RunPanel({
           }
           onClose={() => {
             if (busy) return;
+            setFormPhoto(null);
             setOpen(null);
             if (run?.logged) {
               // 저장이 안 된 채 닫았다 — 서버에 남은 빈 운동을 지워야 다음 운동을 시작할 수 있다
@@ -358,12 +395,14 @@ export function RunPanel({
         />
       )}
 
+      <FinishCameraInput attach={camera.attach} onChange={camera.onChange} />
       {open === "photo" && result && (
         <WorkoutPhotoPrompt
           userId={userId}
           sessionId={result.sessionId}
           durationMinutes={Math.max(1, Math.round(result.seconds / 60))}
           required={photoRequired && !isSkipped(result, paceLimit)}
+          shot={shot}
           onToast={onToast}
           onUploaded={() => photoUploaded(result.sessionId)}
           onFailed={(attempt) => setFailedPhoto({ sessionId: result.sessionId, attempt })}
@@ -387,6 +426,24 @@ export function RunPanel({
     </>
   );
 }
+
+/** 저장 버튼이 여는 카메라의 이름 — 한 번에 한 운동만 저장한다 */
+const RUN_CAMERA = "run";
+
+type FormPhoto = RunPhoto & { url: string };
+const toFormPhoto = (file: File, source: RunPhoto["source"]): FormPhoto => ({
+  file,
+  source,
+  url: URL.createObjectURL(file),
+});
+
+type RunFormInput = {
+  km: number;
+  seconds: number;
+  photo: RunPhoto | null;
+  /** 저장하면서 카메라를 열까. 없으면 사진 화면을 쓰지 않는 기기다 */
+  next?: "camera" | "skip";
+};
 
 /** 페이스 기준이 있는 방에 안 더해지는 기록인가 — 집계와 같은 함수로 정한다 (0172) */
 function isSkipped(r: { kind: RunKind; km: number; seconds: number }, paceLimit: number | null): boolean {
@@ -559,6 +616,8 @@ function RunForm({
   upcoming,
   kindFixed,
   asksPhotoNext,
+  photo,
+  onPhoto,
   busy,
   error,
   onSave,
@@ -574,11 +633,13 @@ function RunForm({
   upcoming: UpcomingPhotoRoom | null;
   /** 달리기만 적는 자리 — 걷기 고르기를 숨긴다 */
   kindFixed: boolean;
-  /** 저장하면 바로 사진 화면이 나온다 — 여기서는 사진을 되묻지 않는다 */
+  /** 저장 버튼이 카메라까지 연다 */
   asksPhotoNext: boolean;
+  photo: FormPhoto | null;
+  onPhoto: (photo: FormPhoto | null) => void;
   busy: boolean;
   error: string | null;
-  onSave: (input: { km: number; seconds: number; photo: RunPhoto | null }) => void;
+  onSave: (input: RunFormInput) => void;
   onBack?: () => void;
   onClose: () => void;
 }) {
@@ -589,18 +650,14 @@ function RunForm({
   const [secText, setSecText] = useState(
     initialSeconds === null || initialSeconds % 60 === 0 ? "" : String(initialSeconds % 60),
   );
-  const [photo, setPhoto] = useState<(RunPhoto & { url: string }) | null>(null);
+  /** 되묻는 동안 기억한다 — 답을 누르면 그대로 이어 간다 */
+  const [wants, setWants] = useState<"camera" | "skip">("camera");
   const [formError, setFormError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"photo" | "distance" | "pace" | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
   const askRef = useRef<HTMLDivElement>(null);
 
-  const photoUrl = photo?.url;
-  useEffect(() => {
-    if (!photoUrl) return;
-    return () => URL.revokeObjectURL(photoUrl);
-  }, [photoUrl]);
   useEffect(() => {
     if (asking) askRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [asking]);
@@ -616,11 +673,17 @@ function RunForm({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setPhoto({ file, source, url: URL.createObjectURL(file) });
+    onPhoto(toFormPhoto(file, source));
     setAsking(null);
   }
 
-  function submit(skip: { photo?: boolean; distance?: boolean; pace?: boolean } = {}) {
+  const opensCamera = asksPhotoNext && !photo;
+
+  function submit(
+    skip: { photo?: boolean; distance?: boolean; pace?: boolean } = {},
+    next: "camera" | "skip" = wants,
+  ) {
+    setWants(next);
     const problem = runFormError({ km, minutes: total / 60 });
     setFormError(problem);
     setAsking(null);
@@ -634,11 +697,16 @@ function RunForm({
       return;
     }
     // 어차피 안 더해지는 기록에는 사진을 조르지 않는다
-    if (photoRequired && !photo && !skip.photo && !skipped && !asksPhotoNext) {
+    if (photoRequired && !photo && !skip.photo && !skipped && !(opensCamera && next === "camera")) {
       setAsking("photo");
       return;
     }
-    onSave({ km, seconds: total, photo: photo && { file: photo.file, source: photo.source } });
+    onSave({
+      km,
+      seconds: total,
+      photo: photo && { file: photo.file, source: photo.source },
+      next: opensCamera ? next : undefined,
+    });
   }
 
   return (
@@ -660,9 +728,18 @@ function RunForm({
             </div>
           )}
           {asking === null && (
-            <PrimaryButton onClick={() => submit()} disabled={busy}>
-              {busy ? "저장하는 중…" : "저장하기"}
+            <PrimaryButton onClick={() => submit({}, "camera")} disabled={busy}>
+              {busy ? "저장하는 중…" : opensCamera ? "저장하고 사진 찍기" : "저장하기"}
             </PrimaryButton>
+          )}
+          {asking === null && opensCamera && !busy && (
+            <button
+              type="button"
+              onClick={() => submit({}, "skip")}
+              className="mt-1 h-11 w-full text-[13px] font-bold text-muted"
+            >
+              사진 없이 저장하기
+            </button>
           )}
           {asking === "distance" && (
             <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
@@ -821,7 +898,7 @@ function RunForm({
             <img src={photo.url} alt="올릴 사진" className="h-full w-full object-cover" />
             <button
               type="button"
-              onClick={() => setPhoto(null)}
+              onClick={() => onPhoto(null)}
               disabled={busy}
               className="absolute top-2 right-2 h-10 rounded-full bg-black/60 px-3 text-[12.5px] font-bold text-white"
             >

@@ -58,12 +58,12 @@ export function useProofUpload({
     };
   }, [previewUrl]);
 
-  async function start(file: File, source: VerificationSource) {
+  async function start(file: File, source: VerificationSource, takenAt = new Date()) {
     // 촬영은 그 순간이 곧 촬영 시각이다. 앨범은 **null로 둔다** —
     // 파일 `lastModified`는 촬영일이 아니라 파일 시각이라 메신저 저장·
     // 다운로드에서 '지금'으로 갱신된다. 틀린 값을 넣느니 없는 편이 낫다
     // (제거 전 코드가 정확히 그 값을 쓰고 있었다).
-    const capturedAt = source === "camera" ? new Date() : null;
+    const capturedAt = source === "camera" ? takenAt : null;
     setState("uploading");
     let blob: Blob;
     try {
@@ -148,6 +148,8 @@ export function useProofUpload({
     previewUrl,
     uploadedSource,
     onPick,
+    /** 이미 손에 든 사진(종료 버튼이 연 카메라)을 올린다 */
+    start,
     retry: () => void send(),
     /** 이 사진은 버리고 다시 고른다 */
     reset: () => {

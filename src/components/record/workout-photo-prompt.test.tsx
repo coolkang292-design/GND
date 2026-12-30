@@ -81,4 +81,18 @@ describe("운동 완료 직후 사진 화면", () => {
     show(true);
     expect(screen.getByText("사진을 올려야 챌린지에 더해져요")).toBeTruthy();
   });
+
+  it("종료 버튼에서 찍어 온 사진은 셔터 없이 한 번만 올린다", async () => {
+    const shot = { file: new File(["x"], "a.jpg", { type: "image/jpeg" }), at: new Date(1000) };
+    const ui = (s: typeof shot | null) => (
+      <WorkoutPhotoPrompt userId="u" sessionId="s" durationMinutes={32} required={false} shot={s} {...on} />
+    );
+    const { rerender } = render(ui(null));
+    expect(api.uploadWorkoutImage).not.toHaveBeenCalled();
+    rerender(ui(shot));
+    await screen.findByRole("heading", { name: "오늘을 남겼어요" });
+    rerender(ui(shot));
+    expect(api.uploadWorkoutImage).toHaveBeenCalledTimes(1);
+    expect(api.uploadWorkoutImage.mock.calls[0][0]).toMatchObject({ source: "camera", clientCapturedAt: shot.at });
+  });
 });

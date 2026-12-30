@@ -76,6 +76,9 @@ import { SessionPhotoManager } from "@/components/record/session-photo-manager";
 import { VerificationPhoto } from "@/components/record/verification-photo";
 import type { PhotoAttempt } from "@/hooks/use-proof-upload";
 import { WorkoutPhotoPrompt } from "@/components/record/workout-photo-prompt";
+import { FinishCameraInput } from "@/components/record/finish-camera-input";
+import { FinishConfirm } from "@/components/record/finish-confirm";
+import { useFinishCamera, type FinishShot } from "@/hooks/use-finish-camera";
 import { shouldShowPhotoPrompt } from "@/lib/domain/photo-prompt";
 import { loadPhotoPrompt } from "@/lib/photo-prompt";
 import { CaptionPicker } from "@/components/feed/caption-picker";
@@ -524,6 +527,8 @@ export default function RecordPage() {
 
 /** 저장이 끝난 운동의 사진 찍기 화면. `resume` = 원래 가던 길(도장 → 결과) */
 type PhotoPromptMoment = {
+  /** 종료 버튼이 연 카메라로 찍은 사진 */
+  shot: FinishShot | null;
   sessionId: string;
   durationMinutes: number;
   required: boolean;
@@ -581,6 +586,9 @@ function errorMessage(e: unknown): string {
     return "세션 상태가 맞지 않아요. 새로고침해 주세요";
   if (msg.includes("session_not_found")) return "세션을 찾을 수 없어요";
   if (msg.includes("duplicate key")) return "이미 같은 이름의 운동이 있어요";
+  // 인터넷이 끊기면 영어 오류와 코드 위치가 화면을 덮었다
+  if (/failed to fetch|fetch failed|networkerror|load failed/i.test(msg))
+    return "인터넷 연결이 불안정해요. 잠시 뒤 다시 눌러 주세요";
   return `오류: ${msg}`;
 }
 
@@ -990,7 +998,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const [xpEvents, setXpEvents] = useState<XpEvent[]>([]);
   const [xpDetailsOpen, setXpDetailsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [finishSaveError, setFinishSaveError] = useState(false);
+  /** 저장에 실패한 운동 — 그 운동을 다시 저장할 때까지 버튼이 "다시 저장"이다 */
+  const [finishErrorId, setFinishErrorId] = useState<string | null>(null);
+  const finishSaveError = finishErrorId !== null && finishErrorId === draft.sessionId;
+  /** 안 한 세트가 있는데 끝내려 한다 — 앱 안에서 한 번 묻는다 */
+  const [finishAsk, setFinishAsk] = useState<{ incomplete: number; withPhoto: boolean } | null>(null);
   /** Only server-confirmed newly earned colors trigger an overlay impact. */
   const [stampMoment, setStampMoment] = useState<{
     sessionId: string; dateKey: string; variant: StampVariant;
@@ -1006,6 +1018,25 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const photoPromptRef = useRef<PhotoPromptMoment | null>(null);
   /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
   const [failedPhoto, setFailedPhoto] = useState<{ sessionId: string; attempt: PhotoAttempt } | null>(null);
+  function closePhotoPrompt() {
+    const moment = photoPromptRef.current;
+    if (!moment) return;
+    photoPromptRef.current = null;
+    setPhotoPrompt(null);
+    moment.resume();
+  }
+  const finishCamera = useFinishCamera((sessionId, answer) => {
+    // 저장이 아직이면 답은 훅이 들고 있고, 저장이 끝난 `handleFinish`가 읽는다
+    const moment = photoPromptRef.current;
+    if (moment?.sessionId !== sessionId) return;
+    if (answer === "none") {
+      closePhotoPrompt(); // 찍다 말았다 — 또 조르지 않고 결과로 간다
+      return;
+    }
+    const next = { ...moment, shot: answer };
+    photoPromptRef.current = next;
+    setPhotoPrompt(next);
+  });
   /** 운동 중에 찍어 아직 올라가는 사진 수 */
   const pendingPhotosRef = useRef(0);
   const finishingRef = useRef(false); // 종료 재진입 방지
@@ -4334,15 +4365,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }, COMPLETION_AUTO_FINISH_MS);
   }
 
-  function closePhotoPrompt() {
-    const moment = photoPromptRef.current;
-    if (!moment) return;
-    photoPromptRef.current = null;
-    setPhotoPrompt(null);
-    moment.resume();
+  /** 종료 버튼에서 사진도 권할까 — 이미 찍었거나 설정에서 껐으면 그냥 끝낸다 */
+  function offersPhoto() {
+    return resultPhotoCount === 0 && loadPhotoPrompt(userId);
   }
 
-  async function handleFinish() {
+  function incompleteSets() {
+    return draftRef.current.exercises.flatMap((e) => e.sets).filter((s) => !s.done).length;
+  }
+
+  async function handleFinish({ incompleteOk = false }: { incompleteOk?: boolean } = {}) {
     // 이미 저장하고 사진 화면을 보는 중이다 — 같은 운동을 또 끝내지 않는다
     if (photoPromptRef.current) return;
     // Skip an already-saved reveal without replaying complete_workout or rerolling.
@@ -4356,20 +4388,14 @@ function WorkoutScreen({ userId }: { userId: string }) {
     // 재진입 방지 — 버튼 disabled와 별개로, 타바타 자동 완료가 진행 중인
     // 수동 종료와 겹치면 같은 세션을 두 번 종료하려다 오류가 난다.
     if (finishingRef.current) return;
-    const incomplete = draft.exercises
-      .flatMap((e) => e.sets)
-      .filter((s) => !s.done).length;
-    if (
-      incomplete > 0 &&
-      !window.confirm(
-        `미완료 세트 ${incomplete}개는 볼륨에 반영되지 않아요.\n이대로 완료할까요?`,
-      )
-    ) {
-      return; // 취소 — 아직 가드를 세우지 않았으므로 다음 종료가 막히지 않는다
+    const incomplete = incompleteSets();
+    if (incomplete > 0 && !incompleteOk) {
+      setFinishAsk({ incomplete, withPhoto: offersPhoto() });
+      return; // 아직 가드를 세우지 않았으므로 다음 종료가 막히지 않는다
     }
     finishingRef.current = true;
     stopRest();
-    setFinishSaveError(false);
+    setFinishErrorId(null);
     setBusy(true);
     try {
       await saveSessionExercises(draft.sessionId, draft.exercises);
@@ -4557,16 +4583,20 @@ function WorkoutScreen({ userId }: { userId: string }) {
           showSavedResult();
         }
       };
-      if (
-        shouldShowPhotoPrompt({
-          enabled: loadPhotoPrompt(userId),
-          replay: xp.idempotentReplay,
-          photoCount,
-          pendingUploads: pendingPhotosRef.current,
-        })
-      ) {
+      const answer = finishCamera.answerFor(sessionId);
+      const showPhotoScreen =
+        answer === null
+          ? shouldShowPhotoPrompt({
+              enabled: loadPhotoPrompt(userId),
+              replay: xp.idempotentReplay,
+              photoCount,
+              pendingUploads: pendingPhotosRef.current,
+            })
+          : answer !== "none";
+      if (showPhotoScreen) {
         clearAutoFinish();
         const moment: PhotoPromptMoment = {
+          shot: answer !== null && typeof answer === "object" ? answer : null,
           sessionId,
           durationMinutes: completedResult.durationMinutes,
           required: hasPendingChallengeProof(completedResult.challengeResults, false),
@@ -4578,12 +4608,36 @@ function WorkoutScreen({ userId }: { userId: string }) {
         resume();
       }
     } catch (e) {
-      setFinishSaveError(true);
+      setFinishErrorId(draft.sessionId);
       showToast(errorMessage(e));
     } finally {
       setBusy(false);
       finishingRef.current = false;
     }
+  }
+
+  function startFinish(withPhoto: boolean) {
+    setFinishAsk(null);
+    const { sessionId } = draftRef.current;
+    const settled = finishingRef.current || photoPromptRef.current || finishRevealRef.current;
+    // 다시 저장할 때는 처음에 고른 것(찍어 둔 사진 포함)을 그대로 쓴다
+    if (sessionId && !settled && !finishSaveError && offersPhoto()) {
+      clearAutoFinish();
+      if (withPhoto) finishCamera.open(sessionId);
+      else finishCamera.skip(sessionId);
+    }
+    void handleFinish({ incompleteOk: true });
+  }
+
+  /** 사용자가 **직접 누른** 종료. ⚠️ 카메라를 여는 데까지 await를 넣지 마라 (`useFinishCamera`) */
+  function requestFinish(withPhoto: boolean) {
+    const incomplete = incompleteSets();
+    if (incomplete > 0 && !finishSaveError) {
+      clearAutoFinish();
+      setFinishAsk({ incomplete, withPhoto });
+      return;
+    }
+    startFinish(withPhoto);
   }
 
   async function handleCancel() {
@@ -4615,6 +4669,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * 않는다: `draft.exercises.length`가 이미 그 정보를 갖고 있다.
    */
   const isEmpty = !active && draft.exercises.length === 0;
+  /** 종료 버튼이 카메라까지 여는가 */
+  const finishWithPhoto = active && !finishSaveError && offersPhoto();
 
   /**
    * 오늘의 제안 (2026-08-16). 알림과 **같은 함수**로 정한다 —
@@ -6634,14 +6690,24 @@ function WorkoutScreen({ userId }: { userId: string }) {
               </button>
               {active && (
                 <button
-                  onClick={handleFinish}
+                  onClick={() => requestFinish(true)}
                   disabled={busy || loadingExerciseKey !== null}
                   className="h-12 flex-1 rounded-card bg-good text-sm font-extrabold text-white disabled:opacity-60"
                 >
-                  {busy ? "처리 중…" : "운동 종료"}
+                  {busy ? "처리 중…" : finishSaveError ? "다시 저장" : finishWithPhoto ? "끝내고 사진 찍기" : "운동 종료"}
                 </button>
               )}
             </div>
+          )}
+          {finishWithPhoto && !busy && (
+            <button
+              type="button"
+              onClick={() => requestFinish(false)}
+              disabled={loadingExerciseKey !== null}
+              className="-mt-1 h-11 w-full text-[13px] font-bold text-muted disabled:opacity-60"
+            >
+              사진 없이 끝내기
+            </button>
           )}
 
           {/*
@@ -6883,12 +6949,22 @@ function WorkoutScreen({ userId }: { userId: string }) {
         z-20이라 운동 추가 시트(z-40/50)·무동작 정지 모달(z-50)이 이 위에 뜬다.
         탭바는 덮지 않는다 — 달력·피드로 바로 갈 수 있어야 한다(사용자 결정).
       */}
+      <FinishCameraInput attach={finishCamera.attach} onChange={finishCamera.onChange} />
+      {finishAsk && (
+        <FinishConfirm
+          incomplete={finishAsk.incomplete}
+          withPhoto={finishAsk.withPhoto && finishWithPhoto}
+          onConfirm={() => startFinish(finishAsk.withPhoto)}
+          onClose={() => setFinishAsk(null)}
+        />
+      )}
       {photoPrompt && (
         <WorkoutPhotoPrompt
           userId={userId}
           sessionId={photoPrompt.sessionId}
           durationMinutes={photoPrompt.durationMinutes}
           required={photoPrompt.required}
+          shot={photoPrompt.shot}
           onToast={showToast}
           onUploaded={() => {
             // 닫은 뒤 늦게 끝났는데 그새 다른 운동을 시작했으면 그 운동의 사진 수가 아니다
@@ -7059,7 +7135,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
           stopRest();
         }}
         onMinimize={() => setMinimized(true)}
-        onFinish={() => void handleFinish()}
+        onFinish={() => requestFinish(true)}
+        onFinishWithoutPhoto={finishWithPhoto ? () => requestFinish(false) : undefined}
         onCancel={() => void handleCancel()}
         onOpenGuide={setGuideExerciseName}
         prescription={focusedExercise?.prescription}
@@ -7136,7 +7213,8 @@ function WorkoutScreen({ userId }: { userId: string }) {
           manual={draft.pauseReason === "manual"}
           busy={busy}
           onResume={resumeFromPause}
-          onFinish={() => void handleFinish()}
+          onFinish={() => requestFinish(true)}
+          onFinishWithoutPhoto={finishWithPhoto ? () => requestFinish(false) : undefined}
           onCancel={() => void handleCancel()}
         />
       )}

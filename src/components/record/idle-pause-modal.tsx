@@ -23,6 +23,7 @@ export function IdlePauseModal({
   busy,
   onResume,
   onFinish,
+  onFinishWithoutPhoto,
   onCancel,
 }: {
   /** 지금까지 멈춰 있던 시간(초) */
@@ -31,6 +32,8 @@ export function IdlePauseModal({
   busy: boolean;
   onResume: () => void;
   onFinish: () => void;
+  /** 있으면 `onFinish`가 카메라까지 연다 — 사진 없이 끝내는 길을 따로 둔다 */
+  onFinishWithoutPhoto?: () => void;
   /** 이번 운동 기록을 통째로 버린다. 확인창은 부모가 띄운다. */
   onCancel?: () => void;
 }) {
@@ -79,8 +82,18 @@ export function IdlePauseModal({
           disabled={busy}
           className="mt-2 h-12 w-full rounded-card border border-line bg-surface-2 text-sm font-bold disabled:opacity-60"
         >
-          {busy ? "처리 중…" : "운동 종료하고 기록"}
+          {busy ? "처리 중…" : onFinishWithoutPhoto ? "끝내고 사진 찍기" : "운동 종료하고 기록"}
         </button>
+        {onFinishWithoutPhoto && (
+          <button
+            type="button"
+            onClick={onFinishWithoutPhoto}
+            disabled={busy}
+            className="mt-2 h-11 w-full rounded-card text-[13px] font-bold text-muted disabled:opacity-60"
+          >
+            사진 없이 끝내기
+          </button>
+        )}
         {onCancel && (
           <button
             type="button"
