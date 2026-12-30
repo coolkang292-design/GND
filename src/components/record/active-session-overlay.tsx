@@ -1205,7 +1205,7 @@ function FinishWithPhoto({
           quiet ? "border border-line-strong text-text" : "bg-accent text-accent-ink active:bg-accent-press"
         }`}
       >
-        <Icon name="camera" size={17} /> 끝내고 사진 찍기
+        <Icon name="camera" size={17} /> 끝내고 땀샷 찍기
       </button>
       <button
         type="button"

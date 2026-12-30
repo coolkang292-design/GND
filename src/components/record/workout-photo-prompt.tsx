@@ -96,13 +96,13 @@ export function WorkoutPhotoPrompt({
     done: "오늘을 남겼어요",
   }[state];
   const line = {
-    idle: required ? "사진을 올려야 챌린지에 더해져요" : "땀 식기 전에 한 장 남겨요",
+    idle: required ? "사진을 올려야 챌린지에 더해져요" : "땀 식기 전, 지금이 제일 섹시해요",
     uploading: "잠깐이면 돼요",
     failed: "사진은 그대로 있어요. 다시 눌러 주세요",
     done: "",
   }[state];
   const shutter = {
-    idle: { label: "사진 찍기", icon: "camera" as const },
+    idle: { label: "땀샷 찍기", icon: "camera" as const },
     uploading: { label: "올리는 중", icon: "camera" as const },
     failed: { label: "다시 시도", icon: "repeat" as const },
     done: { label: "완료", icon: "check" as const },

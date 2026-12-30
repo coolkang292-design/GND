@@ -14,7 +14,7 @@ describe("안 한 세트가 남았을 때 묻기", () => {
     fireEvent.click(screen.getByRole("button", { name: "계속 운동하기" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "끝내고 사진 찍기" }));
+    fireEvent.click(screen.getByRole("button", { name: "끝내고 땀샷 찍기" }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 

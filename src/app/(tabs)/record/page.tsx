@@ -6694,7 +6694,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                   disabled={busy || loadingExerciseKey !== null}
                   className="h-12 flex-1 rounded-card bg-good text-sm font-extrabold text-white disabled:opacity-60"
                 >
-                  {busy ? "처리 중…" : finishSaveError ? "다시 저장" : finishWithPhoto ? "끝내고 사진 찍기" : "운동 종료"}
+                  {busy ? "처리 중…" : finishSaveError ? "다시 저장" : finishWithPhoto ? "끝내고 땀샷 찍기" : "운동 종료"}
                 </button>
               )}
             </div>

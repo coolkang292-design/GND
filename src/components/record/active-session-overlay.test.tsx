@@ -1347,7 +1347,7 @@ describe("ActiveSessionOverlay — 완료 화면 (B안)", () => {
     fireEvent.click(screen.getByRole("button", { name: "사진 없이 끝내기" }));
     expect(onFinishWithoutPhoto).toHaveBeenCalledTimes(1);
     expect(onFinish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "끝내고 사진 찍기" }));
+    fireEvent.click(screen.getByRole("button", { name: "끝내고 땀샷 찍기" }));
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /^(운동 종료|지금 저장하기)$/ })).toBeNull();
   });

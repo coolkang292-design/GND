@@ -211,7 +211,7 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
     click(/뛰고 왔어요/);
     type("거리 km", "5.2");
     type("시간 분", "30");
-    click(/^저장하고 사진 찍기$/);
+    click(/^저장하고 땀샷 찍기$/);
     await screen.findByRole("dialog", { name: "사진 화면" });
   };
   const camera = () => document.querySelector("[data-finish-camera]") as HTMLInputElement;
@@ -231,7 +231,7 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
   it("저장을 누른 그 자리에서 카메라가 열리고, 찍은 사진이 사진 화면으로 간다", async () => {
     await fill();
     const open = vi.spyOn(camera(), "click");
-    click(/^저장하고 사진 찍기$/);
+    click(/^저장하고 땀샷 찍기$/);
     expect(open).toHaveBeenCalledTimes(1); // 저장을 기다리지 않는다
     shoot();
     expect(await screen.findByText("찍어 온 사진 run.jpg")).toBeTruthy();
@@ -247,7 +247,7 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
   it("저장에 실패해도 찍은 사진은 남고, 다시 저장하면 같이 간다", async () => {
     api.completeRun.mockRejectedValueOnce(new Error("network"));
     await fill();
-    click(/^저장하고 사진 찍기$/);
+    click(/^저장하고 땀샷 찍기$/);
     shoot();
     expect(await screen.findByAltText("올릴 사진")).toBeTruthy();
     click(/^저장하기$/);
