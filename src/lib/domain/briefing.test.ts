@@ -125,7 +125,7 @@ describe("buildBriefings — 평소 시작 30분 전", () => {
 });
 
 /** 3일 전 한 번 운동한 사람, 2026-07-18, 오늘 계획 있음 */
-const PLAN_DAY_BODY = `${questPraise(["2026-07-15"], "2026-07-18")} · 오늘 계획도 가볼까요`;
+const PLAN_DAY_BODY = `${questPraise({ dayKeys: ["2026-07-15"], todayKey: "2026-07-18" })} · 오늘 계획도 가볼까요`;
 
 describe("buildBriefings — 제목(스트릭 단계)", () => {
   /**

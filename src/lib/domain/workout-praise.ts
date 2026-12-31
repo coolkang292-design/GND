@@ -330,3 +330,30 @@ export function pickGainPraise(input: {
   }
   return null;
 }
+
+/**
+ * 해낸 운동을 한 마디로 — "레그프레스 280kg 외 4종목" · "러닝 5km" · "전신 인터벌 4분".
+ * 세트를 가장 많이 한 종목을 앞세운다(같으면 먼저 한 것). 기록이 없으면 null.
+ *
+ * ⚠️ 뒤에 조사(을/를·은/는)를 붙이지 마라 — 끝이 종목 이름·단위·숫자로 제각각이다.
+ */
+export function describeWorkout(
+  exercises: readonly PraiseExercise[],
+  intervalMinutes: number | null = null,
+): string | null {
+  const amounts = merge(exercises, (row) => row.name).flatMap((row) => {
+    const { top, reps, km, seconds } = totalsOf(row);
+    const amount =
+      row.exerciseType === "weight" && top > 0 ? kg(top)
+      : row.exerciseType === "cardio" && round(km) > 0 ? `${round(km)}km`
+      : row.exerciseType !== "cardio" && row.measure !== "time" && reps > 0 ? `${reps}회`
+      : seconds > 0 ? formatDurationAmount(seconds)
+      : null;
+    // 0km·0회만 남은 줄은 한 것이 아니다
+    return amount ? [{ text: `${short(row.name)} ${amount}`, sets: row.sets.length }] : [];
+  });
+  if (intervalMinutes !== null) amounts.push({ text: `전신 인터벌 ${intervalMinutes}분`, sets: 0 });
+  if (amounts.length === 0) return null;
+  const main = amounts.reduce((best, row) => (row.sets > best.sets ? row : best));
+  return amounts.length > 1 ? `${main.text} 외 ${amounts.length - 1}종목` : main.text;
+}

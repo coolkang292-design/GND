@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isIntervalBlockIndex } from "@/lib/domain/tabata";
-import { pickGainPraise, type PastExercise, type PraiseHistory, type PraiseSet } from "@/lib/domain/workout-praise";
+import { describeWorkout, pickGainPraise, type PastExercise, type PraiseHistory, type PraiseSet } from "@/lib/domain/workout-praise";
+import type { LastWorkout } from "@/lib/domain/quest-praise";
 import type { ExerciseType } from "@/lib/types";
 
 /**
@@ -98,10 +99,8 @@ function doneSets(rows: SetRow[] | null): PraiseSet[] {
     }));
 }
 
-/**
- * 이미 끝낸 운동 하나의 성과 칭찬 — 완료 화면이 맨 처음 보여 준 것과 같은 말. 성과가 없으면 null.
- */
-export async function loadGainPraise(
+/** 이미 끝낸 운동 하나 — 무엇을 했는지와(`describeWorkout`), 필요하면 성과 칭찬까지(`pickGainPraise`) */
+export async function loadLastWorkout(
   supabase: SupabaseClient,
   session: {
     userId: string;
@@ -109,7 +108,9 @@ export async function loadGainPraise(
     tabataMinutes: number | null;
     intervalStartIndex: number | null;
   },
-): Promise<string | null> {
+  /** 성과는 지난 기록까지 읽어야 해서, 쓸 때만 켠다 */
+  withGain: boolean,
+): Promise<LastWorkout> {
   const { data, error } = await supabase
     .from("workout_exercises")
     .select(
@@ -128,8 +129,9 @@ export async function loadGainPraise(
       sets: doneSets(row.workout_sets),
     }))
     .filter((exercise) => exercise.sets.length > 0);
-  if (exercises.length === 0) return null;
+  const what = describeWorkout(exercises, session.tabataMinutes);
+  if (!withGain || exercises.length === 0) return { what, gain: null };
   const names = [...new Set(exercises.map((exercise) => exercise.name))];
   const history = await getPraiseHistory(supabase, session.userId, names, session.sessionId);
-  return pickGainPraise({ sessionId: session.sessionId, exercises, history });
+  return { what, gain: pickGainPraise({ sessionId: session.sessionId, exercises, history }) };
 }

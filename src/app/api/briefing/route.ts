@@ -7,7 +7,7 @@ import {
 import { buildBriefings, type BriefingUser } from "@/lib/domain/briefing";
 import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { DAY_MS, dayKey } from "@/lib/domain/time";
-import { loadGainPraise } from "@/lib/praise-history";
+import { loadLastWorkout } from "@/lib/praise-history";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -197,7 +197,7 @@ export async function GET(req: Request) {
   }
 
   const [profilesRes, settingsRes] = await Promise.all([
-    admin.from("profiles").select("id, timezone, created_at"),
+    admin.from("profiles").select("id, nickname, timezone, created_at"),
     admin.from("notification_settings").select("user_id, morning_brief"),
   ]);
   const queryError = [profilesRes, settingsRes].find((r) => r.error)?.error;
@@ -303,6 +303,7 @@ export async function GET(req: Request) {
       const timezone = (p.timezone as string) || "Asia/Seoul";
       return {
         userId: p.id,
+        nickname: p.nickname as string | null,
         timezone,
         completedAts: completedAtsByUser.get(p.id) ?? [],
         startedAts: startedAtsByUser.get(p.id) ?? [],
@@ -322,10 +323,10 @@ export async function GET(req: Request) {
 
   const build = () => buildBriefings(users, completedAtsByUser, now, invocationHour);
   /*
-    어제 운동한 사람에게는 **완료 화면의 성과 칭찬**을 다시 건넨다 (2027-01-01 사용자 지시).
-    지난 기록을 사람마다 읽어야 해서, 먼저 이번에 받을 사람을 가린 뒤 그 사람 것만 읽는다.
+    **실제로 한 운동**으로 칭찬한다 (2027-01-01 사용자 지시). 운동 내용을 사람마다 읽어야 해서,
+    먼저 이번에 받을 사람을 가린 뒤 그 사람 것만 읽는다. 어제 운동했으면 성과까지 본다.
 
-    ⚠️ 못 읽어도 알림은 나간다 — 일반 칭찬(`questPraise`)으로 내려간다.
+    ⚠️ 못 읽어도 알림은 나간다 — 운동 이름 없이 날 수만으로 칭찬한다.
   */
   const dueIds = new Set(build().briefings.map((b) => b.userId));
   await Promise.all(
@@ -333,16 +334,19 @@ export async function GET(req: Request) {
       const last = lastSessionByUser.get(user.userId);
       if (!last || !dueIds.has(user.userId)) return;
       const yesterday = dayKey(new Date(now.getTime() - DAY_MS), user.timezone);
-      if (dayKey(new Date(last.completed_at), user.timezone) !== yesterday) return;
       try {
-        user.yesterdayGain = await loadGainPraise(admin, {
-          userId: user.userId,
-          sessionId: last.id,
-          tabataMinutes: last.tabata_minutes,
-          intervalStartIndex: last.interval_start_index,
-        });
+        user.lastWorkout = await loadLastWorkout(
+          admin,
+          {
+            userId: user.userId,
+            sessionId: last.id,
+            tabataMinutes: last.tabata_minutes,
+            intervalStartIndex: last.interval_start_index,
+          },
+          dayKey(new Date(last.completed_at), user.timezone) === yesterday,
+        );
       } catch (e) {
-        console.warn("[briefing] 성과 칭찬을 못 읽어 일반 칭찬으로 보낸다", e);
+        console.warn("[briefing] 마지막 운동을 못 읽어 날 수만으로 칭찬한다", e);
       }
     }),
   );

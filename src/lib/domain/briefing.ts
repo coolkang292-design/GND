@@ -19,7 +19,7 @@ import {
 } from "./notify-time";
 import { pickSuggestionKind } from "./workout-suggestion";
 import { QUEST_PUSH_TITLE, questPushCopy } from "./daily-quest";
-import { questPraise } from "./quest-praise";
+import { questPraise, type LastWorkout } from "./quest-praise";
 import type { StreakStage } from "./streak";
 
 export const DEFAULT_BRIEF_HOUR = 9;
@@ -47,8 +47,9 @@ export type BriefingUser = {
   isInTogetherChallenge?: boolean;
   /** 가장 최근 완료 세션이 인터벌이었나 */
   lastSessionWasInterval: boolean;
-  /** 마지막 운동의 성과 칭찬 (`loadGainPraise`). 어제 운동했을 때만 문구에 쓰인다. 없으면 일반 칭찬 */
-  yesterdayGain?: string | null;
+  nickname?: string | null;
+  /** 마지막으로 한 운동 (`loadLastWorkout`). 못 읽었으면 없음 — 날 수만으로 칭찬한다 */
+  lastWorkout?: LastWorkout | null;
 };
 
 export type Briefing = {
@@ -172,7 +173,8 @@ export function buildBriefings(
     const streak = currentStreak(keys, todayKey);
     // 제안이 있는 날은 "오늘의 퀘스트가 도착했어요"로 보낸다 (2026-11-06) — 누르면 기록 탭이
     // 열리고 운동 목록이 세팅돼 있다. 같은 말을 화면 카드(`dailyQuestCopy`)도 한다.
-    const copy = kind ? questPushCopy(kind, questPraise(keys, todayKey, u.yesterdayGain)) : null;
+    const praise = questPraise({ dayKeys: keys, todayKey, nickname: u.nickname, last: u.lastWorkout });
+    const copy = kind ? questPushCopy(kind, praise) : null;
 
     briefings.push({
       userId: u.userId,
@@ -214,7 +216,7 @@ export function buildBriefings(
         ? copy.body
         : stage === "today_done"
           ? dailyMessage({ stage, streak, todayKey })
-          : `${questPraise(keys, todayKey, u.yesterdayGain)} · 오늘 계획도 가볼까요`,
+          : `${praise} · 오늘 계획도 가볼까요`,
       // ⚠️ 유형이 달라져도 키는 그대로다 — 위 `Briefing.type` 주석 참조.
       dedupeKey: `morning_briefing:${u.userId}:${todayKey}`,
     });

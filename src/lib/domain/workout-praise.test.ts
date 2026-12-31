@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PRAISES } from "./workout-recap";
-import { pickGainPraise, pickPraises, type PastExercise, type PraiseExercise, type PraiseSet } from "./workout-praise";
+import { describeWorkout, pickGainPraise, pickPraises, type PastExercise, type PraiseExercise, type PraiseSet } from "./workout-praise";
 
 const TZ = "Asia/Seoul";
 const NOW = "2026-12-30"; // 수요일
@@ -195,4 +195,17 @@ describe("pickGainPraise — 다음 날 퀘스트 알림에 쓰는 성과 칭찬
     expect(gains).toHaveLength(3);
     expect(gains.join()).not.toContain("오늘");
   });
+});
+
+it("describeWorkout — 세트를 가장 많이 한 종목을 앞세우고, 안 한 것은 세지 않는다", () => {
+  const push = ex("푸시업", [{ reps: 10 }, { reps: 12 }], { exerciseType: "bodyweight", measure: "reps" });
+  const plank = ex("플랭크", [{ reps: 0, durationSec: 90 }], { exerciseType: "bodyweight", measure: "time" });
+  const none = ex("트레드밀", [{ reps: 0 }], { exerciseType: "cardio" });
+  expect(describeWorkout([run(5, 1800), none])).toBe("러닝 5km");
+  expect(describeWorkout([squat(80), push, plank])).toBe("푸시업 22회 외 2종목");
+  expect(describeWorkout([plank])).toBe("플랭크 1분 30초");
+  expect(describeWorkout([], 4)).toBe("전신 인터벌 4분");
+  expect(describeWorkout([squat(80)], 8)).toBe("스쿼트 80kg 외 1종목");
+  expect(describeWorkout([none])).toBeNull();
+  expect(describeWorkout([])).toBeNull();
 });
