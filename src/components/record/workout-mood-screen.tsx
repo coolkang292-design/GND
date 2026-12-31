@@ -221,7 +221,7 @@ export function WorkoutMoodScreen({
               tabIndex={-1}
               className="text-[46px] leading-[1.08] font-black tracking-[-0.045em] break-keep outline-none"
             >
-              오늘 어땠어요?
+              오늘 땀맛, 어땠어요?
             </h1>
             <p aria-live="polite" className="[&:not(:empty)]:mt-2 text-[14px] font-bold break-keep text-accent">
               {photoLine}

@@ -731,7 +731,7 @@ export function ActiveSessionOverlay({
                 </p>
               ) : (
                 <p className="mt-1 text-[15px] font-extrabold text-good">
-                  이 종목은 다 했어요
+                  이 종목, 제대로 끝냈어요
                 </p>
               )}
               <p className="mt-1 text-[11.5px] font-bold text-muted">
@@ -1235,7 +1235,7 @@ function FinishWithPhoto({
           quiet ? "border border-line-strong text-text" : "bg-accent text-accent-ink active:bg-accent-press"
         }`}
       >
-        <Icon name="camera" size={17} /> 끝내고 땀샷 찍기
+        <Icon name="camera" size={17} /> 끝내고 땀샷 인증
       </button>
       <button
         type="button"

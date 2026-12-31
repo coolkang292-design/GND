@@ -44,7 +44,7 @@ describe("운동 완료 직후 사진 화면", () => {
     show();
     expect(screen.getByRole("heading", { name: "32분, 해냈어요" })).toBeTruthy();
     expect(click).not.toHaveBeenCalled();
-    fireEvent.click(button("땀샷 찍기"));
+    fireEvent.click(button("땀샷 인증"));
     expect(click).toHaveBeenCalledTimes(1);
     expect((click.mock.instances[0] as unknown as HTMLInputElement).hasAttribute("capture")).toBe(true);
     click.mockRestore();

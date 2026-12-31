@@ -53,7 +53,7 @@ export function FinishConfirm({
           className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-card bg-accent text-[16px] font-extrabold text-accent-ink active:bg-accent-press"
         >
           {withPhoto && <Icon name="camera" size={19} />}
-          {withPhoto ? "끝내고 땀샷 찍기" : "이대로 끝내기"}
+          {withPhoto ? "끝내고 땀샷 인증" : "이대로 끝내기"}
         </button>
         <button
           ref={keepRef}

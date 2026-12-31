@@ -173,7 +173,7 @@ export function WorkoutPhotoPrompt({
     done: personal ? praiseLine : "",
   }[state];
   const shutter = {
-    idle: { label: "땀샷 찍기", icon: "camera" as const },
+    idle: { label: "땀샷 인증", icon: "camera" as const },
     uploading: { label: "올리는 중", icon: "camera" as const },
     failed: { label: "다시 시도", icon: "repeat" as const },
     done: { label: "완료", icon: "check" as const },

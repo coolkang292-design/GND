@@ -38,9 +38,9 @@ describe("WorkoutMoodScreen", () => {
     expect(screen.getByRole("heading").textContent).toBe("오뎅님,사실1");
     expect(screen.getByText("행동1")).toBeTruthy();
     expect(screen.getByText("사실2")).toBeTruthy();
-    expect(screen.queryByText("오늘 어땠어요?")).toBeNull();
+    expect(screen.queryByText("오늘 땀맛, 어땠어요?")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "오늘 기분만 남기기" }));
-    expect(document.activeElement?.textContent).toBe("오늘 어땠어요?");
+    expect(document.activeElement?.textContent).toBe("오늘 땀맛, 어땠어요?");
     expect(screen.queryByText("사실1")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);
   });
@@ -61,14 +61,14 @@ describe("WorkoutMoodScreen", () => {
       expect(screen.getByText("사실1")).toBeTruthy();
       fireEvent.change(camera, { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
       expect(upload).toHaveBeenCalledWith("just-now"); // 한마디가 붙는 s1이 아니다
-      expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
+      expect(screen.getByText("오늘 땀맛, 어땠어요?")).toBeTruthy();
       expect(screen.getByText("땀샷 올리는 중…")).toBeTruthy();
     });
 
     it("사진 없이도 기분을 고를 수 있다", () => {
       open(null, praise, photo);
       fireEvent.click(screen.getByRole("button", { name: "오늘 기분만 남기기" }));
-      expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
+      expect(screen.getByText("오늘 땀맛, 어땠어요?")).toBeTruthy();
       expect(upload).not.toHaveBeenCalled();
     });
   });
@@ -84,7 +84,7 @@ describe("WorkoutMoodScreen", () => {
 
   it("칭찬이 없으면 바로 기분을 고른다", () => {
     open(null, { nickname: "오뎅", praises: [] });
-    expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
+    expect(screen.getByText("오늘 땀맛, 어땠어요?")).toBeTruthy();
   });
 
   it("기분을 한 번 누르면 저장하고 저절로 넘어간다", async () => {

@@ -1299,7 +1299,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       void handleFinish();
       return;
     }
-    showToast("휴식 끝! 다음 세트 시작 💪");
+    showToast("숨 돌렸죠? 다음 세트 갑니다 🔥");
   });
 
   // ── 무동작 감지 (설계 2026-08-01) ────────────────────────────────
@@ -4515,7 +4515,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       }));
       setMinimized(false); // 시작하면 큰 팝업으로 전환한다 (설계 ②)
       setFocusPos({ exerciseIndex: 0, setIndex: 0 });
-      showToast("운동 시작! 💪");
+      showToast("좋아요, 달궈 봅시다 🔥");
     } catch (e) {
       showToast(errorMessage(e));
     } finally {
@@ -6295,7 +6295,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
               (운동 완료 상태에선 아무 말도 안 해서 카드와 모순되지 않는다) */}
           {showTodayCard ? null : (
             <p className="mt-0.5 text-[13px] text-muted">
-              {active ? "운동 중" : "오늘의 운동을 준비하세요"}
+              {active ? "운동 중" : "오늘은 어디를 불태울까요?"}
             </p>
           )}
         </div>
@@ -6865,7 +6865,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                   disabled={busy || loadingExerciseKey !== null}
                   className="h-12 flex-1 rounded-card bg-good text-sm font-extrabold text-white disabled:opacity-60"
                 >
-                  {busy ? "처리 중…" : finishSaveError ? "다시 저장" : finishWithPhoto ? "끝내고 땀샷 찍기" : "운동 종료"}
+                  {busy ? "처리 중…" : finishSaveError ? "다시 저장" : finishWithPhoto ? "끝내고 땀샷 인증" : "운동 종료"}
                 </button>
               )}
             </div>

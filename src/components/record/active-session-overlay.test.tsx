@@ -1368,7 +1368,7 @@ describe("ActiveSessionOverlay — 완료 화면 (B안)", () => {
     fireEvent.click(screen.getByRole("button", { name: "사진 없이 끝내기" }));
     expect(onFinishWithoutPhoto).toHaveBeenCalledTimes(1);
     expect(onFinish).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "끝내고 땀샷 찍기" }));
+    fireEvent.click(screen.getByRole("button", { name: "끝내고 땀샷 인증" }));
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: /^(운동 종료|지금 저장하기)$/ })).toBeNull();
   });
@@ -1460,7 +1460,7 @@ describe("진행률·세트 남음 표시 (2026-08-07, 사용자 목업)", () =>
     // `0 세트 남음`을 34px로 띄우면 남은 게 있다는 뜻으로 읽힌다.
     renderRest({ setProgress: { done: 4, total: 4, remaining: 0 } });
 
-    expect(screen.getByText("이 종목은 다 했어요")).toBeTruthy();
+    expect(screen.getByText("이 종목, 제대로 끝냈어요")).toBeTruthy();
     expect(screen.queryByText("세트 남음")).toBeNull();
   });
 

@@ -82,7 +82,7 @@ export function IdlePauseModal({
           disabled={busy}
           className="mt-2 h-12 w-full rounded-card border border-line bg-surface-2 text-sm font-bold disabled:opacity-60"
         >
-          {busy ? "처리 중…" : onFinishWithoutPhoto ? "끝내고 땀샷 찍기" : "운동 종료하고 기록"}
+          {busy ? "처리 중…" : onFinishWithoutPhoto ? "끝내고 땀샷 인증" : "운동 종료하고 기록"}
         </button>
         {onFinishWithoutPhoto && (
           <button

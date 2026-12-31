@@ -792,7 +792,7 @@ function RunForm({
           )}
           {asking === null && (
             <PrimaryButton onClick={() => submit({}, "camera")} disabled={busy}>
-              {busy ? "저장하는 중…" : opensCamera ? "저장하고 땀샷 찍기" : "저장하기"}
+              {busy ? "저장하는 중…" : opensCamera ? "저장하고 땀샷 인증" : "저장하기"}
             </PrimaryButton>
           )}
           {asking === null && opensCamera && !busy && (
