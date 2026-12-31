@@ -7,6 +7,8 @@
  *  3. 남과 비교하지 않고, 쉰 날을 탓하지 않는다.
  *  4. **스스로 해냈다**고 돌려준다. "잘했으니 오늘도 해야죠" 같은 압박으로 끝내지 않는다.
  *  5. 유머는 **소파·핑계를** 놀린다. 쉰 사람이나 못 한 날을 놀리지 않는다 (2027-01-01 사용자 지시).
+ *  6. **GND 말투 = 느슨하지 않다** (2027-01-01 사용자 지시). 트렌디하게: 짧게 끊고, 사실 먼저, 여유 있게 한마디. 금방 낡는 유행어(밈)는 쓰지 않는다.
+ *     28자 이내. 느낌표(!)·"~하셨네요" 같은 늘어지는 말을 쓰지 않는다.
  *
  * ⚠️ 숫자는 사실만. 기록이 없는 사람에게는 운동을 칭찬하지 않는다(거짓 금지).
  */
@@ -27,8 +29,8 @@ export function questPraise(dayKeys: string[], todayKey: string): string {
   if (gap === null) {
     return pickByDay(
       [
-        "제일 무거운 건 덤벨이 아니라 첫 마음인데, 그걸 드셨네요",
-        "소파가 서운해하겠어요. 시작할 마음을 먹으셨잖아요",
+        "시작할 마음, 이미 장착 완료",
+        "핑계는 로그아웃. 첫 마음은 로그인",
       ],
       todayKey,
     );
@@ -38,8 +40,8 @@ export function questPraise(dayKeys: string[], todayKey: string): string {
   if (gap >= 7) {
     return pickByDay(
       [
-        `${total}일을 해낸 몸이에요. 근육도 주인 얼굴은 기억한대요`,
-        `땀 흘린 ${total}일은 환불도 반품도 안 돼요. 전부 내 거예요`,
+        `${total}일 해낸 사람. 클래스는 그대로`,
+        `땀 흘린 ${total}일. 환불 불가, 전부 내 것`,
       ],
       todayKey,
     );
@@ -48,19 +50,19 @@ export function questPraise(dayKeys: string[], todayKey: string): string {
   const week = daysInLastWeek(dayKeys, todayKey);
   if (week >= 2) {
     const streak = currentStreak(dayKeys, todayKey);
-    const variants = [`최근 7일, 핑계 상대로 ${week}승! 직접 따낸 승리예요`];
-    // 이틀 한 사람에게 "얼굴 잊겠어요"는 비꼬는 말로 들린다
-    if (week >= 3) variants.push(`7일 중 ${week}일 출석! 소파가 얼굴 잊겠어요`);
+    const variants = [`최근 7일, 핑계 상대로 ${week}승. 폼 좋네요`];
+    // 이틀 한 사람에게 "취향이 운동"은 비꼬는 말로 들린다
+    if (week >= 3) variants.push(`7일 중 ${week}일 출석. 이쯤 되면 취향이 운동`);
     // 사흘을 넘겨 이어 온 사람에게만 '작심삼일을 이겼다'가 사실이다
-    if (streak >= 4) variants.push(`작심삼일이 뭐였죠? 벌써 ${streak}번째 이어 오셨어요`);
+    if (streak >= 4) variants.push(`작심삼일은 스킵. 벌써 ${streak}번째`);
     return pickByDay(variants, todayKey);
   }
 
   const when = gap === 1 ? "어제" : `${gap}일 전`;
   return pickByDay(
     [
-      `${when} 소파의 유혹을 뿌리치고 끝까지 해내셨어요`,
-      `${when}의 나, 좀 멋있었어요. 핑계 대신 운동을 골랐거든요`,
+      `${when}, 소파 말고 땀. 그 선택, 힙했어요`,
+      `${when} 운동, 끝까지 완료. 이런 게 멋이죠`,
     ],
     todayKey,
   );

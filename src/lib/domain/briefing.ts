@@ -212,7 +212,7 @@ export function buildBriefings(
         ? copy.body
         : stage === "today_done"
           ? dailyMessage({ stage, streak, todayKey })
-          : `${questPraise(keys, todayKey)} · 오늘 계획한 운동이 기다리고 있어요`,
+          : `${questPraise(keys, todayKey)} · 오늘 계획도 가볼까요`,
       // ⚠️ 유형이 달라져도 키는 그대로다 — 위 `Briefing.type` 주석 참조.
       dedupeKey: `morning_briefing:${u.userId}:${todayKey}`,
     });

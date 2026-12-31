@@ -21,7 +21,7 @@ describe("questPraise — 실제로 한 일만 칭찬한다", () => {
     expect(new Set(lines).size).toBeGreaterThan(1);
   });
 
-  it("이틀뿐이면 '얼굴 잊겠어요'라고 비꼬지 않는다", () => {
+  it("이틀뿐이면 '취향이 운동'이라고 비꼬지 않는다", () => {
     for (const line of month([1, 3])) expect(line).toContain("2승");
   });
 
@@ -33,6 +33,15 @@ describe("questPraise — 실제로 한 일만 칭찬한다", () => {
   it("한 번 — 언제였는지 말한다", () => {
     for (const line of month([1])) expect(line).toMatch(/^어제/);
     for (const line of month([5])) expect(line).toMatch(/^5일 전/);
+  });
+
+  it("짧고 단단하다 — 28자 이내, 느낌표 없음", () => {
+    for (const gaps of [[], [1], [6], [1, 2], [1, 2, 3, 4, 5, 6, 7], Array.from({ length: 120 }, (_, i) => i + 8)]) {
+      for (const line of month(gaps)) {
+        expect(line.length).toBeLessThanOrEqual(28);
+        expect(line).not.toContain("!");
+      }
+    }
   });
 
   it("오래 쉬었으면 쉰 날을 세지 않고 쌓은 날을 말한다", () => {
