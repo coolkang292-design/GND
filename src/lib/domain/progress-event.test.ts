@@ -102,6 +102,11 @@ describe("notificationProgressKind — 알림함이 진화와 레벨업을 가�
     expect(notificationProgressKind({ type: "level_up", title: "⬆️ 낭만송곳니님이 레벨업!" })).toBe("level_up");
   });
 
+  it("챌린지 이름에 '진화'가 있어도 레벨업은 레벨업이다 (0176)", () => {
+    expect(notificationProgressKind({ type: "level_up", title: "⬆️ 진화 챌린지에서 민수님이 레벨업!" })).toBe("level_up");
+    expect(notificationProgressKind({ type: "level_up", title: "🎉 진화 챌린지에서 민수님이 진화했어요!" })).toBe("evolution");
+  });
+
   it("다른 유형은 제목에 '진화'가 있어도 null이다 (부정 확인)", () => {
     expect(notificationProgressKind({ type: "badge_earned", title: "진화 배지" })).toBeNull();
     expect(notificationProgressKind({ type: "record_beaten", title: "기록 갱신" })).toBeNull();

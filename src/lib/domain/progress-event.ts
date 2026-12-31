@@ -72,11 +72,12 @@ export function progressBadgeText(e: ProgressEvent): { accent: string; rest: str
 
 /**
  * 알림함 줄이 진화·레벨업인지 — `notifications`에는 이벤트 값이 없어서 유형(`level_up`)과 제목으로 가른다.
- * `notify_progress`가 진화 제목에만 "진화했어요"를 쓴다. 다른 유형은 제목에 뭐가 있어도 null이다.
+ * `notify_progress`가 진화 제목에만 "진화했어요"를 쓴다. ⚠️ 문장 **끝**만 본다 — 0176부터 제목에
+ * 챌린지 이름이 들어가서, 이름에 "진화"가 있으면 레벨업이 진화로 둔갑한다. 다른 유형은 제목에 뭐가 있어도 null이다.
  */
 export function notificationProgressKind(n: { type: string; title: string | null }): ProgressEventKind | null {
   if (n.type !== "level_up") return null;
-  return (n.title ?? "").includes("진화") ? "evolution" : "level_up";
+  return /진화했어요!?$/.test(n.title ?? "") ? "evolution" : "level_up";
 }
 
 /** 제목 앞의 이모지·공백을 뗀다 — 알림함은 이모지를 아이콘 칸에 따로 그린다 (저장된 제목은 푸시용이라 그대로 둔다) */
