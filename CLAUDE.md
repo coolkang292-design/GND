@@ -458,7 +458,7 @@ pnpm verify:regression --only rls-test --record   # 측정값으로 기준선 �
 스크립트가 끝나면 그 계정은 지워져서 **나중에 조사하면 흔적도 없다** — 진짜 회귀로
 착각하기 딱 좋다. 순차로 돌려라.
 
-⚠️ `tier: fixture`가 3종이다(`peek-reset-check` · `cross-user-abuse-check` ·
+⚠️ `tier: fixture`가 2종이다(`cross-user-abuse-check` ·
 `block-report-goal-check`) — 먼저
 `node scripts/dev-fixture.mjs create && node scripts/dev-fixture.mjs challenge`.
 

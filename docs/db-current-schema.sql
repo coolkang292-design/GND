@@ -3889,63 +3889,9 @@ CREATE OR REPLACE FUNCTION public.notify_challenge_peek_unlock(p_user_id uuid)
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare
-  v_today     date := (now() at time zone 'Asia/Seoul')::date;
-  v_challenge uuid;
-  v_last_use  date;
-  v_consec    int := 0;
-  v_day       date;
 begin
-  -- 참가 중인 active 챌린지가 있을 때만 의미가 있다.
-  select c.id into v_challenge
-  from challenge_participants cp
-  join challenges c on c.id = cp.challenge_id
-  where cp.user_id = p_user_id and c.status = 'active'
-  order by c.created_at desc
-  limit 1;
-
-  if v_challenge is null then return; end if;
-
-  -- 이 챌린지에서 마지막으로 **쓴** 날. 없으면 null.
-  select max(pick_date) into v_last_use
-  from challenge_peek_picks
-  where viewer_id = p_user_id and challenge_id = v_challenge;
-
-  -- 오늘 쓴 것은 카운터를 끊지 않는다 (오늘 창은 유지된다).
-  if v_last_use = v_today then
-    v_last_use := null;
-  end if;
-
-  -- 오늘부터 뒤로 연속 운동일을 센다. 마지막으로 쓴 날에 닿으면 멈춘다 —
-  -- 그날과 그 이전은 이미 보상으로 바뀐 날들이라 이번 블록에 안 쳐 준다.
-  --
-  -- ⚠️ current_streak_days를 쓰지 마라. 그건 "간격 5일 미만이면 이어짐"이라
-  --    빈 날이 있어도 이어진 것으로 센다. 열람 조건은 **엄밀 연속**이다.
-  for i in 0..364 loop
-    v_day := v_today - i;
-    exit when v_last_use is not null and v_day <= v_last_use;
-    exit when not exists (
-      select 1 from workout_sessions w
-      where w.user_id = p_user_id
-        and w.status = 'completed'
-        and w.deleted_at is null
-        and w.completed_at is not null
-        and (w.completed_at at time zone 'Asia/Seoul')::date = v_day
-    );
-    v_consec := v_consec + 1;
-  end loop;
-
-  if v_consec < 5 then return; end if;
-
-  -- dedupe_key로 하루 1건만. 열람창 자체가 KST 하루에 하나뿐이다.
-  insert into notifications (user_id, type, reference_id, title, body, dedupe_key)
-  values (
-    p_user_id, 'challenge_peek_unlocked', v_challenge,
-    '🎟️ 챌린지 성과 열람 2시간 시작!',
-    '5일 연속 운동 달성! 지금부터 2시간 동안 챌린지 탭에서 참가자 한 명의 성과를 볼 수 있어요.',
-    'peek_unlock:' || p_user_id::text || ':' || v_today::text
-  )
-  on conflict (dedupe_key) do nothing;
+  -- 2026-12-31: 성과 열람 기능을 없앴다. 아무 알림도 만들지 않는다.
+  return;
 end $function$;
 
 -- ── notify_reaction ──

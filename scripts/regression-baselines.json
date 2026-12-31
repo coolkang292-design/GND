@@ -213,14 +213,6 @@
       "core": false,
       "what": "XP 보너스 배수."
     },
-    "peek-reset-check": {
-      "assertions": 8,
-      "source": "measured",
-      "tier": "fixture",
-      "core": true,
-      "what": "열람권의 화면 규칙(viewing-pass.ts)과 서버 규칙(notify_challenge_peek_unlock)이 같은 답을 내는지 대조. 갈리면 '🎟️ 2시간 시작!' 푸시를 받고 들어갔더니 자물쇠가 걸린 막다른 길이 된다.",
-      "requires": "node scripts/dev-fixture.mjs create && node scripts/dev-fixture.mjs challenge"
-    },
     "admin-dashboard-check": {
       "assertions": 20,
       "source": "measured",
