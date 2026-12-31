@@ -71,7 +71,7 @@ export function HomeBattleLobby({ userId }: { userId: string }) {
           <span className="whitespace-nowrap font-mono text-[14px] font-black italic tracking-wide text-accent min-[360px]:text-[17px]">
             NEXT BATTLE
           </span>
-          <span className="break-keep text-[12px] leading-snug text-muted">다음 대결 상대를 불러오세요</span>
+          <span className="break-keep text-[12px] leading-snug text-muted">다음 상대, 누구로 할까요?</span>
           <span className="mt-0.5 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-[12px] font-extrabold text-accent-ink">
             친구 불러오기 ›
           </span>

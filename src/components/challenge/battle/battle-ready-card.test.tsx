@@ -96,7 +96,7 @@ describe("BattleReadyCard", () => {
   it("혼자면 가짜 상대 없이 빈 자리 + 친구 초대 버튼", () => {
     const { onInvite } = renderCard({ members: [p("me", "헬스장주주")] });
     expect(screen.queryByTestId("battle-fighter-right")).toBeNull();
-    expect(screen.getByTestId("battle-empty-slot").textContent).toContain("도전자를 기다리는 중");
+    expect(screen.getByTestId("battle-empty-slot").textContent).toContain("겁 없는 도전자를 기다리는 중");
     fireEvent.click(screen.getByRole("button", { name: "친구 초대하기" }));
     expect(onInvite).toHaveBeenCalledTimes(1);
   });

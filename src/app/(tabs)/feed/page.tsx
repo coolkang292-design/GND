@@ -419,9 +419,9 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
       )}
       {ready && items.length === 0 && (
         <section className="rounded-card border border-line bg-surface p-5 text-center shadow-card">
-          <p className="text-sm font-bold">아직 운동 기록이 없어요</p>
+          <p className="text-sm font-bold">피드가 아직 차가워요. 첫 땀으로 달궈 주세요</p>
           <p className="mt-1 text-xs text-muted">
-            첫 운동을 완료하면 여기에 나타나요
+            운동을 끝내면 여기에 나타나요
           </p>
           <p className="mt-1 text-xs text-muted">
             내 정보 › 크루에서 닉네임으로 크루를 추가하면 서로의 운동도 보여요.

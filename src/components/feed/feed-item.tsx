@@ -230,7 +230,7 @@ export function WorkoutSummary({
               href={`/record?copy=${item.sessionId}`}
               className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-card-sm border border-accent/50 bg-shade/30 text-[12.5px] font-extrabold text-accent"
             >
-              <Icon name="repeat" size={15} />이 운동 따라하기
+              <Icon name="repeat" size={15} />이 운동, 나도 하기
             </Link>
           )}
         </div>

@@ -56,7 +56,7 @@ describe("CrewList 레벨 표기", () => {
 
 describe("CrewList", () => {
   it("크루가 없고 요청도 없으면 빈 상태 안내를 낸다", () => {
-    expect(render([], [])).toContain("아직 크루가 없어요");
+    expect(render([], [])).toContain("같이 땀낼 크루, 아직 비어 있어요");
   });
 
   it("받은 요청이 있으면 수락·거절이 보인다", () => {
@@ -74,7 +74,7 @@ describe("CrewList", () => {
   });
 
   it("크루가 있으면 빈 상태 문구는 사라진다", () => {
-    expect(render([member], [])).not.toContain("아직 크루가 없어요");
+    expect(render([member], [])).not.toContain("같이 땀낼 크루, 아직 비어 있어요");
   });
 
   it("크루 수를 제목에 낸다", () => {

@@ -136,7 +136,7 @@ export function RankingScreen({
             ) : (
               <>
                 <p className="mt-1 text-[12.5px] text-muted" data-testid="gap-message">
-                  <b className="text-text">{gap!.headline}</b> 이번 주에도 화이팅해요!
+                  <b className="text-text">{gap!.headline}</b> 이번 주도 한판 붙어 볼까요?
                 </p>
                 <div className="mt-3">
                   <MetricRankingList

@@ -75,7 +75,7 @@ export function BattleLobbyCard({
       <div className="relative">
         <p className="text-center text-[10.5px] font-extrabold tracking-[0.2em] text-muted">GND CHALLENGE</p>
         <h2 className="text-center font-mono text-[24px] font-black italic tracking-wide text-accent">NEXT BATTLE</h2>
-        <p className="text-center text-[11.5px] text-muted">다음 대결 상대를 불러오세요</p>
+        <p className="text-center text-[11.5px] text-muted">다음 상대, 누구로 할까요?</p>
 
         <div className="mt-2 flex items-stretch gap-1">
           <LobbyMe userId={userId} nickname={myNickname} avatarUrl={myAvatarUrl} />

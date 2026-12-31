@@ -408,7 +408,7 @@ describe("ChallengePage 목록", () => {
     expect(screen.getByRole("button", { name: "만들기" })).toBeTruthy();
     // 둘러보기 탭으로 가면 예전처럼 빈 모집 안내와 만들기 버튼이 있다
     fireEvent.click(screen.getByRole("tab", { name: "둘러보기" }));
-    expect(await screen.findByText("지금은 모집 중인 챌린지가 없어요")).toBeTruthy();
+    expect(await screen.findByText("모집 중인 챌린지가 없어요. 첫 판, 직접 열어 볼까요?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "챌린지 만들기" })).toBeTruthy();
   });
 

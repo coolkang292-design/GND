@@ -3445,6 +3445,15 @@ function WorkoutScreen({ userId }: { userId: string }) {
     const restAllowed = shouldRestAfterCompletion({
       pendingSetCountAfter: pendingAfter,
     });
+    // 끝낸 순간 초점이 다음 종목으로 넘어가 휴식 카드의 "제대로 끝냈어요"는 안 보인다 (2026-12-31).
+    // 전부 끝낸 날은 축하 화면이 말하므로 할 종목이 남았을 때만 띄운다.
+    if (
+      willDone &&
+      pendingAfter > 0 &&
+      ex.sets.every((other, index) => index === si || other.done)
+    ) {
+      showToast("이 종목, 제대로 끝냈어요 🔥");
+    }
 
     if (restPlan.timerAction === "start" && restAllowed) {
       // 종목별 휴식 (계획 2026-08-12) — 처방이 있으면 그것이 전역 설정을 이긴다.

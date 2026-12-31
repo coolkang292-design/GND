@@ -875,11 +875,11 @@ describe("FeedItemCard — 따라하기 버튼", () => {
   }
 
   it("접혀 있으면 안 보인다 — 사진 카드", () => {
-    expect(html(PHOTO2, false)).not.toContain("이 운동 따라하기");
+    expect(html(PHOTO2, false)).not.toContain("이 운동, 나도 하기");
   });
 
   it("접혀 있으면 안 보인다 — 요약 카드", () => {
-    expect(html(null, false)).not.toContain("이 운동 따라하기");
+    expect(html(null, false)).not.toContain("이 운동, 나도 하기");
   });
 
   it("상세를 펼치면 보인다", () => {
@@ -890,9 +890,9 @@ describe("FeedItemCard — 따라하기 버튼", () => {
         onProfileClick={() => {}}
       />,
     );
-    expect(screen.queryByText(/이 운동 따라하기/)).toBeNull();
+    expect(screen.queryByText(/이 운동, 나도 하기/)).toBeNull();
     fireEvent.click(screen.getByLabelText(/운동 상세/));
-    expect(screen.getByText(/이 운동 따라하기/)).toBeTruthy();
+    expect(screen.getByText(/이 운동, 나도 하기/)).toBeTruthy();
   });
 
   /**
@@ -908,7 +908,7 @@ describe("FeedItemCard — 따라하기 버튼", () => {
     // 세트 상세는 열렸는데 따라하기만 없어야 한다
     expect(screen.getByLabelText(/운동 상세/).getAttribute("aria-expanded")).toBe("true");
     expect(screen.queryByText("60kg 8회")).toBeNull();
-    expect(screen.queryByText(/이 운동 따라하기/)).toBeNull();
+    expect(screen.queryByText(/이 운동, 나도 하기/)).toBeNull();
   });
 });
 

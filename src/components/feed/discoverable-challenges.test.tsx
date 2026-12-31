@@ -105,7 +105,7 @@ describe("DiscoverableChallenges", () => {
     mocks.getDiscoverableChallenges.mockResolvedValue([]);
     render(<DiscoverableChallenges />);
     expect(
-      await screen.findByText("지금은 모집 중인 챌린지가 없어요"),
+      await screen.findByText("모집 중인 챌린지가 없어요. 첫 판, 직접 열어 볼까요?"),
     ).toBeTruthy();
     expect(screen.getByText(/피드에서 참가자 구하기/)).toBeTruthy();
   });

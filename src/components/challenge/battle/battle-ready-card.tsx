@@ -224,7 +224,7 @@ export function BattleReadyCard({
                 <span className="mb-1 grid h-20 w-20 place-items-center rounded-full border-2 border-dashed border-line text-[28px] text-faint">
                   ?
                 </span>
-                <span className="break-keep text-center text-[12px] font-bold text-muted">도전자를 기다리는 중</span>
+                <span className="text-balance break-keep text-center text-[12px] font-bold text-muted">겁 없는 도전자를 기다리는 중</span>
                 {canInvite && (
                   <button
                     type="button"

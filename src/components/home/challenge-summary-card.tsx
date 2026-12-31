@@ -6,7 +6,6 @@ import { HomeBattleLobby } from "@/components/home/home-battle-lobby";
 import { challengeDayProgress, needsBattleLobby } from "@/lib/domain/my-challenges";
 import { challengeDday } from "@/lib/domain/challenge-time";
 import { pickPrimaryRow } from "@/lib/domain/challenge-room";
-import { KING_DAYS } from "@/lib/domain/viewing-pass";
 import { dayKey } from "@/lib/domain/time";
 import type { MyChallenge, MyChallengeScore } from "@/lib/challenge";
 
@@ -97,8 +96,7 @@ export function ChallengeSummaryCard({
 
        ⚠️⚠️ **진행 중에는 순위를 그리지 않는다** (사용자 확정 2026-10-05 "진행 중
        챌린지는 내 목표·활동을 표시하고, TOP 3는 종료 후"). 시안의 `#3 · 12명 중 ·
-       1위까지 2회`는 진행 중 참가자 공개 순위라서 쓰지 않는다 — 기존 조건부 공개
-       (`KING_DAYS`일 연속 시 성과 공개)를 그대로 지킨다.
+       1위까지 2회`는 진행 중 참가자 공개 순위라서 쓰지 않는다.
 
        ⚠️ 숫자 둘은 `scoreParticipant`가 준 값 그대로다(챌린지 탭과 같은 함수).
        조회 전에는 `—`다 — 0%로 채우면 실패한 성적처럼 읽힌다. */
@@ -140,13 +138,6 @@ export function ChallengeSummaryCard({
               </div>
             </div>
             <div className="mt-2 flex items-center gap-3 text-[11px] text-muted">
-              {/* ⚠️ `5`를 손으로 적지 마라 — `KING_DAYS`에서 온다 */}
-              {!together && (
-                <span className="flex min-w-0 items-center gap-1 truncate">
-                  <Icon name="lock" size={13} />
-                  {KING_DAYS}일 연속 시 성과 공개
-                </span>
-              )}
               <span className="flex flex-none items-center gap-1 font-bold text-text">
                 <Icon name="calendar" size={13} className="text-muted" />
                 {dday < 0 ? "종료" : `D-${dday}`}

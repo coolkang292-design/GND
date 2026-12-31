@@ -72,7 +72,7 @@ export function CrewList({
         </h2>
         {members.length === 0 ? (
           <p className="rounded-card border border-dashed border-line px-3.5 py-6 text-center text-[13px] text-muted">
-            아직 크루가 없어요.
+            같이 땀낼 크루, 아직 비어 있어요.
             <br />
             닉네임으로 크루를 찾아보세요 🔍
           </p>

@@ -330,7 +330,7 @@ export function FriendBoardBody({
           사라지고 각 행의 콕이 금색으로 열린다. */}
       {status === "ready" && !iWorkedOut && pokeable > 0 && (
         <p className="mt-1 px-0.5 text-[11px] text-muted">
-          오늘 운동을 마치면 크루를 콕 찌를 수 있어요
+          내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요
         </p>
       )}
 
@@ -348,7 +348,7 @@ export function FriendBoardBody({
 
       {empty && (
         <p className="mt-2.5 rounded-card border border-line bg-surface px-3 py-3 text-xs text-muted">
-          아직 크루가 없어요
+          같이 땀낼 크루, 아직 비어 있어요
         </p>
       )}
 

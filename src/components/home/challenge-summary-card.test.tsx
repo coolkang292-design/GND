@@ -206,9 +206,9 @@ describe("ChallengeSummaryCard — 진행률·종합점수", () => {
     expect(screen.getByText(/D-15/)).toBeTruthy();
   });
 
-  it("잠금 안내는 열람권 규칙의 실제 일수를 쓴다", () => {
+  it("없앤 성과 열람 약속을 하지 않는다 (2026-12-31)", () => {
     renderCard([challengeOf()], SCORE);
-    expect(screen.getByText(/5일 연속 시 성과 공개/)).toBeTruthy();
+    expect(screen.queryByText(/성과 공개/)).toBeNull();
   });
 });
 

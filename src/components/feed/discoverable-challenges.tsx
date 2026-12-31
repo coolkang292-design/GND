@@ -302,7 +302,7 @@ export function DiscoverableChallengeList({
   if (items.length === 0 && !error) {
     return (
       <section className="rounded-card border border-line bg-surface p-5 text-center shadow-card">
-        <p className="text-sm font-bold">지금은 모집 중인 챌린지가 없어요</p>
+        <p className="text-sm font-bold">모집 중인 챌린지가 없어요. 첫 판, 직접 열어 볼까요?</p>
         {/* 2026-09-18: 모집을 켜는 곳이 둘이 됐다 — 만들 때 `누구나 참여`, 만든 뒤
             챌린지 관리(⋯)의 `피드에서 참가자 구하기`. */}
         <p className="mt-1 text-xs text-muted">

@@ -465,7 +465,7 @@ describe("FriendBoardBody — 콕 찌르기", () => {
     const button = screen.getByLabelText("쉬는친구 찌르기") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(
-      screen.getByText("오늘 운동을 마치면 크루를 콕 찌를 수 있어요"),
+      screen.getByText("내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요"),
     ).toBeTruthy();
   });
 
@@ -474,7 +474,7 @@ describe("FriendBoardBody — 콕 찌르기", () => {
     const button = screen.getByLabelText("쉬는친구 찌르기") as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     expect(
-      screen.queryByText("오늘 운동을 마치면 크루를 콕 찌를 수 있어요"),
+      screen.queryByText("내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요"),
     ).toBeNull();
     fireEvent.click(button);
     expect(props.onPoke).toHaveBeenCalledTimes(1);
@@ -539,7 +539,7 @@ describe("FriendBoardBody — 조회 상태", () => {
 
   it("크루가 0명이면 크루 찾기로 보낸다", () => {
     renderBody([]);
-    expect(screen.getByText("아직 크루가 없어요")).toBeTruthy();
+    expect(screen.getByText("같이 땀낼 크루, 아직 비어 있어요")).toBeTruthy();
     expect(screen.getByText("크루 찾으러 가기 ›").getAttribute("href")).toBe(
       "/crew",
     );
@@ -547,7 +547,7 @@ describe("FriendBoardBody — 조회 상태", () => {
 
   it("조회 중에는 크루가 없다고 단정하지 않는다", () => {
     renderBody([], { status: "loading" });
-    expect(screen.queryByText("아직 크루가 없어요")).toBeNull();
+    expect(screen.queryByText("같이 땀낼 크루, 아직 비어 있어요")).toBeNull();
   });
 
   it("행 상한에 닿으면 숫자가 일부만 반영됐다고 말한다", () => {
