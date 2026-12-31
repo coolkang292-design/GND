@@ -97,6 +97,8 @@ export function GrowthHub() {
             supabase
               .from("workout_sessions")
               .select("completed_at")
+              // RLS는 크루가 공개한 기록도 돌려준다 — 빼면 크루의 운동일이 내 연속에 섞인다
+              .eq("user_id", userId)
               .eq("status", "completed")
               .is("deleted_at", null)
               .not("completed_at", "is", null),
