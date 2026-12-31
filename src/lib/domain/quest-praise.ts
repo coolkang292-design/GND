@@ -8,7 +8,7 @@
  *  4. **스스로 해냈다**고 돌려준다. "잘했으니 오늘도 해야죠" 같은 압박으로 끝내지 않는다.
  *  5. 유머는 **소파·핑계를** 놀린다. 쉰 사람이나 못 한 날을 놀리지 않는다 (2027-01-01 사용자 지시).
  *  6. **GND 말투 = 느슨하지 않다** (2027-01-01 사용자 지시). 트렌디하게: 짧게 끊고, 사실 먼저, 여유 있게 한마디. 금방 낡는 유행어(밈)는 쓰지 않는다.
- *     28자 이내. 느낌표(!)·"~하셨네요" 같은 늘어지는 말을 쓰지 않는다.
+ *     28자 이내(어제 성과 칭찬은 예외 — 완료 화면의 말을 그대로 쓴다). 느낌표(!)·"~하셨네요" 같은 늘어지는 말을 쓰지 않는다.
  *
  * ⚠️ 숫자는 사실만. 기록이 없는 사람에게는 운동을 칭찬하지 않는다(거짓 금지).
  */
@@ -23,9 +23,17 @@ function daysInLastWeek(dayKeys: string[], todayKey: string): number {
   }).length;
 }
 
-/** @param dayKeys 운동한 날 목록 (`workoutDayKeys` 결과 — 중복 없음) */
-export function questPraise(dayKeys: string[], todayKey: string): string {
+/**
+ * @param yesterdayGain 어제 운동의 성과 칭찬(`pickGainPraise`). 어제 운동했을 때만 쓴다 —
+ *   이틀 뒤에도 꺼내면 같은 말이 날마다 온다.
+ */
+export function questPraise(
+  dayKeys: string[],
+  todayKey: string,
+  yesterdayGain: string | null = null,
+): string {
   const gap = daysSinceLastWorkout(dayKeys, todayKey);
+  if (gap === 1 && yesterdayGain) return `어제 ${yesterdayGain}`;
   if (gap === null) {
     return pickByDay(
       [

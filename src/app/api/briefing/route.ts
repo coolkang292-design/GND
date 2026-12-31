@@ -6,7 +6,8 @@ import {
 } from "@/lib/domain/bug-reminder";
 import { buildBriefings, type BriefingUser } from "@/lib/domain/briefing";
 import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
-import { dayKey } from "@/lib/domain/time";
+import { DAY_MS, dayKey } from "@/lib/domain/time";
+import { loadGainPraise } from "@/lib/praise-history";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -170,17 +171,19 @@ export async function GET(req: Request) {
    */
   const PAGE = 1000;
   type SessionRow = {
+    id: string;
     user_id: string;
     completed_at: string;
     started_at: string | null;
     /** 인터벌 세션이면 코스 분수 (0019). 제안 분기의 `lastSessionWasInterval` 재료 */
     tabata_minutes: number | null;
+    interval_start_index: number | null;
   };
   const sessionRows: SessionRow[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await admin
       .from("workout_sessions")
-      .select("user_id, completed_at, started_at, tabata_minutes")
+      .select("id, user_id, completed_at, started_at, tabata_minutes, interval_start_index")
       .eq("status", "completed")
       .is("deleted_at", null)
       .not("completed_at", "is", null)
@@ -280,7 +283,9 @@ export async function GET(req: Request) {
        덮어쓰면 마지막에 남는 것이 가장 최근이다 — 정렬을 바꾸면 여기가 뒤집힌다.
   */
   const lastWasIntervalByUser = new Map<string, boolean>();
+  const lastSessionByUser = new Map<string, SessionRow>();
   for (const row of sessionRows) {
+    lastSessionByUser.set(row.user_id, row);
     lastWasIntervalByUser.set(row.user_id, row.tabata_minutes !== null);
   }
 
@@ -315,12 +320,33 @@ export async function GET(req: Request) {
       };
     });
 
-  const { briefings, skipped } = buildBriefings(
-    users,
-    completedAtsByUser,
-    now,
-    invocationHour,
+  const build = () => buildBriefings(users, completedAtsByUser, now, invocationHour);
+  /*
+    어제 운동한 사람에게는 **완료 화면의 성과 칭찬**을 다시 건넨다 (2027-01-01 사용자 지시).
+    지난 기록을 사람마다 읽어야 해서, 먼저 이번에 받을 사람을 가린 뒤 그 사람 것만 읽는다.
+
+    ⚠️ 못 읽어도 알림은 나간다 — 일반 칭찬(`questPraise`)으로 내려간다.
+  */
+  const dueIds = new Set(build().briefings.map((b) => b.userId));
+  await Promise.all(
+    users.map(async (user) => {
+      const last = lastSessionByUser.get(user.userId);
+      if (!last || !dueIds.has(user.userId)) return;
+      const yesterday = dayKey(new Date(now.getTime() - DAY_MS), user.timezone);
+      if (dayKey(new Date(last.completed_at), user.timezone) !== yesterday) return;
+      try {
+        user.yesterdayGain = await loadGainPraise(admin, {
+          userId: user.userId,
+          sessionId: last.id,
+          tabataMinutes: last.tabata_minutes,
+          intervalStartIndex: last.interval_start_index,
+        });
+      } catch (e) {
+        console.warn("[briefing] 성과 칭찬을 못 읽어 일반 칭찬으로 보낸다", e);
+      }
+    }),
   );
+  const { briefings, skipped } = build();
 
   // 유저별 insert — dedupe_key 충돌 = 이미 발송 (스펙 §3·§8: 일괄 insert 금지)
   let sent = 0;

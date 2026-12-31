@@ -305,3 +305,28 @@ export function pickPraises(input: {
   }
   return picked.slice(0, MAX_PRAISES).map((c, i) => praise(c.kind, c.fact, i));
 }
+
+/**
+ * **다음 날 퀘스트 알림**에 다시 건넬 성과 칭찬 한 줄 (사용자 지시 2027-01-01: "운동 끝나고 칭찬 문구를 활용").
+ * 완료 화면이 맨 처음 보여 준 성과와 같은 말이다.
+ *
+ * ⚠️ 성과(`GAINS`)만 쓴다. 나머지는 "오늘이 벌써 5번째"처럼 그날에만 맞는 말이라 다음 날엔 거짓이 된다.
+ *    성과 문구를 고칠 때 "오늘"을 넣지 마라 — 테스트가 막는다.
+ */
+export function pickGainPraise(input: {
+  sessionId: string;
+  exercises: readonly PraiseExercise[];
+  history: PraiseHistory;
+}): string | null {
+  const candidates = merge(input.exercises, (row) => row.name).flatMap((row) =>
+    exerciseCandidates(row, input.history),
+  );
+  for (const kind of GAINS) {
+    const [top] = candidates.filter((c) => c.kind === kind).sort((a, b) => b.weight - a.weight);
+    if (!top) continue;
+    const lines = EFFORTS[kind];
+    // "어제 와, 스쿼트"가 되지 않게 감탄사는 뗀다
+    return `${top.fact.replace(/^와, /, "")} ${lines[praiseHash(input.sessionId) % lines.length]}`;
+  }
+  return null;
+}

@@ -44,6 +44,13 @@ describe("questPraise — 실제로 한 일만 칭찬한다", () => {
     }
   });
 
+  it("어제 운동의 성과가 있으면 그 칭찬이 먼저다. 이틀 뒤에는 다시 꺼내지 않는다", () => {
+    const gain = "스쿼트, 지난번보다 5kg 더 들었네요! 나아진 거, 확실히 보여요";
+    expect(questPraise(["2027-01-09"], "2027-01-10", gain)).toBe(`어제 ${gain}`);
+    expect(questPraise(["2027-01-08"], "2027-01-10", gain)).toMatch(/^2일 전/);
+    expect(questPraise(["2027-01-09"], "2027-01-10", null)).toMatch(/^어제/);
+  });
+
   it("오래 쉬었으면 쉰 날을 세지 않고 쌓은 날을 말한다", () => {
     for (const line of month([20, 21, 40])) {
       expect(line).toContain("3일");

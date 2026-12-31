@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PRAISES } from "./workout-recap";
-import { pickPraises, type PastExercise, type PraiseExercise, type PraiseSet } from "./workout-praise";
+import { pickGainPraise, pickPraises, type PastExercise, type PraiseExercise, type PraiseSet } from "./workout-praise";
 
 const TZ = "Asia/Seoul";
 const NOW = "2026-12-30"; // 수요일
@@ -160,4 +160,39 @@ it("친한 사람 말투를 지킨다 — 당신이라 부르지도, 시키지�
   const source = readFileSync("src/lib/domain/workout-praise.ts", "utf8");
   const lines = source.slice(source.indexOf("const EFFORTS"), source.indexOf("const sum =")).split("\n").slice(1).join("");
   for (const line of [...PRAISES, lines]) expect(line).not.toMatch(/당신|하세요|해야 (해|돼)|다음엔/);
+});
+
+describe("pickGainPraise — 다음 날 퀘스트 알림에 쓰는 성과 칭찬", () => {
+  const gain = (exercises: PraiseExercise[], exs: PastExercise[]) =>
+    pickGainPraise({ sessionId: "s", exercises, history: { exercises: exs, completedAtMs: exs.map((e) => e.completedAtMs), truncated: false } });
+
+  it("완료 화면이 맨 처음 보여 준 성과와 같은 말이다", () => {
+    const cases: [PraiseExercise[], PastExercise[]][] = [
+      [[squat(80)], [past("2026-12-01", squat(70)), past("2026-12-10", squat(75))]],
+      [[squat(80)], [past("2026-12-10", squat(75))]],
+      [[squat(60)], ["2026-12-01", "2026-12-05", "2026-12-08", "2026-12-12"].map((d, i) => past(d, squat([40, 70, 70, 70][i])))],
+    ];
+    for (const [exercises, exs] of cases) {
+      const [first] = pickPraises({
+        sessionId: "s", completedAtMs: ms(NOW), timeZone: TZ, exercises,
+        history: { exercises: exs, completedAtMs: exs.map((e) => e.completedAtMs), truncated: false },
+      });
+      const line = gain(exercises, exs)!;
+      expect(line).toBe(`${first.fact.replace("와, ", "")} ${first.effort}`);
+      // 다음 날 읽어도 맞는 말이어야 한다
+      expect(line).not.toMatch(/오늘|이번 주|와,/);
+    }
+  });
+
+  it("성과가 없으면 null — '처음'·'몇 번째'는 그날에만 맞는 말이라 넘기지 않는다", () => {
+    expect(gain([squat(20)], [])).toBeNull();
+    expect(gain([squat(60)], [past("2026-12-10", squat(80))])).toBeNull();
+  });
+
+  it("성과 문구 어디에도 '오늘'이 없다", () => {
+    const source = readFileSync("src/lib/domain/workout-praise.ts", "utf8");
+    const gains = source.match(/^ {2}(best|growth|last): \[.*\],$/gm)!;
+    expect(gains).toHaveLength(3);
+    expect(gains.join()).not.toContain("오늘");
+  });
 });
