@@ -7,7 +7,7 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 135개 · 정책 97개 · 인덱스 128개
+-- 함수 137개 · 정책 97개 · 인덱스 128개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
@@ -119,7 +119,7 @@ begin
   begin
     perform notify(
       v_req.requester_id, v_me, 'crew_accepted', p_request_id,
-      coalesce(v_nick, '누군가') || '님과 크루가 됐어요 🤝',
+      coalesce(v_nick, '누군가') || '님과 땀짝이 됐어요 🤝',
       '이제 서로의 운동 소식을 받아볼 수 있어요'
     );
   exception when others then null;
@@ -198,7 +198,7 @@ begin
     begin
       perform public.notify(
         v_owner, v_me, 'crew_accepted', null,
-        coalesce(v_my_nick, '누군가') || '님과 크루가 됐어요 🤝',
+        coalesce(v_my_nick, '누군가') || '님과 땀짝이 됐어요 🤝',
         '초대 링크로 들어왔어요. 이제 서로의 운동 소식을 받아볼 수 있어요'
       );
     exception when others then null;
@@ -1456,7 +1456,7 @@ begin
     for i in 1..10 loop
       begin
         insert into groups (name, invite_code, owner_id)
-        values ('내 크루', generate_invite_code(), v_me)
+        values ('내 땀짝', generate_invite_code(), v_me)
         returning id into v_group;
         exit;
       exception when unique_violation then
@@ -3062,7 +3062,7 @@ begin
   begin
     perform notify(
       p_target_id, v_me, 'challenge_invite', p_challenge_id,
-      coalesce(v_nick, '크루원') || '님이 챌린지에 초대했어요 🏆',
+      coalesce(v_nick, '땀짝') || '님이 챌린지에 초대했어요 🏆',
       c.name || ' · ' || to_char(c.start_date, 'MM/DD') || '~' || to_char(c.end_date, 'MM/DD')
     );
   exception when others then null;
@@ -3382,7 +3382,7 @@ begin
     perform public.notify(
       v_link_to, v_me, 'challenge_joined', v_challenge,
       coalesce(v_my_nick, '누군가') || '님이 내 초대 링크로 챌린지에 들어왔어요 🎯',
-      '챌린지 참가자 목록에서 크루로 신청할 수 있어요'
+      '챌린지 참가자 목록에서 땀짝으로 신청할 수 있어요'
     );
   exception when others then null;
   end;
@@ -3530,7 +3530,7 @@ begin
       v_me,
       'challenge_joined',
       c.id,
-      coalesce(v_nick, '크루원') || '님이 참가했어요 🙌',
+      coalesce(v_nick, '땀짝') || '님이 참가했어요 🙌',
       c.name
     );
   end if;
@@ -3693,13 +3693,12 @@ begin
 
   -- 0039: 크루 연결 기준. crew_links는 쌍당 1행이라 distinct가 필요 없다.
   insert into notifications (user_id, actor_id, type, reference_id, title, body)
-  select case when l.user_a = v_session.user_id then l.user_b else l.user_a end,
+  select r.user_id,
     v_session.user_id, 'record_beaten', p_session_id,
     '🏅 기록 갱신! 칭찬해주세요',
-    coalesce(v_nickname, '크루원') || '님이 ' || p_note
+    r.intro || coalesce(v_nickname, '땀짝') || '님이 ' || p_note
       || '. 칭찬 한마디 남겨주세요! 👏'
-  from crew_links l
-  where v_session.user_id in (l.user_a, l.user_b);
+  from public.workout_notice_recipients(v_session.user_id, v_session.visibility = 'group') as r;  -- 0176
 
   -- 배지는 evaluate_badges가 판정한다. 임계값은 badge_definitions가 단일 원천이다.
   perform public.evaluate_badges(v_session.user_id);
@@ -3923,7 +3922,7 @@ begin
     );
     perform notify(
       v_owner, new.user_id, 'reaction_received', new.session_id,
-      coalesce(v_nick, '크루원') || '님이 ' || v_workout ||
+      coalesce(v_nick, '땀짝') || '님이 ' || v_workout ||
         case when new.reaction_type = 'like' then '을 좋아해요' else '에 반응했어요' end,
       new.reaction_type
     );
@@ -4176,7 +4175,7 @@ begin
   select nickname into v_nick from profiles where id = auth.uid();
   perform notify(
     p_target_id, auth.uid(), 'poke', null,
-    coalesce(v_nick, '크루원') || '님이 콕 찔렀어요 👉',
+    coalesce(v_nick, '땀짝') || '님이 콕 찔렀어요 👉',
     '오늘 운동 어때요?'
   );
 end $function$;
@@ -4282,7 +4281,7 @@ begin
         auth.uid(),
         'comment_received',
         p_session_id,                          -- ⚠ 세션 id다. 딥링크가 이걸 쓴다
-        coalesce(v_nick, '크루원') ||
+        coalesce(v_nick, '땀짝') ||
           case when v_parent is not null then '님이 답글을 남겼어요 💬'
                when r.uid = v_owner       then '님이 내 운동에 댓글을 남겼어요 💬'
                else                            '님도 이 운동에 댓글을 남겼어요 💬'
@@ -5148,6 +5147,50 @@ begin
 end;
 $function$;
 
+-- ── send_challenge_daily_digest ──
+CREATE OR REPLACE FUNCTION public.send_challenge_daily_digest()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_sent int;
+begin
+  insert into public.notifications (user_id, actor_id, type, reference_id, title, body, dedupe_key)
+  select t.user_id, null, 'challenge_daily_digest', t.challenge_id,
+         '🔥 ' || t.name,
+         '하루 동안 ' || t.people || '명이 운동했어요. 누가 했는지 보러 갈까요?',
+         'challenge_daily_digest:' || t.challenge_id || ':' || t.user_id || ':' || to_char(v_today, 'YYYY-MM-DD')
+    from (
+      select me.user_id, c.id as challenge_id, c.name, count(distinct s.user_id) as people
+        from public.challenges c
+        join public.challenge_participants me
+          on me.challenge_id = c.id and me.status = 'joined'
+        join public.challenge_participants other
+          on other.challenge_id = c.id and other.status = 'joined' and other.user_id <> me.user_id
+        join public.workout_sessions s
+          on s.user_id = other.user_id
+         and s.status = 'completed'
+         and s.deleted_at is null
+         and s.visibility = 'group'
+         and s.completed_at > now() - interval '24 hours'
+         and s.completed_at <= now()
+         and s.completed_at >= (c.start_date::timestamp at time zone 'Asia/Seoul')
+       where c.status = 'active'
+         and v_today between c.start_date and c.end_date
+         -- 0176의 `<= 10`과 짝이다
+         and (select count(*) from public.challenge_participants n
+               where n.challenge_id = c.id and n.status = 'joined') > 10
+         and not public.is_blocked_between(me.user_id, other.user_id)
+       group by me.user_id, c.id, c.name
+    ) t
+  on conflict (dedupe_key) do nothing;
+  get diagnostics v_sent = row_count;
+  return v_sent;
+end $function$;
+
 -- ── send_cheer ──
 CREATE OR REPLACE FUNCTION public.send_cheer(p_session_id uuid, p_cheer_type text, p_message text DEFAULT NULL::text)
  RETURNS jsonb
@@ -5254,7 +5297,7 @@ begin
     select nickname into v_nick from profiles where id = auth.uid();
     perform notify(
       s.user_id, auth.uid(), 'cheer_received', c.id,
-      coalesce(v_nick, '크루원') || '님의 응원 📣',
+      coalesce(v_nick, '땀짝') || '님의 응원 📣',
       coalesce(p_message, p_cheer_type)
     );
   end if;
@@ -5345,7 +5388,7 @@ begin
   select nickname into v_nick from profiles where id = v_me;
   perform notify(
     p_target_id, v_me, 'crew_request', v_id,
-    coalesce(v_nick, '누군가') || '님이 크루 요청을 보냈어요 🤝',
+    coalesce(v_nick, '누군가') || '님이 땀짝 요청을 보냈어요 🤝',
     '수락하면 서로의 운동 소식을 받아볼 수 있어요'
   );
   return jsonb_build_object('status', 'pending', 'requestId', v_id);
@@ -5731,12 +5774,11 @@ begin
   if s.visibility = 'group' then
     select nickname into v_nick from profiles where id = s.user_id;
     insert into notifications (user_id, actor_id, type, reference_id, title, body)
-    select case when l.user_a = s.user_id then l.user_b else l.user_a end,
+    select r.user_id,
            s.user_id, 'workout_started', s.id,
-           coalesce(v_nick, '크루원') || '님이 운동을 시작했어요 💪',
+           r.intro || coalesce(v_nick, '땀짝') || '님이 운동을 시작했어요 💪',
            '응원을 보내볼까요?'
-    from crew_links l
-    where s.user_id in (l.user_a, l.user_b);
+    from public.workout_notice_recipients(s.user_id) as r;  -- 0176
   end if;
 
   return s;
@@ -5986,7 +6028,7 @@ begin
     select nickname into v_nick from profiles where id = auth.uid();
     perform notify(
       p_target_id, auth.uid(), 'record_viewed', null,
-      coalesce(v_nick, '크루원') || '님이 회원님의 기록을 확인했어요 👀',
+      coalesce(v_nick, '땀짝') || '님이 회원님의 기록을 확인했어요 👀',
       null
     );
   end if;
@@ -6003,6 +6045,43 @@ AS $function$
     select 1 from workout_exercises e
     where e.id = eid and public.workout_session_crew_visible(e.session_id)
   )
+$function$;
+
+-- ── workout_notice_recipients ──
+CREATE OR REPLACE FUNCTION public.workout_notice_recipients(p_actor uuid, p_include_challenge boolean DEFAULT true)
+ RETURNS TABLE(user_id uuid, intro text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select distinct on (x.uid) x.uid,
+         case when x.cname is null then ''
+              when char_length(x.cname) > 15 then left(x.cname, 14) || '…에서 '
+              else x.cname || '에서 ' end
+    from (
+      select case when l.user_a = p_actor then l.user_b else l.user_a end as uid,
+             null::text as cname, 0 as pri, null::date as ends, null::uuid as cid
+        from public.crew_links l
+       where p_actor in (l.user_a, l.user_b)
+      union all
+      select theirs.user_id, c.name, 1, c.end_date, c.id
+        from public.challenge_participants mine
+        join public.challenges c on c.id = mine.challenge_id
+        join public.challenge_participants theirs on theirs.challenge_id = mine.challenge_id
+       where p_include_challenge
+         and mine.user_id = p_actor
+         and mine.status = 'joined'
+         and theirs.status = 'joined'
+         and theirs.user_id <> p_actor
+         and c.status = 'active'
+         and (now() at time zone 'Asia/Seoul')::date between c.start_date and c.end_date
+         -- 10명까지만 바로 보낸다. 0177의 `> 10`과 짝이다 — 한쪽만 바꾸면 둘 다 가거나 둘 다 안 간다
+         and (select count(*) from public.challenge_participants n
+               where n.challenge_id = c.id and n.status = 'joined') <= 10
+         and not public.is_blocked_between(p_actor, theirs.user_id)
+    ) x
+   -- 크루가 먼저(앞머리 없음). 챌린지가 여럿이면 먼저 끝나는 방의 이름
+   order by x.uid, x.pri, x.ends, x.cid
 $function$;
 
 -- ── workout_session_crew_visible ──
