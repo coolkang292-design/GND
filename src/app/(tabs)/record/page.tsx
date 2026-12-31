@@ -5805,6 +5805,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             caption={caption}
             backdrop={result.backdrop}
             praise={moodPraise}
+            inFeed={result.feedPath !== null}
             photo={
               offersPhoto()
                 ? {

@@ -1698,6 +1698,8 @@ export type TodayCompletedSession = {
   /** 완료 화면에서 고른 한마디(`workout_sessions.title`). 없으면 null */
   title: string | null;
   exerciseNames: string[];
+  /** `group`이면 피드에 보인다 */
+  visibility?: string | null;
 };
 
 /**
@@ -1720,7 +1722,7 @@ export async function getTodayCompletedSessions(
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      "id, completed_at, duration_minutes, title, workout_exercises(exercise_name, sort_order)",
+      "id, completed_at, duration_minutes, title, visibility, workout_exercises(exercise_name, sort_order)",
     )
     .eq("user_id", userId)
     .eq("status", "completed")
@@ -1735,6 +1737,7 @@ export async function getTodayCompletedSessions(
     completed_at: string;
     duration_minutes: number | null;
     title: string | null;
+    visibility: string | null;
     workout_exercises: { exercise_name: string; sort_order: number }[] | null;
   };
   return ((data ?? []) as Row[]).map((r) => ({
@@ -1742,6 +1745,7 @@ export async function getTodayCompletedSessions(
     completedAt: new Date(r.completed_at),
     durationMinutes: r.duration_minutes ?? null,
     title: r.title ?? null,
+    visibility: r.visibility ?? null,
     exerciseNames: [...(r.workout_exercises ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((e) => e.exercise_name),

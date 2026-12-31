@@ -110,7 +110,7 @@ export function RunPanel({
   /** 땀샷 화면 배경 — 저장하는 순간 한 번 뽑는다 */
   const [backdrop, setBackdrop] = useState("");
   /** 기분이 붙을 운동 — 오늘 두 번째면 피드 대표(첫 운동)다 (`mergeSameDayFeed`) */
-  const [mood, setMood] = useState<{ sessionId: string; caption: string | null } | null>(null);
+  const [mood, setMood] = useState<{ sessionId: string; caption: string | null; inFeed: boolean } | null>(null);
   /** 적기 화면에서 고른 사진 (저장에 실패하면 카메라로 찍은 것도 여기로 와서 남는다) */
   const [formPhoto, setFormPhoto] = useState<FormPhoto | null>(null);
   /** 저장 버튼이 연 카메라로 찍은 사진 */
@@ -234,10 +234,12 @@ export function RunPanel({
       setRun(null);
       setResult(done);
       setBackdrop(pickNextWorkoutPhoto("cardio"));
-      setMood({ sessionId: done.sessionId, caption: null });
+      setMood({ sessionId: done.sessionId, caption: null, inFeed: false });
       void getTodayCompletedSessions(userId, new Date(), resolveTimeZone())
-        .then(([first]) => {
-          if (first) setMood({ sessionId: first.id, caption: first.title });
+        .then((rows) => {
+          const [first] = rows;
+          const inFeed = rows.find((row) => row.id === done.sessionId)?.visibility === "group";
+          if (first) setMood({ sessionId: first.id, caption: first.title, inFeed });
         })
         .catch(() => undefined); // 못 읽으면 방금 뛴 운동에 붙인다
       setFailedPhoto(null);
@@ -452,6 +454,7 @@ export function RunPanel({
           caption={mood.caption}
           backdrop={backdrop}
           praise={praiseSeen ? null : result?.praise}
+          inFeed={mood.inFeed}
           photo={
             result && !result.photoDone && !result.photoFailed && loadPhotoPrompt(userId)
               ? {

@@ -39,7 +39,7 @@ describe("WorkoutMoodScreen", () => {
     expect(screen.getByText("행동1")).toBeTruthy();
     expect(screen.getByText("사실2")).toBeTruthy();
     expect(screen.queryByText("오늘 어땠어요?")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "오늘 기분 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "오늘 기분만 남기기" }));
     expect(document.activeElement?.textContent).toBe("오늘 어땠어요?");
     expect(screen.queryByText("사실1")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(CAPTION_CHIPS.length);
@@ -54,7 +54,7 @@ describe("WorkoutMoodScreen", () => {
       expect(screen.getByText("사진을 올려야 챌린지에 더해져요")).toBeTruthy();
       const camera = screen.getByLabelText("땀샷") as HTMLInputElement;
       const click = vi.spyOn(camera, "click").mockImplementation(() => undefined);
-      fireEvent.click(screen.getByRole("button", { name: "땀샷 찍고 자랑하러 가기" }));
+      fireEvent.click(screen.getByRole("button", { name: "땀 식기 전에 땀샷 인증" }));
       expect(click).toHaveBeenCalledTimes(1);
       fireEvent.change(camera, { target: { files: [] } });
       expect(upload).not.toHaveBeenCalled();
@@ -67,10 +67,19 @@ describe("WorkoutMoodScreen", () => {
 
     it("사진 없이도 기분을 고를 수 있다", () => {
       open(null, praise, photo);
-      fireEvent.click(screen.getByRole("button", { name: "사진 없이 기분 고르기" }));
+      fireEvent.click(screen.getByRole("button", { name: "오늘 기분만 남기기" }));
       expect(screen.getByText("오늘 어땠어요?")).toBeTruthy();
       expect(upload).not.toHaveBeenCalled();
     });
+  });
+
+  it("피드에 보이는 운동에서만 피드에 올린다고 말한다", () => {
+    const praise = { nickname: null, praises: [{ fact: "사실1", effort: "행동1" }] };
+    render(<WorkoutMoodScreen sessionId="s1" caption={null} backdrop="/b.webp" note={null} praise={praise} inFeed onSaved={vi.fn()} onDone={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "기분 고르고 피드 달구기" })).toBeTruthy();
+    cleanup();
+    open(null, praise);
+    expect(screen.queryByText(/피드/)).toBeNull();
   });
 
   it("칭찬이 없으면 바로 기분을 고른다", () => {

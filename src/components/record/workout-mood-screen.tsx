@@ -48,6 +48,7 @@ export function WorkoutMoodScreen({
   note,
   praise = null,
   photo = null,
+  inFeed = false,
   onSaved,
   onDone,
 }: {
@@ -62,6 +63,8 @@ export function WorkoutMoodScreen({
   praise?: PraiseNote | null;
   /** 칭찬 → 땀샷 → 기분 (사용자 지시 2026-12-31). 사진 자리가 없거나 설정에서 껐으면 null */
   photo?: MoodPhoto | null;
+  /** 피드에 보이는 운동인가. "나만 보기" 운동에 피드에 올린다고 말하면 안 된다 */
+  inFeed?: boolean;
   onSaved: (next: string) => void;
   onDone: () => void;
 }) {
@@ -127,6 +130,7 @@ export function WorkoutMoodScreen({
   }
 
   const shown = picked ?? current;
+  const moodLabel = inFeed ? "기분 고르고 피드 달구기" : "오늘 기분만 남기기";
   const [topPraise, ...morePraises] = praise?.praises ?? [];
   return createPortal(
     <div
@@ -175,14 +179,14 @@ export function WorkoutMoodScreen({
                     onClick={() => cameraInput.current?.click()}
                     className={`${photo.required ? "mt-3" : "mt-8"} flex h-14 w-full items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-extrabold text-accent-ink`}
                   >
-                    <Icon name="camera" size={20} /> 땀샷 찍고 자랑하러 가기
+                    <Icon name="camera" size={20} /> 땀 식기 전에 땀샷 인증
                   </button>
                   <button
                     type="button"
                     onClick={() => setPraising(false)}
                     className="mt-1 min-h-12 w-full text-[15px] font-bold text-white/85"
                   >
-                    사진 없이 기분 고르기
+                    {moodLabel}
                   </button>
                   <input
                     ref={cameraInput}
@@ -204,7 +208,7 @@ export function WorkoutMoodScreen({
                   onClick={() => setPraising(false)}
                   className="mt-8 h-14 w-full rounded-full bg-accent text-[17px] font-extrabold text-accent-ink"
                 >
-                  오늘 기분 고르기
+                  {moodLabel}
                 </button>
               )}
             </div>
