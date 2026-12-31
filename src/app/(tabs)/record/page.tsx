@@ -4701,7 +4701,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
           draft.exercises,
         ),
         recordNote,
-        backdrop: pickNextWorkoutPhoto(workoutKind(recapExercises, didInterval)),
+        backdrop: pickNextWorkoutPhoto(
+          workoutKind(recapExercises, {
+            totalMinutes: s?.duration_minutes ?? 0,
+            intervalMinutes: didInterval ? draft.tabataMinutes : null,
+          }),
+        ),
         photoFrom:
           upcomingRoom && doneDistanceKm(draft.exercises, upcomingRoom.paceLimit) > 0
             ? upcomingRoom.startDate

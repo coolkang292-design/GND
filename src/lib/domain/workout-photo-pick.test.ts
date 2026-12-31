@@ -4,26 +4,37 @@ import type { LogExercise } from "./workout-log";
 import { WORKOUT_PHOTOS, pickWorkoutPhoto, workoutKind, type WorkoutKind } from "./workout-photo-pick";
 
 const KINDS = Object.keys(WORKOUT_PHOTOS) as WorkoutKind[];
-const ex = (exerciseType: LogExercise["exerciseType"], done = true): LogExercise => ({
+const ex = (exerciseType: LogExercise["exerciseType"], { done = true, minutes = 0, sets = 1 } = {}): LogExercise => ({
   name: "x", exerciseType, measure: null,
-  sets: [{ weightKg: 0, reps: 1, distanceKm: 0, durationMin: 0, done }],
+  sets: Array.from({ length: sets }, () => ({ weightKg: 0, reps: 1, distanceKm: 0, durationMin: minutes, done })),
 });
+const kind = (exercises: LogExercise[], totalMinutes = 60, intervalMinutes: number | null = null) =>
+  workoutKind(exercises, { totalMinutes, intervalMinutes });
 
 describe("workoutKind", () => {
-  it("근력만 하면 weight, 유산소만 하면 cardio, 둘 다 하면 mixed다", () => {
-    expect(workoutKind([ex("weight"), ex("bodyweight")], false)).toBe("weight");
-    expect(workoutKind([ex("cardio")], false)).toBe("cardio");
-    expect(workoutKind([ex("weight"), ex("cardio")], false)).toBe("mixed");
+  it("한 가지만 하면 그 갈래다. 담기만 하고 안 한 운동은 세지 않는다", () => {
+    expect(kind([ex("weight"), ex("bodyweight")])).toBe("weight");
+    expect(kind([ex("cardio")])).toBe("cardio");
+    expect(kind([], 4, 4)).toBe("cardio");
+    expect(kind([ex("weight"), ex("cardio", { done: false, minutes: 50 })])).toBe("weight");
+    expect(kind([ex("weight", { done: false }), ex("cardio", { minutes: 5 })])).toBe("cardio");
   });
 
-  it("담기만 하고 안 한 운동은 세지 않는다", () => {
-    expect(workoutKind([ex("weight"), ex("cardio", false)], false)).toBe("weight");
-    expect(workoutKind([ex("weight", false), ex("cardio")], false)).toBe("cardio");
+  it("둘 다 하면 더 오래 한 쪽이다", () => {
+    expect(kind([ex("weight"), ex("cardio", { minutes: 20 })], 60)).toBe("weight");
+    expect(kind([ex("weight"), ex("cardio", { minutes: 40 })], 60)).toBe("cardio");
+    expect(kind([ex("weight")], 30, 4)).toBe("weight");
+    expect(kind([ex("weight"), ex("cardio", { minutes: 15 })], 60, 20)).toBe("cardio"); // 인터벌도 더한다
   });
 
-  it("인터벌은 유산소로 본다", () => {
-    expect(workoutKind([], true)).toBe("cardio");
-    expect(workoutKind([ex("weight")], true)).toBe("mixed");
+  it("끝나고 몰아 적어 전체 시간이 짧으면 근력은 세트 수로 어림한다", () => {
+    expect(kind([ex("weight", { sets: 20 }), ex("cardio", { minutes: 30 })], 3)).toBe("weight");
+    expect(kind([ex("weight", { sets: 5 }), ex("cardio", { minutes: 30 })], 3)).toBe("cardio");
+  });
+
+  it("시간이 같거나 유산소 시간을 안 적었으면 둘 다 나오는 사진이다", () => {
+    expect(kind([ex("weight"), ex("cardio", { minutes: 30 })], 60)).toBe("mixed");
+    expect(kind([ex("weight"), ex("cardio")], 60)).toBe("mixed");
   });
 });
 
