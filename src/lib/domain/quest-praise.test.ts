@@ -15,10 +15,19 @@ describe("questPraise — 실제로 한 일만 칭찬한다", () => {
     for (const line of month([])) expect(line).not.toMatch(/\d|해내|운동을 마친/);
   });
 
-  it("이번 주 여러 번 — 지난 7일의 날 수나 이어 온 횟수를 정확히 말한다", () => {
+  it("이번 주 여러 번 — 지난 7일의 날 수를 정확히 말한다", () => {
     const lines = month([1, 2, 4, 9]);
-    for (const line of lines) expect(line).toMatch(/7일 중 3일|일주일에 3번|^3번째/);
+    for (const line of lines) expect(line).toMatch(/핑계 상대로 3승|7일 중 3일 출석/);
     expect(new Set(lines).size).toBeGreaterThan(1);
+  });
+
+  it("이틀뿐이면 '얼굴 잊겠어요'라고 비꼬지 않는다", () => {
+    for (const line of month([1, 3])) expect(line).toContain("2승");
+  });
+
+  it("작심삼일 농담은 나흘 이상 이어 온 사람에게만 한다", () => {
+    expect(month([1, 2, 3]).join()).not.toContain("작심삼일");
+    expect(month([1, 2, 3, 4]).join()).toContain("벌써 4번째");
   });
 
   it("한 번 — 언제였는지 말한다", () => {
