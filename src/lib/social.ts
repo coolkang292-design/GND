@@ -60,7 +60,8 @@ export type NotificationRow = {
     | "comment_received" // 0082 — 내 운동(또는 내가 댓글 단 운동)에 새 댓글
     | "challenge_cancelled" // 0088 — 방장이 챌린지를 취소했다
     | "challenge_joined" // 0088 — 공개 모집에 새 참가자 (방장에게만)
-    | "rank_drop"; // 0140 — 챌린지 순위가 내려갔다 (누르면 추월 제안 운동을 담는다)
+    | "rank_drop" // 0140 — 챌린지 순위가 내려갔다 (누르면 추월 제안 운동을 담는다)
+    | "challenge_daily_digest"; // 0177 — 11명 이상 챌린지: 하루 동안 N명이 운동했어요
   reference_id: string | null;
   title: string;
   body: string | null;

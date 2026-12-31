@@ -36,6 +36,7 @@ export const TYPE_ICON: Record<NotificationRow["type"], string> = {
   challenge_cancelled: "💤", // 0088 — 방장이 취소
   challenge_joined: "🙌", // 0088 — 공개 모집에 새 참가자
   rank_drop: "📉", // 0140 — 챌린지 순위가 내려갔어요
+  challenge_daily_digest: "🔥", // 0177 — 11명 이상 챌린지의 하루 모음
 };
 
 /**

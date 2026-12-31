@@ -23,6 +23,7 @@ import { FeedItemCard, FeedPreviewCard } from "@/components/feed/feed-item";
 import { NotificationBell } from "@/components/notification-bell";
 import { feedDateLabel, groupByDay } from "@/lib/domain/social";
 import { dayKey, resolveTimeZone } from "@/lib/domain/time";
+import { findActiveChallengeIdForSession } from "@/lib/challenge";
 import { mergeSameDayFeed, mergeSameDayPreviews } from "@/lib/domain/feed-merge";
 import {
   FEED_PAGE_SIZE,
@@ -207,7 +208,12 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
         // 운동 시작 알림 — 아직 운동 중이면 진행 중 줄에서 그 사람 응원 시트를 연다
         const active = await getActiveCrewSessions(userId!);
-        return done(sid, active.some((a) => a.sessionId === sid) ? "live" : "missing");
+        if (active.some((a) => a.sessionId === sid)) return done(sid, "live");
+
+        // 크루가 아닌 챌린지 참가자의 운동 (0176) — 피드에는 없고 챌린지 화면에 있다
+        const challengeId = await findActiveChallengeIdForSession(sid, userId!);
+        if (!challengeId) return done(sid, "missing");
+        if (!cancelled) router.replace(`/challenge?open=${challengeId}`);
       } catch {
         done(sessionParam, "missing");
       }
@@ -391,7 +397,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
             <p className="py-4 text-center text-sm text-muted">불러오는 중…</p>
           ) : pinned === "missing" ? (
             <p className="rounded-card border border-line bg-surface p-4 text-center text-sm text-muted shadow-card">
-              지금은 볼 수 없는 운동이에요. 지워졌거나 크루가 아니게 됐어요.
+              지금은 볼 수 없는 운동이에요. 지워졌거나, 챌린지가 끝났거나, 크루가 아니게 됐어요.
             </p>
           ) : (
             <FeedItemCard

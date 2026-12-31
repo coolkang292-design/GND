@@ -34,6 +34,7 @@ const CHALLENGE_DEEP_LINK_TYPES = new Set([
   "challenge_starting_soon",
   "challenge_cancelled", // 0088
   "challenge_joined", // 0088
+  "challenge_daily_digest", // 0177
 ]);
 
 /**
@@ -120,6 +121,8 @@ const PUSH_URL_BY_TYPE: Record<NotificationType, string> = {
   // 0088 — 방장이 취소 · 공개 모집에 새 참가자. 아래에서 `?open=`이 붙는다.
   challenge_cancelled: "/challenge",
   challenge_joined: "/challenge",
+  // 0177 — 참가자 11명 이상인 방의 하루 모음. 그 방의 활동 목록을 보러 간다.
+  challenge_daily_digest: "/challenge",
   // 2026-08-16 — 계획 없는 날 제안. 기록 탭이 `?suggest`를 읽어 종목을 담고
   // 주소에서 지운다(`record/page.tsx`). 값 자체엔 의미가 없다 — 존재 플래그다.
   workout_suggestion: "/record?suggest=1",
