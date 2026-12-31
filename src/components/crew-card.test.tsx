@@ -35,7 +35,7 @@ beforeEach(() => {
   mocks.issueMyInviteCode.mockResolvedValue("GND-U2X6G");
 });
 
-describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
+describe("CrewCard — 땀짝 정체성과 초대만 남는다", () => {
   it("초대 코드를 보여준다", async () => {
     render(<CrewCard />);
     await waitFor(() =>
@@ -157,7 +157,7 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
     fireEvent.click(screen.getByText("자세히"));
     expect(container.innerHTML).toContain("카카오나 구글로 로그인");
     expect(container.innerHTML).not.toContain("내 정보 → 계정");
-    expect(container.innerHTML).not.toContain("크루장이 대신 붙여");
+    expect(container.innerHTML).not.toContain("땀짝장이 대신 붙여");
   });
 
   /**
@@ -196,14 +196,14 @@ describe("CrewCard — 크루 정체성과 초대만 남는다", () => {
    *
    * 되살리려면 그 두 카드가 같은 화면에서 어떻게 보이는지 먼저 확인하라.
    */
-  it("크루 만들기·참여 CTA가 없다 — 그룹은 챌린지 만들 때 자동 생성된다", async () => {
+  it("땀짝 만들기·참여 CTA가 없다 — 그룹은 챌린지 만들 때 자동 생성된다", async () => {
     const { container } = render(<CrewCard />);
     await waitFor(() =>
       expect(screen.getByText("친구 초대하기")).toBeTruthy(),
     );
-    expect(container.innerHTML).not.toContain("크루 만들기");
+    expect(container.innerHTML).not.toContain("땀짝 만들기");
     expect(container.innerHTML).not.toContain("초대 코드로 참여");
-    expect(container.innerHTML).not.toContain("크루와 함께하면");
+    expect(container.innerHTML).not.toContain("땀짝과 함께하면");
   });
 
   /**

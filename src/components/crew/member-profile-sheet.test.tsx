@@ -326,7 +326,7 @@ describe("MemberProfileBody — 소개·SNS", () => {
   });
 });
 
-describe("홈·크루 프로필 시트 — 성취 요약과 달력 동시 유지", () => {
+describe("홈·땀짝 프로필 시트 — 성취 요약과 달력 동시 유지", () => {
   it("대표 배지 6칸과 최근 성취 3건을 보여주고 전체 목록은 접어 둔다", () => {
     const html = renderToStaticMarkup(
       <MemberProfileBody

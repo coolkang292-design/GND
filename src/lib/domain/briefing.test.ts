@@ -6,7 +6,7 @@ import {
 } from "./briefing";
 import { QUEST_PUSH_TITLE } from "./daily-quest";
 import { MIN_SESSIONS_FOR_ESTIMATE } from "./notify-time";
-import { dailyMessage } from "./streak-messages";
+import { questPraise } from "./quest-praise";
 
 // 기준 시각: 2026-07-18(토) KST 09:10 = UTC 00:10. 어제 = KST 7/17.
 const NOW = new Date("2026-07-18T00:10:00Z");
@@ -124,23 +124,20 @@ describe("buildBriefings — 평소 시작 30분 전", () => {
   });
 });
 
+/** 3일 전 한 번 운동한 사람, 2026-07-18, 오늘 계획 있음 */
+const PLAN_DAY_BODY = `${questPraise(["2026-07-15"], "2026-07-18")} · 오늘 계획한 운동이 기다리고 있어요`;
+
 describe("buildBriefings — 제목(스트릭 단계)", () => {
   /**
    * 2026-11-14 — 오늘 계획이 있는 날도 제목은 "오늘의 퀘스트가 도착했어요"다
-   * (사용자 지시: 제목만 바꾸고 본문은 그대로). 스트릭 상태 제목은 사라지고
-   * 본문(`dailyMessage`)과 유형(`morning_briefing` → /home)은 그대로다.
+   * (사용자 지시). 유형(`morning_briefing` → /home)은 그대로다.
+   * 2027-01-01 — 본문은 그 사람이 한 일을 칭찬하는 말(`questPraise`)로 시작한다.
    */
-  it("계획 있는 날(d1): 제목은 퀘스트 도착, 본문·유형은 그대로", () => {
+  it("계획 있는 날(d1): 제목은 퀘스트 도착, 본문은 칭찬, 유형은 그대로", () => {
     const { briefings } = buildBriefings([user({ hasPlanToday: true })], new Map(), NOW);
     expect(briefings[0].title).toBe(QUEST_PUSH_TITLE);
     expect(briefings[0].type).toBe("morning_briefing");
-    expect(briefings[0].body).toBe(
-      dailyMessage({
-        stage: "d1",
-        streak: 1, // 3일 전 1회 운동 → 스트릭 1
-        todayKey: "2026-07-18",
-      }),
-    );
+    expect(briefings[0].body).toBe(PLAN_DAY_BODY); // 3일 전 1회 운동
   });
   it("계획 있는 날(expired): 소멸 유저도 퀘스트 도착 제목으로 발송", () => {
     const { briefings } = buildBriefings(
@@ -189,13 +186,9 @@ describe("buildBriefings — 본문·dedupe_key", () => {
    * **홈과 같은 문장**이라는 것 둘이다. 그래서 크루 데이터를 넣든 안 넣든 결과가
    * 같은지도 그대로 본다(옛 단언의 목적).
    */
-  it("제안이 없는 날의 본문은 홈 카드와 같은 '오늘의 한 줄'이다", () => {
+  it("계획 있는 날의 본문은 칭찬 한마디다 — 크루 데이터를 넣든 안 넣든 같다", () => {
     // 기본 픽스처 = 3일 전 운동(d1), 스트릭 1일, todayKey 2026-07-18
-    const line = dailyMessage({
-      stage: "d1",
-      streak: 1,
-      todayKey: "2026-07-18",
-    });
+    const line = PLAN_DAY_BODY;
     expect(
       buildBriefings([user({ hasPlanToday: true })], byUser, NOW).briefings[0]
         .body,
@@ -294,11 +287,8 @@ describe("buildBriefings — 계획 없는 날 제안", () => {
       NOW,
     );
     expect(briefings[0].type).toBe("morning_briefing");
-    // ⚠️ 2026-08-21부터 본문은 홈 카드와 같은 한 줄이다(위 "본문·dedupe_key" 참조).
     // 여기서 지키는 것은 **제안이 스트릭 브리핑 자리를 뺏지 않는다**는 것뿐이다.
-    expect(briefings[0].body).toBe(
-      dailyMessage({ stage: "d1", streak: 1, todayKey: "2026-07-18" }),
-    );
+    expect(briefings[0].body).toBe(PLAN_DAY_BODY);
   });
 
   /**

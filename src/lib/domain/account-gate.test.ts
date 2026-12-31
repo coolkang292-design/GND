@@ -40,7 +40,7 @@ describe("isPermanentAccountRequired", () => {
 describe("permanentAccountMessage", () => {
   it("세 상황이 각각 다른 첫 문장을 쓴다", () => {
     expect(permanentAccountMessage("invite")).toContain("친구 초대 링크");
-    expect(permanentAccountMessage("crew")).toContain("크루 요청");
+    expect(permanentAccountMessage("crew")).toContain("땀짝 요청");
     expect(permanentAccountMessage("challenge")).toContain("챌린지 방");
   });
 
@@ -64,7 +64,7 @@ describe("permanentAccountMessage", () => {
 describe("accountGateMessage", () => {
   it("정식 계정 문제면 문구를, 아니면 null을 준다", () => {
     expect(accountGateMessage(new Error(PERMANENT_ACCOUNT_REQUIRED), "crew")).toContain(
-      "크루 요청",
+      "땀짝 요청",
     );
     // null이면 각 화면이 원래 쓰던 문구를 그대로 쓴다
     expect(accountGateMessage(new Error("already_crew"), "crew")).toBeNull();

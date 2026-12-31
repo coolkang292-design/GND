@@ -22,7 +22,7 @@ export function PointHistoryList({ rows }: { rows: PointTransactionRow[] }) {
   if (rows.length === 0) {
     return (
       <p className="mt-2 text-[11.5px] text-muted">
-        아직 획득한 포인트가 없어요. 운동을 완료하거나 크루를 응원하면 받아요.
+        아직 획득한 포인트가 없어요. 운동을 완료하거나 땀짝을 응원하면 받아요.
       </p>
     );
   }

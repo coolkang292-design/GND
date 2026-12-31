@@ -198,7 +198,7 @@ export function ChallengeActivity({
       <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
         여기 보이는 것은 <b>이 챌린지 기간의 운동</b>이고, 챌린지가 끝나면
         닫혀요. 계속 서로의 운동을 보고 싶으면 참가자 이름을 눌러{" "}
-        <b>크루로 신청</b>하세요.
+        <b>땀짝으로 신청</b>하세요.
       </p>
     </section>
   );

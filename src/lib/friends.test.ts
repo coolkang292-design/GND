@@ -147,7 +147,7 @@ describe("getFriendBoardBase — 친구 세션 질의", () => {
     expect(inArgs[1]).toContain("f1");
   });
 
-  it("친구의 character_variant를 읽어 크루 입력에 싣는다 (female → 여성 캐릭터)", async () => {
+  it("친구의 character_variant를 읽어 땀짝 입력에 싣는다 (female → 여성 캐릭터)", async () => {
     const { builder } = queryBuilder([]);
     routeFrom(builder, [{ id: "f1", character_variant: "female" }]);
 

@@ -19,6 +19,7 @@ import {
 } from "./notify-time";
 import { pickSuggestionKind } from "./workout-suggestion";
 import { QUEST_PUSH_TITLE, questPushCopy } from "./daily-quest";
+import { questPraise } from "./quest-praise";
 import type { StreakStage } from "./streak";
 
 export const DEFAULT_BRIEF_HOUR = 9;
@@ -169,7 +170,7 @@ export function buildBriefings(
     const streak = currentStreak(keys, todayKey);
     // 제안이 있는 날은 "오늘의 퀘스트가 도착했어요"로 보낸다 (2026-11-06) — 누르면 기록 탭이
     // 열리고 운동 목록이 세팅돼 있다. 같은 말을 화면 카드(`dailyQuestCopy`)도 한다.
-    const copy = kind ? questPushCopy(kind, todayKey) : null;
+    const copy = kind ? questPushCopy(kind, questPraise(keys, todayKey)) : null;
 
     briefings.push({
       userId: u.userId,
@@ -190,7 +191,10 @@ export function buildBriefings(
           ? briefingTitle(stage, streak, todayKey)
           : QUEST_PUSH_TITLE,
       /*
-        본문 — 제안이 있으면 제안이 채우고, 없으면 **홈 `나의 오늘` 카드와 같은
+        본문 — 2027-01-01(사용자 지시): "퀘스트 도착" 제목으로 가는 날은 전부 **칭찬
+        한마디**로 시작한다. 오늘 계획이 있는 날도 그렇다.
+
+        이미 운동한 날(`today_done`)만 예전대로 **홈 `나의 오늘` 카드와 같은
         한 줄**이 들어간다 (2026-08-21 사용자 지시: *"해당 메시지는 각 크루에게
         하루 한 번 배포되는 메시지와 동일하게 align"*).
 
@@ -204,7 +208,11 @@ export function buildBriefings(
 
         ⚠️ 옛 코드는 여기가 **항상 null**이었다(크루 집계 문구를 없앤 2026-07-28 이후).
       */
-      body: copy ? copy.body : dailyMessage({ stage, streak, todayKey }),
+      body: copy
+        ? copy.body
+        : stage === "today_done"
+          ? dailyMessage({ stage, streak, todayKey })
+          : `${questPraise(keys, todayKey)} · 오늘 계획한 운동이 기다리고 있어요`,
       // ⚠️ 유형이 달라져도 키는 그대로다 — 위 `Briefing.type` 주석 참조.
       dedupeKey: `morning_briefing:${u.userId}:${todayKey}`,
     });

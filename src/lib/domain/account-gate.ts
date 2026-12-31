@@ -50,7 +50,7 @@ export type PermanentAction = "invite" | "crew" | "challenge";
 
 const ACTION_LABEL: Record<PermanentAction, string> = {
   invite: "친구 초대 링크를 만들려면",
-  crew: "크루 요청을 보내려면",
+  crew: "땀짝 요청을 보내려면",
   challenge: "챌린지 방을 만들려면",
 };
 

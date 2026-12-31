@@ -461,7 +461,7 @@ describe("activationFunnel", () => {
 });
 
 describe("crewParticipation", () => {
-  it("크루에 속한 사용자 비율", () => {
+  it("땀짝에 속한 사용자 비율", () => {
     expect(
       crewParticipation(
         [

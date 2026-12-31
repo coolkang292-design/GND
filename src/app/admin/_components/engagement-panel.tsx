@@ -78,8 +78,8 @@ export function EngagementPanel({
       <article className="panel">
         <div className="panel-title">
           <div>
-            <p className="kicker">ACTIVE CREW</p>
-            <h2>크루가 작동하나</h2>
+            <p className="kicker">ACTIVE PAIRS</p>
+            <h2>땀짝이 작동하나</h2>
           </div>
           <span className="muted">최근 {periodDays}일</span>
         </div>
@@ -90,7 +90,7 @@ export function EngagementPanel({
 
         <div className="summary">
           <div>
-            <small>크루 쌍</small>
+            <small>땀짝 쌍</small>
             <b>{activeCrew.pairs}</b>
           </div>
           <div>
@@ -111,7 +111,7 @@ export function EngagementPanel({
 
         <div className="insight" style={{ marginTop: 14 }}>
           <b>
-            크루 연결 하나를 쌍으로 놓고, 기간 안에 양쪽 모두 운동을 끝냈는지
+            땀짝 연결 하나를 쌍으로 놓고, 기간 안에 양쪽 모두 운동을 끝냈는지
             봅니다.
           </b>{" "}
           양쪽이 다 움직인 쌍에 속한 사람은 {activeCrew.usersInActivePair}명입니다.
@@ -126,22 +126,22 @@ export function EngagementPanel({
         <div className="panel-title" style={{ marginTop: 26 }}>
           <div>
             <p className="kicker">REFERRAL</p>
-            <h2>크루 확산</h2>
+            <h2>땀짝 확산</h2>
           </div>
           <span className="muted">누적</span>
         </div>
 
         <div className="summary">
           <div>
-            <small>크루 연결</small>
+            <small>땀짝 연결</small>
             <b>{referral.crewLinks}</b>
           </div>
           <div>
-            <small>크루 보유율</small>
+            <small>땀짝 보유율</small>
             <b>{formatRatio(referral.usersWithCrew)}</b>
           </div>
           <div>
-            <small>1인 평균 크루</small>
+            <small>1인 평균 땀짝</small>
             <b>{referral.avgCrewPerUser}</b>
           </div>
           <div>
@@ -160,7 +160,7 @@ export function EngagementPanel({
           </b>
           <br />
           여기 네 숫자는 <b>출처와 무관한 총량</b>입니다 — 어떻게 맺어졌든 연결이
-          몇 개인지, 몇 명이 크루를 가졌는지입니다.
+          몇 개인지, 몇 명이 땀짝을 가졌는지입니다.
           <br />
           ⚠️ 아직 <b>바이럴 계수는 내지 않습니다.</b> 0079(2026-08-17) 이전 연결은
           출처를 되살릴 수 없는 것이 남아 있어, 모수가 반쪽인 채로 계수를 만들면

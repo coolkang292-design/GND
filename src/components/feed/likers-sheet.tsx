@@ -83,7 +83,7 @@ export function LikersSheet({
                     className="flex h-8 w-8 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-base"
                   />
                   <span className="min-w-0 flex-1 truncate text-left text-sm font-bold">
-                    {who?.nickname ?? "크루원"}
+                    {who?.nickname ?? "땀짝"}
                     {id === viewerId && (
                       <span className="ml-1 text-faint">(나)</span>
                     )}

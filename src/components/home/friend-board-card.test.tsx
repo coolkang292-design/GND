@@ -81,10 +81,10 @@ describe("FriendBoardBody — 접힌 2명과 전체 보기 (2026-08-21)", () => 
    * `PersonalTodayCard`로 분리돼 첫 화면 위쪽을 차지했고, 3명이면 375×812에서
    * 셋째 행이 하단 탭 아래로 밀린다.
    */
-  it("접힌 상태에서는 최근 운동한 크루 2명만 보인다", () => {
+  it("접힌 상태에서는 최근 운동한 땀짝 2명만 보인다", () => {
     renderBody(rowsOf(FOUR));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByText("전체 크루 보기 ›")).toBeTruthy();
+    expect(screen.getByText("전체 땀짝 보기 ›")).toBeTruthy();
   });
 
   it("펼치면 4행이 전부 나온다", () => {
@@ -92,9 +92,9 @@ describe("FriendBoardBody — 접힌 2명과 전체 보기 (2026-08-21)", () => 
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
   });
 
-  it("'전체 크루 보기'를 누르면 토글을 호출한다", () => {
+  it("'전체 땀짝 보기'를 누르면 토글을 호출한다", () => {
     const props = renderBody(rowsOf(FOUR));
-    fireEvent.click(screen.getByText("전체 크루 보기 ›"));
+    fireEvent.click(screen.getByText("전체 땀짝 보기 ›"));
     expect(props.onToggleExpand).toHaveBeenCalledTimes(1);
   });
 
@@ -103,9 +103,9 @@ describe("FriendBoardBody — 접힌 2명과 전체 보기 (2026-08-21)", () => 
     expect(screen.getByText("접기").getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("크루가 2명이면 '전체 보기'가 아예 없다 — 누를 게 없는 링크를 만들지 않는다", () => {
+  it("땀짝이 2명이면 '전체 보기'가 아예 없다 — 누를 게 없는 링크를 만들지 않는다", () => {
     renderBody(rowsOf(FOUR.slice(0, 2)));
-    expect(screen.queryByText("전체 크루 보기 ›")).toBeNull();
+    expect(screen.queryByText("전체 땀짝 보기 ›")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
@@ -156,8 +156,8 @@ describe("FriendBoardBody — 접힌 2명과 전체 보기 (2026-08-21)", () => 
  * ⚠️ 제거를 검증하려면 새 화면이 있는지가 아니라 **옛 것이 없어졌는지**를 봐야 한다
  * (`CLAUDE.md` — "기능을 제거했으면 옛 문구가 없어졌는지를 확인한다").
  */
-describe("FriendBoardBody — 크루 전용으로 줄었다", () => {
-  it("내 행과 홈 CTA를 크루 카드 안에 그리지 않는다", () => {
+describe("FriendBoardBody — 땀짝 전용으로 줄었다", () => {
+  it("내 행과 홈 CTA를 땀짝 카드 안에 그리지 않는다", () => {
     renderBody(rowsOf([{ id: "u1", nickname: "친구하나" }]));
     expect(screen.queryByText("나")).toBeNull();
     expect(screen.queryByText("운동 시작하기")).toBeNull();
@@ -212,7 +212,7 @@ describe("FriendBoardBody — 크루 전용으로 줄었다", () => {
    * 배지는 1인 1콜이라 목록보다 늦게 도착한다 — 그동안 `0`을 적으면 도착하는 순간
    * 숫자가 튀어 배지가 생긴 것처럼 읽힌다.
    */
-  it("배지 수를 못 받은 크루는 0으로 속이지 않는다", () => {
+  it("배지 수를 못 받은 땀짝은 0으로 속이지 않는다", () => {
     renderBody(rowsOf([{ id: "u1", nickname: "친구하나" }]));
     expect(screen.getByText("배지")).toBeTruthy();
     expect(screen.getByText("—")).toBeTruthy();
@@ -260,14 +260,14 @@ describe("FriendBoardBody — 크루 전용으로 줄었다", () => {
         onToggleExpand={vi.fn()}
       />,
     );
-    expect(screen.getByText("오늘의 크루")).toBeTruthy();
+    expect(screen.getByText("오늘의 땀짝")).toBeTruthy();
     // 크루 4명 중 u1만 오늘 완료 — 분모는 **크루 수**이지 접힌 2명이 아니다
     expect(screen.getByText("1")).toBeTruthy();
     expect(screen.getByText("/ 4명 완료")).toBeTruthy();
-    expect(screen.queryByText(/나의 크루/)).toBeNull();
+    expect(screen.queryByText(/나의 땀짝/)).toBeNull();
   });
 
-  it("크루가 0명이거나 조회 중이면 완료 칩을 그리지 않는다", () => {
+  it("땀짝이 0명이거나 조회 중이면 완료 칩을 그리지 않는다", () => {
     const { container } = render(
       <FriendBoardBody
         rows={[]}
@@ -465,7 +465,7 @@ describe("FriendBoardBody — 콕 찌르기", () => {
     const button = screen.getByLabelText("쉬는친구 찌르기") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(
-      screen.getByText("내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요"),
+      screen.getByText("내 땀 먼저! 운동을 마치면 땀짝을 콕 찌를 수 있어요"),
     ).toBeTruthy();
   });
 
@@ -474,7 +474,7 @@ describe("FriendBoardBody — 콕 찌르기", () => {
     const button = screen.getByLabelText("쉬는친구 찌르기") as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     expect(
-      screen.queryByText("내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요"),
+      screen.queryByText("내 땀 먼저! 운동을 마치면 땀짝을 콕 찌를 수 있어요"),
     ).toBeNull();
     fireEvent.click(button);
     expect(props.onPoke).toHaveBeenCalledTimes(1);
@@ -529,7 +529,7 @@ describe("FriendBoardBody — 조회 상태", () => {
   it("조회 중에는 한 행 스켈레톤으로 자리를 잡는다", () => {
     renderBody([], { status: "loading" });
     expect(screen.getAllByRole("listitem", { hidden: true })).toHaveLength(1);
-    expect(screen.getByText("오늘의 크루")).toBeTruthy();
+    expect(screen.getByText("오늘의 땀짝")).toBeTruthy();
   });
 
   it("조회에 실패하면 그렇게 말한다", () => {
@@ -537,17 +537,17 @@ describe("FriendBoardBody — 조회 상태", () => {
     expect(screen.getByText(/불러오지 못했어요/)).toBeTruthy();
   });
 
-  it("크루가 0명이면 크루 찾기로 보낸다", () => {
+  it("땀짝이 0명이면 땀짝 찾기로 보낸다", () => {
     renderBody([]);
-    expect(screen.getByText("같이 땀낼 크루, 아직 비어 있어요")).toBeTruthy();
-    expect(screen.getByText("크루 찾으러 가기 ›").getAttribute("href")).toBe(
+    expect(screen.getByText("같이 땀낼 땀짝, 아직 비어 있어요")).toBeTruthy();
+    expect(screen.getByText("땀짝 찾으러 가기 ›").getAttribute("href")).toBe(
       "/crew",
     );
   });
 
-  it("조회 중에는 크루가 없다고 단정하지 않는다", () => {
+  it("조회 중에는 땀짝이 없다고 단정하지 않는다", () => {
     renderBody([], { status: "loading" });
-    expect(screen.queryByText("같이 땀낼 크루, 아직 비어 있어요")).toBeNull();
+    expect(screen.queryByText("같이 땀낼 땀짝, 아직 비어 있어요")).toBeNull();
   });
 
   it("행 상한에 닿으면 숫자가 일부만 반영됐다고 말한다", () => {
@@ -566,7 +566,7 @@ describe("FriendBoardBody — 조회 상태", () => {
  * 누적 성과·이력·보유 배지는 프로필 시트가 `get_crew_member_profile`로 직접
  * 조회한다 — 시트를 떼면 그 정보가 앱에서 사라진다.
  */
-describe("크루 카드는 프로필 상세를 계속 연다", () => {
+describe("땀짝 카드는 프로필 상세를 계속 연다", () => {
   it("MemberProfileSheet를 여전히 렌더한다", () => {
     const src = readFileSync(
       path.join(process.cwd(), "src/components/home/friend-board-card.tsx"),
@@ -584,7 +584,7 @@ describe("pokeErrorMessage — 서버만 아는 실패를 문구로 옮긴다", 
     ).toBe("상대가 찌르기 알림을 꺼 뒀어요");
   });
 
-  it("쿨다운·미운동·크루 아님에 각각 다른 문구를 준다", () => {
+  it("쿨다운·미운동·땀짝 아님에 각각 다른 문구를 준다", () => {
     expect(
       pokeErrorMessage(new SocialError("poke_cooldown", "poke_cooldown")),
     ).toContain("24시간");
@@ -594,7 +594,7 @@ describe("pokeErrorMessage — 서버만 아는 실패를 문구로 옮긴다", 
       ),
     ).toContain("오늘 운동을 마쳐야");
     expect(pokeErrorMessage(new SocialError("not_crew", "not_crew"))).toBe(
-      "크루가 아니에요",
+      "땀짝이 아니에요",
     );
   });
 

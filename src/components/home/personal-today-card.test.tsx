@@ -112,7 +112,7 @@ describe("PersonalTodayCard — 승인된 지표만 그린다", () => {
    * 사용자 지시로 지워졌다 — 완료 인원은 크루 카드 헤더 칩이, 내 상태는 위
    * `운동 전` 알약이 이미 말한다. 되살리면 화면이 같은 말을 두 번 한다.
    */
-  it("크루 완료 인원을 다시 문장으로 적지 않는다", () => {
+  it("땀짝 완료 인원을 다시 문장으로 적지 않는다", () => {
     const { container } = render(
       <PersonalTodayCard
         profile={{ nickname: "dev-테스터A", avatarUrl: null }}
@@ -125,9 +125,9 @@ describe("PersonalTodayCard — 승인된 지표만 그린다", () => {
         now={NOW}
       />,
     );
-    expect(container.textContent).not.toMatch(/크루 \d+명 중/);
+    expect(container.textContent).not.toMatch(/땀짝 \d+명 중/);
     expect(container.textContent).not.toContain("나는 아직");
-    expect(container.textContent).not.toContain("크루 현황을 불러오는 중");
+    expect(container.textContent).not.toContain("땀짝 현황을 불러오는 중");
   });
 
   /**

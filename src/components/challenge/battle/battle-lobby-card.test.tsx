@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 const crewOf = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ id: `c${i}`, nickname: `크루${i}`, avatar_url: null }));
+  Array.from({ length: n }, (_, i) => ({ id: `c${i}`, nickname: `땀짝${i}`, avatar_url: null }));
 
 function renderCard(over: Partial<Parameters<typeof BattleLobbyCard>[0]> = {}) {
   const onInvite = vi.fn();
@@ -91,20 +91,20 @@ describe("BattleLobbyCard", () => {
     expect(onInvite).toHaveBeenCalledTimes(1);
   });
 
-  it("크루가 없으면 크루 줄을 숨긴다", () => {
+  it("땀짝이 없으면 땀짝 줄을 숨긴다", () => {
     renderCard({ crew: [] });
     expect(screen.queryByTestId("lobby-crew")).toBeNull();
   });
 
-  it("크루를 불러오는 중(null)이면 크루 줄을 숨긴다", () => {
+  it("땀짝을 불러오는 중(null)이면 땀짝 줄을 숨긴다", () => {
     renderCard({ crew: null });
     expect(screen.queryByTestId("lobby-crew")).toBeNull();
   });
 
-  it("크루는 전원 얼굴로 보이고, 상대·VS로 부르지 않는다", () => {
+  it("땀짝은 전원 얼굴로 보이고, 상대·VS로 부르지 않는다", () => {
     renderCard({ crew: crewOf(8) });
     const row = screen.getByTestId("lobby-crew");
-    expect(within(row).getByText("내 크루 8명")).toBeTruthy();
+    expect(within(row).getByText("내 땀짝 8명")).toBeTruthy();
     expect(within(row).getByText("눌러서 같이 할 사람 고르기")).toBeTruthy();
     expect(row.querySelectorAll('[data-testid="lobby-crew-face"]').length).toBe(8);
     expect(row.textContent).not.toMatch(/VS|상대/);
@@ -116,24 +116,24 @@ describe("BattleLobbyCard", () => {
     expect(onInvite).toHaveBeenCalledWith([]);
   });
 
-  it("크루를 눌러 고르면 버튼에 인원이 붙고, 고른 사람만 크루 순서대로 넘긴다", () => {
+  it("땀짝을 눌러 고르면 버튼에 인원이 붙고, 고른 사람만 땀짝 순서대로 넘긴다", () => {
     const { onInvite } = renderCard({ crew: crewOf(4) });
-    fireEvent.click(screen.getByRole("button", { name: "크루2 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "크루0 고르기" }));
-    expect(screen.getByRole("button", { name: "크루0 고름" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "땀짝2 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "땀짝0 고르기" }));
+    expect(screen.getByRole("button", { name: "땀짝0 고름" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("2명 골랐어요")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "친구 불러오기 (2명)" }));
     expect(onInvite).toHaveBeenCalledWith([
-      { id: "c0", nickname: "크루0", avatar_url: null },
-      { id: "c2", nickname: "크루2", avatar_url: null },
+      { id: "c0", nickname: "땀짝0", avatar_url: null },
+      { id: "c2", nickname: "땀짝2", avatar_url: null },
     ]);
   });
 
   it("한 번 더 누르면 고르기가 풀린다", () => {
     const { onInvite } = renderCard({ crew: crewOf(2) });
-    fireEvent.click(screen.getByRole("button", { name: "크루1 고르기" }));
-    fireEvent.click(screen.getByRole("button", { name: "크루1 고름" }));
-    expect(screen.getByRole("button", { name: "크루1 고르기" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "땀짝1 고르기" }));
+    fireEvent.click(screen.getByRole("button", { name: "땀짝1 고름" }));
+    expect(screen.getByRole("button", { name: "땀짝1 고르기" }).getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "친구 불러오기" }));
     expect(onInvite).toHaveBeenCalledWith([]);
   });

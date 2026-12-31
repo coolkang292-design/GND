@@ -123,20 +123,26 @@ describe("shouldAutoSetQuest — 자동 세팅 조건", () => {
 describe("questPushCopy — 알림", () => {
   it("제목은 항상 '오늘의 퀘스트가 도착했어요'", () => {
     for (const kind of ["repeat", "walk", "interval"] as const) {
-      expect(questPushCopy(kind, TODAY).title).toBe(QUEST_PUSH_TITLE);
+      expect(questPushCopy(kind, "어제 해내셨어요").title).toBe(QUEST_PUSH_TITLE);
     }
     expect(QUEST_PUSH_TITLE).toContain("오늘의 퀘스트가 도착했어요");
   });
 
   it("지난 운동·걷기는 '열면 운동이 세팅돼 있어요', 인터벌은 그 말을 하지 않는다 (거짓 금지)", () => {
-    expect(questPushCopy("repeat", TODAY).body).toContain("열면 운동이 세팅돼 있어요");
-    expect(questPushCopy("walk", TODAY).body).toContain("열면 운동이 세팅돼 있어요");
-    expect(questPushCopy("interval", TODAY).body).not.toContain("세팅돼 있어요");
+    expect(questPushCopy("repeat", "어제 해내셨어요").body).toContain("열면 운동이 세팅돼 있어요");
+    expect(questPushCopy("walk", "어제 해내셨어요").body).toContain("열면 운동이 세팅돼 있어요");
+    expect(questPushCopy("interval", "어제 해내셨어요").body).not.toContain("세팅돼 있어요");
+  });
+
+  it("본문은 받은 칭찬으로 시작한다", () => {
+    for (const kind of ["repeat", "walk", "interval"] as const) {
+      expect(questPushCopy(kind, "어제 해내셨어요").body).toMatch(/^어제 해내셨어요 · /);
+    }
   });
 
   it("혜택은 화면 카드와 같은 XP 상수", () => {
     for (const kind of ["repeat", "walk", "interval"] as const) {
-      expect(questPushCopy(kind, TODAY).body).toContain(`최대 +${MAX_DAILY_WORKOUT_XP_NOW} XP`);
+      expect(questPushCopy(kind, "어제 해내셨어요").body).toContain(`최대 +${MAX_DAILY_WORKOUT_XP_NOW} XP`);
     }
   });
 });

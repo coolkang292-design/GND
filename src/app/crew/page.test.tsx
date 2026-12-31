@@ -27,7 +27,7 @@ describe("CrewPage", () => {
   it("헤더 위쪽 여백이 상태표시줄을 피한다 (env(safe-area-inset-top))", () => {
     render(<CrewPage />);
 
-    const header = screen.getByRole("heading", { name: "크루" }).closest("header")!;
+    const header = screen.getByRole("heading", { name: "땀짝" }).closest("header")!;
     expect(header.style.paddingTop).toContain("env(safe-area-inset-top)");
     expect(screen.getByRole("link", { name: "닫기" }).className).toContain("tap-44");
     expect(header.className).not.toContain("pt-3");

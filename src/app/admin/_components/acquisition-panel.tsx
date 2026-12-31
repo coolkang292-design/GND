@@ -47,7 +47,7 @@ export function AcquisitionPanel({
 
         <div className="funnel">
           {origins.length === 0 ? (
-            <p className="muted">아직 크루 연결이 없습니다.</p>
+            <p className="muted">아직 땀짝 연결이 없습니다.</p>
           ) : (
             origins.map((o) => (
               <div className="frow" key={o.origin}>
@@ -119,7 +119,7 @@ export function AcquisitionPanel({
           통계가 조용히 거짓말을 합니다.
           <br />
           <b>데려온 사람</b>은 그 사람의 <b>첫 연결</b>을 만들어 준 경우만 셉니다.
-          이미 크루가 있는 사람이 남의 링크를 눌러도 초대자가 바뀌지 않습니다.
+          이미 땀짝이 있는 사람이 남의 링크를 눌러도 초대자가 바뀌지 않습니다.
         </div>
 
         <MetricHelp keys={["crew-origin", "origin-known", "top-inviters"]} />

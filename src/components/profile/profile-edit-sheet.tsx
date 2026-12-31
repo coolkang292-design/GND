@@ -418,7 +418,7 @@ export function ProfileEditSheet({
             className="w-full rounded-card-sm border border-line bg-surface-2 px-4 py-3 text-[15px] outline-none focus:border-accent"
           />
           <p className="mt-1.5 text-[11px] text-faint">
-            크루와 같은 챌린지 참가자에게만 보여요.
+            땀짝과 같은 챌린지 참가자에게만 보여요.
           </p>
 
           {error && (

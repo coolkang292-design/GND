@@ -41,7 +41,7 @@ export function pokeErrorMessage(e: unknown): string {
   if (code === "poke_requires_workout")
     return "오늘 운동을 마쳐야 콕 할 수 있어요 💪";
   if (code === "pokes_disabled") return "상대가 찌르기 알림을 꺼 뒀어요";
-  if (code === "not_crew") return "크루가 아니에요";
+  if (code === "not_crew") return "땀짝이 아니에요";
   return "찌르기를 보내지 못했어요";
 }
 
@@ -299,11 +299,9 @@ export function FriendBoardBody({
         {/* ⚠️ 제목이 **상태와 무관하게 하나**다 (2026-08-21). 옛 헤딩은 조회 상태마다
             `나의 크루` / `나의 크루 N명` / `크루와 함께하면 더 강해져요`로 갈렸는데,
             이제 이 카드는 "오늘"을 말하는 자리라 인원수가 제목에 있을 이유가 없다. */}
-        {/* 시안의 `YOUR CREW` 제목. ⚠️ 접근 이름은 한글 `오늘의 크루`로 남긴다 — 화면
-            낭독과 테스트가 그 이름으로 이 카드를 찾는다. */}
+        {/* 2027-01-01: 시안의 `YOUR CREW`를 한글 제목으로 바꿨다 — '크루'를 '땀짝'으로 통일. */}
         <h3 className="text-[18px] font-black italic tracking-tight">
-          <span aria-hidden>YOUR CREW</span>
-          <span className="sr-only">오늘의 크루</span>
+          오늘의 땀짝
         </h3>
         {/* ⚠️ 완료 칩 — 2026-08-21 설계 검토에서 한 번 뺐다가 같은 날 사용자가
             목업을 보고 **되살리라고 지시했다**(보완 기준 2 철회).
@@ -330,7 +328,7 @@ export function FriendBoardBody({
           사라지고 각 행의 콕이 금색으로 열린다. */}
       {status === "ready" && !iWorkedOut && pokeable > 0 && (
         <p className="mt-1 px-0.5 text-[11px] text-muted">
-          내 땀 먼저! 운동을 마치면 크루를 콕 찌를 수 있어요
+          내 땀 먼저! 운동을 마치면 땀짝을 콕 찌를 수 있어요
         </p>
       )}
 
@@ -342,13 +340,13 @@ export function FriendBoardBody({
 
       {status === "failed" && (
         <p className="mt-2.5 rounded-card border border-line bg-surface px-3 py-3 text-xs text-muted">
-          크루 정보를 불러오지 못했어요.
+          땀짝 정보를 불러오지 못했어요.
         </p>
       )}
 
       {empty && (
         <p className="mt-2.5 rounded-card border border-line bg-surface px-3 py-3 text-xs text-muted">
-          같이 땀낼 크루, 아직 비어 있어요
+          같이 땀낼 땀짝, 아직 비어 있어요
         </p>
       )}
 
@@ -375,7 +373,7 @@ export function FriendBoardBody({
           href="/crew"
           className="mt-2 flex h-11 items-center justify-center rounded-card-sm border border-line bg-surface text-[13px] font-extrabold text-accent"
         >
-          크루 찾으러 가기 ›
+          땀짝 찾으러 가기 ›
         </Link>
       )}
 
@@ -389,7 +387,7 @@ export function FriendBoardBody({
           aria-expanded={expanded}
           className="mt-2 flex h-9 w-full items-center justify-center text-xs font-bold text-accent"
         >
-          {expanded ? "접기" : "전체 크루 보기 ›"}
+          {expanded ? "접기" : "전체 땀짝 보기 ›"}
         </button>
       )}
 

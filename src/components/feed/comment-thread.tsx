@@ -155,7 +155,7 @@ function CommentLine({
       <div className="min-w-0 flex-1">
         <p className="text-[13px] leading-snug break-words">
           <AuthorTap who={who} senderId={comment.senderId} onAuthorTap={onAuthorTap}>
-            <span className="font-extrabold">{who?.nickname ?? "크루원"}</span>
+            <span className="font-extrabold">{who?.nickname ?? "땀짝"}</span>
           </AuthorTap>{" "}
           {/* 운동 중에 온 말은 그 순간에만 보낼 수 있던 것이라 표식을 남긴다 */}
           {comment.fromCheer && <span className="text-accent">📣 </span>}
@@ -390,7 +390,7 @@ export function CommentThread({
       {replyTo && (
         <div className="flex items-center gap-2 rounded-card-sm bg-surface-2 px-2.5 py-1.5">
           <p className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-muted">
-            {people.get(replyTo.senderId)?.nickname ?? "크루원"}님에게 답글
+            {people.get(replyTo.senderId)?.nickname ?? "땀짝"}님에게 답글
           </p>
           <button
             type="button"

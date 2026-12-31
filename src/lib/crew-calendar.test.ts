@@ -55,7 +55,7 @@ describe("홈 프로필 달력 — 비공개 세션 노출 방지", () => {
     return sessions;
   }
 
-  it("크루 달력 조회에는 visibility=group 조건이 필수다", async () => {
+  it("땀짝 달력 조회에는 visibility=group 조건이 필수다", async () => {
     const sessions = setup();
     const result = await getPublicCrewCalendarMonth("friend-id", 2026, 10);
     expect(sessions.eq).toHaveBeenCalledWith("visibility", "group");

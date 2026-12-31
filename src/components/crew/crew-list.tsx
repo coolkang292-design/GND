@@ -68,13 +68,13 @@ export function CrewList({
 
       <section className="flex flex-col gap-2">
         <h2 className="text-[13px] font-extrabold text-muted">
-          내 크루 {members.length}명
+          내 땀짝 {members.length}명
         </h2>
         {members.length === 0 ? (
           <p className="rounded-card border border-dashed border-line px-3.5 py-6 text-center text-[13px] text-muted">
-            같이 땀낼 크루, 아직 비어 있어요.
+            같이 땀낼 땀짝, 아직 비어 있어요.
             <br />
-            닉네임으로 크루를 찾아보세요 🔍
+            닉네임으로 땀짝을 찾아보세요 🔍
           </p>
         ) : (
           members.map((m) => (

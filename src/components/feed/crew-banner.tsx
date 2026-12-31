@@ -42,10 +42,10 @@ export function CrewBanner() {
         <Icon name="users" size={26} className="relative flex-none text-accent" />
         <span className="relative min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-extrabold">
-            함께하는 크루가 더 강하게 만듭니다.
+            함께하는 땀짝이 더 강하게 만듭니다.
           </span>
           <span className="mt-0.5 block truncate text-[11.5px] text-muted">
-            크루와 챌린지를 만들고 함께 기록을 이어가세요.
+            땀짝과 챌린지를 만들고 함께 기록을 이어가세요.
           </span>
         </span>
         <Icon name="chevron" size={18} className="relative flex-none text-text" />

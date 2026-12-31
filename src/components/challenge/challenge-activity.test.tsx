@@ -120,11 +120,11 @@ describe("ChallengeActivity", () => {
     expect(await screen.findByText(/아직 이 챌린지에서 올라온 운동이 없어요/)).toBeTruthy();
   });
 
-  it("⚠️ 챌린지가 끝나면 닫힌다는 것과 크루 신청 경로를 안내한다", async () => {
+  it("⚠️ 챌린지가 끝나면 닫힌다는 것과 땀짝 신청 경로를 안내한다", async () => {
     mocks.getChallengeActivity.mockResolvedValue([item()]);
     render(<ChallengeActivity challengeId="c1" />);
     expect(await screen.findByText(/챌린지가 끝나면/)).toBeTruthy();
-    expect(screen.getByText(/크루로 신청/)).toBeTruthy();
+    expect(screen.getByText(/땀짝으로 신청/)).toBeTruthy();
   });
 
   it("서버가 막으면(빈 배열) 화면이 죽지 않는다", async () => {

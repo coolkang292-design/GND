@@ -9,7 +9,7 @@ import { toFeedBreakdown, toSocialError } from "./social";
  * 엉뚱한 게 먼저 잡히는" 사고가 나기 쉬운 구조다. 0038이 7개를 더했으므로
  * 새 코드가 제 이름으로 잡히는지 여기서 못 박는다.
  */
-describe("toSocialError — 0038 크루 연결 에러 코드", () => {
+describe("toSocialError — 0038 땀짝 연결 에러 코드", () => {
   const codes = [
     "self_request",
     "already_crew",

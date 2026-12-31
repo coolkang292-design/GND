@@ -23,7 +23,7 @@ describe("홈 상단 경쟁 보드 순서", () => {
     "utf8",
   );
 
-  it("내 카드 다음에 크루 카드, 그 아래 기존 홈 카드가 온다", () => {
+  it("내 카드 다음에 땀짝 카드, 그 아래 기존 홈 카드가 온다", () => {
     const me = src.indexOf("<PersonalTodayCard");
     const crew = src.indexOf("<FriendBoardCard");
     const active = src.indexOf("<ActiveWorkoutCards");
@@ -106,7 +106,7 @@ describe("홈 상단 경쟁 보드 순서", () => {
    * 지워지면서 배선도 걷어냈다. 다시 끌어올릴 일이 생기면 `useCallback`으로
    * 안정화해라 — 매 렌더 새 함수가 내려가면 자식 effect가 무한히 다시 돈다.
    */
-  it("크루 요약을 홈으로 끌어올리는 배선을 남겨 두지 않는다", () => {
+  it("땀짝 요약을 홈으로 끌어올리는 배선을 남겨 두지 않는다", () => {
     // ⚠️ prop **전달**만 본다. 왜 걷어냈는지 적은 주석은 남아 있어야 한다.
     expect(src).not.toContain("onSummaryChange={");
     expect(src).not.toContain("crewSummary={");

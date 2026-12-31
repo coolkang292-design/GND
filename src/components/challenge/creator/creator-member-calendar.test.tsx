@@ -38,7 +38,7 @@ describe("creator member calendar (app stamp calendar + day detail)", () => {
   it("uses creator wording, not the crew profile's", () => {
     const html = render();
     expect(html).toContain("챌린지에 반영된 운동 완료일");
-    expect(html).not.toContain("크루에게 공개된");
+    expect(html).not.toContain("땀짝에게 공개된");
     expect(html).not.toContain("운동 완료 캘린더"); // 카드 제목 "운동 기록"과 겹치지 않게
   });
 });

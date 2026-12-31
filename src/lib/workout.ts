@@ -1912,7 +1912,7 @@ export async function getLatestCrewWorkoutWithPhoto(
   return {
     sessionId: row.id,
     userId: row.user_id,
-    nickname: profile?.nickname ?? "크루원",
+    nickname: profile?.nickname ?? "땀짝",
     avatarUrl: profile?.avatar_url ?? null,
     imageUrl: signed.signedUrl,
     completedAt: new Date(row.completed_at),

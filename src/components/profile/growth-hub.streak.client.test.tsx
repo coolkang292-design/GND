@@ -86,7 +86,7 @@ import { GrowthHub } from "./growth-hub";
 afterEach(() => cleanup());
 
 describe("GrowthHub — 연속 일수", () => {
-  it("크루가 공개한 운동은 세지 않고 내 운동일만 센다", async () => {
+  it("땀짝이 공개한 운동은 세지 않고 내 운동일만 센다", async () => {
     render(<GrowthHub />);
     expect((await screen.findByTestId("summary-streak")).textContent).toBe("2");
     expect(screen.getByTestId("point-streak").textContent).toBe("2");

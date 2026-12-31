@@ -188,7 +188,7 @@ function RecruitDetailSheet({
             {challenge.photoRequired
               ? "📷 인증사진을 올린 운동만 집계돼요."
               : "인증사진 없이도 집계돼요."}{" "}
-            참가해도 서로 크루가 되지는 않아요.
+            참가해도 서로 땀짝이 되지는 않아요.
           </p>
 
           <JoinButton

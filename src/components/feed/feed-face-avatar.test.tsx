@@ -37,7 +37,7 @@ function faces(container: HTMLElement) {
 }
 
 describe("피드 아바타 — 이모지 대신 진화 캐릭터 얼굴", () => {
-  it("운동 중 스토리 트레이: 사진 없는 크루는 그 사람의 단계·외형 얼굴이 뜬다", async () => {
+  it("운동 중 스토리 트레이: 사진 없는 땀짝은 그 사람의 단계·외형 얼굴이 뜬다", async () => {
     mocks.rpc.mockResolvedValue({
       data: [
         { user_id: A, stage: 2, variant: "female" },
@@ -82,7 +82,7 @@ describe("피드 아바타 — 이모지 대신 진화 캐릭터 얼굴", () => 
     await waitFor(() => expect(faces(container)).toHaveLength(1));
     expect(faces(container)[0]).toBe("/characters/avatar/evolution_avatar_03.webp");
     // 이름을 모르는 사람(B)은 기존 그대로 "크루원"
-    expect(container.textContent).toContain("크루원");
+    expect(container.textContent).toContain("땀짝");
   });
 
   it("관계가 없어 값을 못 받으면 이모지 그대로다 (오류도 화면을 막지 않는다)", async () => {

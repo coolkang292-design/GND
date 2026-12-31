@@ -18,7 +18,7 @@ describe("CrewSearchResult", () => {
     const html = renderToStaticMarkup(
       <CrewSearchResult result={base} pending={false} onAction={() => {}} />,
     );
-    expect(html).toContain("크루 요청");
+    expect(html).toContain("땀짝 요청");
     expect(html).not.toContain('disabled=""');
   });
 
@@ -30,7 +30,7 @@ describe("CrewSearchResult", () => {
         onAction={() => {}}
       />,
     );
-    expect(html).toContain("이미 크루");
+    expect(html).toContain("이미 땀짝");
     expect(html).toContain('disabled=""');
   });
 

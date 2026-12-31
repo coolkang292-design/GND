@@ -448,7 +448,7 @@ export function MemberProfileSheet({
         code === "permanent_account_required"
           ? permanentAccountMessage("crew")
           : code === "already_crew"
-          ? "이미 크루예요"
+          ? "이미 땀짝이에요"
           : code === "request_exists"
             ? "이미 요청을 보냈어요"
             : code === "blocked_by_me"
@@ -589,7 +589,7 @@ export function MemberProfileSheet({
         ✨ 나를 한 줄로 소개해요
       </span>
       <span className="text-[11.5px] font-bold text-muted">
-        크루가 나를 알아야 같이 운동하자고 말을 걸어요
+        땀짝이 나를 알아야 같이 운동하자고 말을 걸어요
       </span>
     </button>
   );
@@ -754,17 +754,17 @@ export function MemberProfileSheet({
         {crewKnown === false && !onAvatarChanged && (
           <div className="mt-4 flex flex-col gap-2.5">
             <p className="text-sm text-muted">
-              아직 크루가 아니에요. 크루가 되면 챌린지가 끝나도 서로의 운동 소식을
+              아직 땀짝이 아니에요. 땀짝이 되면 챌린지가 끝나도 서로의 운동 소식을
               받아볼 수 있어요.
             </p>
 
             {requestState === "sent" ? (
               <p className="text-[13px] font-bold text-accent">
-                크루 요청을 보냈어요 🤝
+                땀짝 요청을 보냈어요 🤝
               </p>
             ) : requestState === "accepted" ? (
               <p className="text-[13px] font-bold text-accent">
-                크루가 됐어요! 🎉 다시 열면 프로필이 보여요
+                땀짝이 됐어요! 🎉 다시 열면 프로필이 보여요
               </p>
             ) : (
               <button
@@ -773,7 +773,7 @@ export function MemberProfileSheet({
                 disabled={requestState === "sending"}
                 className="h-12 rounded-card bg-accent text-sm font-extrabold text-accent-ink disabled:opacity-60"
               >
-                {requestState === "sending" ? "보내는 중…" : "크루 신청하기"}
+                {requestState === "sending" ? "보내는 중…" : "땀짝 신청하기"}
               </button>
             )}
 

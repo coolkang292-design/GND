@@ -234,7 +234,7 @@ beforeEach(() => {
   mocks.getMyGroups.mockResolvedValue([
     {
       id: "group-1",
-      name: "테스트 크루",
+      name: "테스트 땀짝",
       invite_code: "GND-TEST",
       owner_id: "old-user",
       created_at: "2026-07-01T00:00:00Z",
@@ -452,8 +452,8 @@ describe("ChallengePage 빈 대결 대기실", () => {
   it("종료만 있으면 대기실이 맨 위에 서고, 종료 목록은 그 아래 그대로다", async () => {
     mocks.getMyChallenges.mockResolvedValue([ended]);
     mocks.getCrewProfiles.mockResolvedValue([
-      { id: "c1", nickname: "크루1", avatar_url: null },
-      { id: "c2", nickname: "크루2", avatar_url: null },
+      { id: "c1", nickname: "땀짝1", avatar_url: null },
+      { id: "c2", nickname: "땀짝2", avatar_url: null },
     ]);
     render(<ChallengePage />);
 
@@ -461,7 +461,7 @@ describe("ChallengePage 빈 대결 대기실", () => {
     expect(within(lobby).getByRole("heading", { name: "NEXT BATTLE" })).toBeTruthy();
     expect(within(lobby).getByText("예전 참가자")).toBeTruthy();
     expect(within(lobby).getByText("지난 챌린지 1개 · 아래에서 결과 보기")).toBeTruthy();
-    expect(await within(lobby).findByText("내 크루 2명")).toBeTruthy();
+    expect(await within(lobby).findByText("내 땀짝 2명")).toBeTruthy();
     expect(mocks.getCrewProfiles).toHaveBeenCalledWith("old-user");
     // 종료 카드는 그대로 남는다
     expect(screen.getByText("끝난 챌린지")).toBeTruthy();
@@ -478,7 +478,7 @@ describe("ChallengePage 빈 대결 대기실", () => {
     expect(screen.queryByText(/지난 챌린지/)).toBeNull();
   });
 
-  it("크루를 못 읽어도 대기실은 서고 크루 줄만 숨긴다", async () => {
+  it("땀짝을 못 읽어도 대기실은 서고 땀짝 줄만 숨긴다", async () => {
     mocks.getMyChallenges.mockResolvedValue([ended]);
     mocks.getCrewProfiles.mockRejectedValue(new Error("network"));
     render(<ChallengePage />);
@@ -502,17 +502,17 @@ describe("ChallengePage 빈 대결 대기실", () => {
     expect(screen.getByRole("radio", { name: /누구나 참여/ }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("크루를 골라 부르면 만들기 창이 누구에게 초대가 가는지 말한다 — 닫으면 고른 사람은 비워진다", async () => {
+  it("땀짝을 골라 부르면 만들기 창이 누구에게 초대가 가는지 말한다 — 닫으면 고른 사람은 비워진다", async () => {
     mocks.getMyChallenges.mockResolvedValue([ended]);
     mocks.getCrewProfiles.mockResolvedValue([
-      { id: "c1", nickname: "크루1", avatar_url: null },
-      { id: "c2", nickname: "크루2", avatar_url: null },
+      { id: "c1", nickname: "땀짝1", avatar_url: null },
+      { id: "c2", nickname: "땀짝2", avatar_url: null },
     ]);
     render(<ChallengePage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "크루2 고르기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "땀짝2 고르기" }));
     fireEvent.click(screen.getByRole("button", { name: "친구 불러오기 (1명)" }));
-    expect(screen.getByTestId("create-invitees-hint").textContent).toBe("만들면 크루2님에게 초대 알림을 보내요");
+    expect(screen.getByTestId("create-invitees-hint").textContent).toBe("만들면 땀짝2님에게 초대 알림을 보내요");
 
     fireEvent.click(screen.getAllByRole("button", { name: "닫기" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "만들기" }));

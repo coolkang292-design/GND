@@ -107,7 +107,7 @@ describe("friendInviteShareMeta", () => {
     expect(
       friendInviteShareMeta({ inviterNickname: null, groupName: "리얼GND" })
         .title,
-    ).toBe("리얼GND 크루에 초대받았어요");
+    ).toBe("리얼GND 땀짝으로 초대받았어요");
   });
 
   it("아무것도 못 찾아도 제목이 비지 않는다", () => {

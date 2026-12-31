@@ -27,8 +27,8 @@ const TOGGLES: {
   desc: string;
 }[] = [
   { key: "morning_brief", label: "아침 브리핑", desc: "매일 오전 9시 스트릭 브리핑 ☀️" },
-  { key: "cheers", label: "응원", desc: "크루가 보낸 응원 📣" },
-  { key: "pokes", label: "찌르기", desc: "오늘 미운동 시 크루의 콕 👉" },
+  { key: "cheers", label: "응원", desc: "땀짝이 보낸 응원 📣" },
+  { key: "pokes", label: "찌르기", desc: "오늘 미운동 시 땀짝의 콕 👉" },
   { key: "ranks", label: "순위", desc: "챌린지 순위 변동·종료·시상대 🏁" },
 ];
 
@@ -238,7 +238,7 @@ export default function ProfilePage() {
           >
             <span className="flex items-center gap-2 text-[14px] font-extrabold">
               <Icon name="users" size={19} className="text-accent" />
-              크루
+              땀짝
               {requestCount > 0 && (
                 <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-accent-ink">
                   {requestCount}

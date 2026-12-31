@@ -147,7 +147,7 @@ describe("StoryTray — 피드는 한 줄이다", () => {
     const btn = await screen.findByLabelText(/스칼레또님 5분째 운동 중/);
     fireEvent.click(btn);
     expect(screen.queryByText("불태워")).toBeNull();
-    expect(screen.getByText(/크루가 응원을 보낼 수 있어요/)).toBeTruthy();
+    expect(screen.getByText(/땀짝이 응원을 보낼 수 있어요/)).toBeTruthy();
   });
 
   it("진행 중이 없으면 줄 자체를 그리지 않는다", async () => {

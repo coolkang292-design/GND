@@ -323,7 +323,7 @@ describe("viewingPassMetrics", () => {
 });
 
 describe("referralMetrics", () => {
-  it("연결 한 행이 두 사람을 크루 보유자로 만든다", () => {
+  it("연결 한 행이 두 사람을 땀짝 보유자로 만든다", () => {
     const m = referralMetrics([{ userA: "u1", userB: "u2" }], 4, 4);
     expect(m.crewLinks).toBe(1);
     expect(m.usersWithCrew).toEqual({ numerator: 2, denominator: 4 });
@@ -414,7 +414,7 @@ describe("activeCrewMetrics", () => {
     ).toBe(0);
   });
 
-  it("크루 쌍이 없으면 비율은 측정 불가(모수 0)다", () => {
+  it("땀짝 쌍이 없으면 비율은 측정 불가(모수 0)다", () => {
     const m = activeCrewMetrics([], [completed("a", inside)], period);
     expect(m.pairs).toBe(0);
     expect(m.bothActiveRate).toEqual({ numerator: 0, denominator: 0 });

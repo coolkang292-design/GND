@@ -6,7 +6,7 @@ function session(at: string, minutes: number, verification: CompletedSession["ve
   return { completedAt: new Date(at), durationSeconds: minutes * 60, verification };
 }
 
-describe("공개 크루 캘린더 집계", () => {
+describe("공개 땀짝 캘린더 집계", () => {
   it("동일 날짜 복수 완료를 날짜 도장 하나로 묶고 운동시간을 합산한다", () => {
     const month = summarizePublicCrewMonth([
       session("2026-10-05T00:00:00Z", 20),

@@ -114,7 +114,7 @@ describe("CoachCard", () => {
     expect(screen.getByText(/전문가와 상담하세요/)).toBeTruthy();
   });
 
-  it("강도를 누르면 페이지에 알린다 — 크루 피드 한마디를 채우는 데 쓴다 (2026-09-29)", async () => {
+  it("강도를 누르면 페이지에 알린다 — 땀짝 피드 한마디를 채우는 데 쓴다 (2026-09-29)", async () => {
     coach.loadSessionFeedback.mockResolvedValue(null);
     const onEffortChosen = vi.fn();
     render(<CoachCard userId="u1" sessionId="s1" onEffortChosen={onEffortChosen} />);

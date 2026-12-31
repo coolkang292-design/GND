@@ -62,7 +62,7 @@ describe("Avatar", () => {
     expect(screen.getByAltText("홍길동 프로필 사진")).toBeTruthy();
   });
 
-  it("사진은 lazy 로딩 — 피드·크루 목록에 여러 장이 한꺼번에 뜬다", () => {
+  it("사진은 lazy 로딩 — 피드·땀짝 목록에 여러 장이 한꺼번에 뜬다", () => {
     const { container } = render(<Avatar src="https://x.test/a.jpg" />);
     expect(container.querySelector("img")?.getAttribute("loading")).toBe("lazy");
   });

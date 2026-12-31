@@ -5838,7 +5838,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 ? null
                 : todayAnchor
                   ? "오늘 올린 피드에 이어서 보여요"
-                  : "크루 피드에 같이 보여요"
+                  : "땀짝 피드에 같이 보여요"
             }
             onSaved={(next) => {
               if (!todayAnchor) return setResultCaption(next);
@@ -6031,7 +6031,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             }}
             className="flex h-11 items-center justify-center rounded-card border border-line bg-surface text-sm font-bold"
           >
-            크루 현황 보러 가기
+            땀짝 현황 보러 가기
           </button>
         )}
         <button
@@ -6047,7 +6047,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
               : "bg-accent text-accent-ink active:bg-accent-press"
           }`}
         >
-          {feedPath ? "내 운동 피드에서 보기" : "크루 보러 가기"}
+          {feedPath ? "내 운동 피드에서 보기" : "땀짝 보러 가기"}
           <Icon name="chevron" size={17} strokeWidth={2.4} />
         </button>
         {xpDetailsOpen && xpEvents.length > 0 && (

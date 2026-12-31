@@ -506,7 +506,7 @@ function toFeedPreview(
     sessionIds: [row.id],
     cursorAt: completedAt,
     userId: row.user_id,
-    nickname: profile?.nickname ?? "크루원",
+    nickname: profile?.nickname ?? "땀짝",
     avatarUrl: profile?.avatar_url ?? null,
     title: row.title,
     completedAt,
@@ -918,7 +918,7 @@ export async function getActiveCrewSessions(
       {
         sessionId,
         userId: owner.userId,
-        nickname: profile?.nickname ?? "크루원",
+        nickname: profile?.nickname ?? "땀짝",
         avatarUrl: profile?.avatar_url ?? null,
         startedAt: owner.startedAt,
         exerciseNames: owner.exerciseNames,

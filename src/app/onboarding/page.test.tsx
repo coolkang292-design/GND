@@ -448,7 +448,7 @@ describe("OnboardingPage 챌린지 초대 모드", () => {
     expect(
       screen.queryByRole("button", { name: "카카오로 시작하기" }),
     ).toBeNull();
-    expect(screen.queryByText("크루에 들어가요")).toBeNull();
+    expect(screen.queryByText("땀짝에 들어가요")).toBeNull();
   });
 
   async function submitNickname(nick = "새참가자") {
@@ -639,13 +639,13 @@ describe("OnboardingPage 친구 초대 링크 모드", () => {
    * 이제 맺어지는 것은 **친구**다 — 크루 이름을 말하면 화면이 거짓말을 한다
    * (들어간 그룹이 없다).
    */
-  it("친구를 맺으면 상대 닉네임을 말하고 크루 이름은 말하지 않는다", async () => {
+  it("친구를 맺으면 상대 닉네임을 말하고 땀짝 이름은 말하지 않는다", async () => {
     await finishProfile();
 
     await screen.findByRole("heading", { name: "친구가 됐어요!" });
     expect(mocks.redeemInviteCode).toHaveBeenCalledWith("GND-7FDVC");
     expect(screen.getByText(/낭만송곳니/)).not.toBeNull();
-    expect(screen.queryByText(/크루 참여 완료/)).toBeNull();
+    expect(screen.queryByText(/땀짝 참여 완료/)).toBeNull();
     expect(screen.queryByText(/의 개노답 챌린지에 함께해요/)).toBeNull();
     // 다 썼으므로 이제 지운다 — 안 지우면 다음 가입이 같은 코드를 또 쓴다.
     expect(mocks.clearPendingInvite).toHaveBeenCalledOnce();
@@ -664,15 +664,15 @@ describe("OnboardingPage 친구 초대 링크 모드", () => {
   });
 
   /** 옛 그룹 코드 링크(카카오톡에 뿌려진 것)는 여전히 그룹 합류로 끝난다 */
-  it("옛 그룹 코드로 들어오면 크루 참여 완료로 끝난다", async () => {
+  it("옛 그룹 코드로 들어오면 땀짝 참여 완료로 끝난다", async () => {
     mocks.redeemInviteCode.mockResolvedValue({
       kind: "group",
-      groupName: "불꽃 크루",
+      groupName: "불꽃 땀짝",
     });
     await finishProfile();
 
-    await screen.findByRole("heading", { name: "크루 참여 완료!" });
-    expect(screen.getByText(/불꽃 크루/)).not.toBeNull();
+    await screen.findByRole("heading", { name: "땀짝이 됐어요!" });
+    expect(screen.getByText(/불꽃 땀짝/)).not.toBeNull();
   });
 
   /**

@@ -41,7 +41,7 @@ export function errorMessage(e: unknown): string {
   // 0044: create_challenge_room이 challenges.group_id(not null)를 채워야 해서
   // 그룹 없는 사람은 여기서 막힌다. 0062부터 개인 그룹을 만들어 주므로 드물다.
   if (msg.includes("no_group_yet"))
-    return "아직 크루가 없어요. 홈에서 크루를 만들거나 참여해 주세요";
+    return "아직 땀짝이 없어요. 내 정보에서 땀짝을 추가해 주세요";
   if (msg.includes("already_joined")) return "이미 참가한 챌린지예요";
   if (msg.includes("invalid_invite_code")) return "링크가 올바르지 않아요";
   if (msg.includes("not_host")) return "방장만 할 수 있어요";

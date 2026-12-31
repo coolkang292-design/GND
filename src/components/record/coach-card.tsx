@@ -354,7 +354,7 @@ export function CoachCard({
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-muted">
             숫자와 체감을 겹쳐 봐야 진짜 컨디션이 보여요. 강도를 누르면 바로 분석하고,
-            크루 피드에도 한마디로 남겨요.
+            땀짝 피드에도 한마디로 남겨요.
           </p>
           <p className="mt-3 text-[11px] font-bold text-faint">해당되면 먼저 체크</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">

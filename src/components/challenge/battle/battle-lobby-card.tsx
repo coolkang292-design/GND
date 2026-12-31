@@ -99,7 +99,7 @@ export function BattleLobbyCard({
         {crewList.length > 0 && (
           <div className="mt-3 rounded-card-sm bg-surface/60 px-3 pt-2 pb-1.5" data-testid="lobby-crew">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[12.5px] font-extrabold text-text">내 크루 {crewList.length}명</span>
+              <span className="text-[12.5px] font-extrabold text-text">내 땀짝 {crewList.length}명</span>
               <span className="truncate text-[11px] text-muted" aria-live="polite">
                 {picked.length > 0 ? `${picked.length}명 골랐어요` : "눌러서 같이 할 사람 고르기"}
               </span>
@@ -107,7 +107,7 @@ export function BattleLobbyCard({
             {/* w-0 + min-w-full: 크루가 많아도 넘치는 건 이 줄뿐이다(카드 폭을 늘리지 않는다) */}
             <div
               role="group"
-              aria-label="같이 할 크루 고르기"
+              aria-label="같이 할 땀짝 고르기"
               className="mt-1.5 flex w-0 min-w-full gap-1 overflow-x-auto overscroll-x-contain pb-1"
             >
               {crewList.map((c) => {

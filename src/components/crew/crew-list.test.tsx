@@ -55,8 +55,8 @@ describe("CrewList 레벨 표기", () => {
 });
 
 describe("CrewList", () => {
-  it("크루가 없고 요청도 없으면 빈 상태 안내를 낸다", () => {
-    expect(render([], [])).toContain("같이 땀낼 크루, 아직 비어 있어요");
+  it("땀짝이 없고 요청도 없으면 빈 상태 안내를 낸다", () => {
+    expect(render([], [])).toContain("같이 땀낼 땀짝, 아직 비어 있어요");
   });
 
   it("받은 요청이 있으면 수락·거절이 보인다", () => {
@@ -66,18 +66,18 @@ describe("CrewList", () => {
     expect(html).toContain("거절");
   });
 
-  it("크루원은 닉네임과 레벨을 보여준다", () => {
+  it("땀짝은 닉네임과 레벨을 보여준다", () => {
     const html = render([member], []);
     expect(html).toContain("낭만송곳니");
     // 이 픽스처는 640 XP(옛 누적 방식으로는 Lv.4)에 서버 레벨 3이다. 화면은 서버 값을 따른다(2026-11-22).
     expect(html).toContain("Lv.3");
   });
 
-  it("크루가 있으면 빈 상태 문구는 사라진다", () => {
-    expect(render([member], [])).not.toContain("같이 땀낼 크루, 아직 비어 있어요");
+  it("땀짝이 있으면 빈 상태 문구는 사라진다", () => {
+    expect(render([member], [])).not.toContain("같이 땀낼 땀짝, 아직 비어 있어요");
   });
 
-  it("크루 수를 제목에 낸다", () => {
-    expect(render([member], [])).toContain("내 크루 1명");
+  it("땀짝 수를 제목에 낸다", () => {
+    expect(render([member], [])).toContain("내 땀짝 1명");
   });
 });

@@ -296,6 +296,6 @@ describe("프로필 편집 입구 문구", () => {
 describe("프로필 편집 — 개인정보 한 줄 안내 (2026-12-02)", () => {
   it("사진 올리기 아래에 공개 범위 안내가 있다 — avatars 버킷은 public이다", async () => {
     await open();
-    expect(screen.getByText(/프로필 사진은 크루 밖 사람에게도 보일 수 있어요/)).not.toBeNull();
+    expect(screen.getByText(/프로필 사진은 땀짝이 아닌 사람에게도 보일 수 있어요/)).not.toBeNull();
   });
 });

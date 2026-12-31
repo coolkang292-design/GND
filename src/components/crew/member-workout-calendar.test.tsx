@@ -31,7 +31,7 @@ function render(data = SAMPLE, selected: string | null = null) {
   );
 }
 
-describe("크루 프로필 공개 운동 달력", () => {
+describe("땀짝 프로필 공개 운동 달력", () => {
   it("기존 WORKOUT 스탬프와 월별 공개 성과를 표시한다", () => {
     const html = render();
     expect(html).toContain("운동 완료 캘린더");

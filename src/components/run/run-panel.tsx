@@ -467,7 +467,7 @@ export function RunPanel({
                 }
               : null
           }
-          note="크루에게 보이는 운동이면 피드에 같이 나와요"
+          note="땀짝에게 보이는 운동이면 피드에 같이 나와요"
           onSaved={(caption) => setMood({ ...mood, caption })}
           onDone={() => setOpen("result")}
         />

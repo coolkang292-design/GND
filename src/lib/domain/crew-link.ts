@@ -62,13 +62,13 @@ export type CrewActionButton = {
 export function crewActionButton(relation: CrewRelation): CrewActionButton {
   switch (relation) {
     case "none":
-      return { label: "크루 요청", action: "send", disabled: false };
+      return { label: "땀짝 요청", action: "send", disabled: false };
     case "request_received":
       return { label: "수락하기", action: "accept", disabled: false };
     case "request_sent":
       return { label: "요청됨", action: "none", disabled: true };
     case "crew":
-      return { label: "이미 크루", action: "none", disabled: true };
+      return { label: "이미 땀짝", action: "none", disabled: true };
     case "self":
       return { label: "나예요", action: "none", disabled: true };
   }

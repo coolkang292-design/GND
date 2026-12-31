@@ -75,7 +75,7 @@ export function CrewCalendarMonthView({
   const selectedStamp: DayStamp | undefined = selected ? stamps.get(selected) : undefined;
 
   return (
-    <section aria-label={labels?.aria ?? (includePrivate ? "내 운동 완료 캘린더" : "크루 운동 완료 캘린더")} className={sectionClassName}>
+    <section aria-label={labels?.aria ?? (includePrivate ? "내 운동 완료 캘린더" : "땀짝 운동 완료 캘린더")} className={sectionClassName}>
       {labels?.title !== "" && <h4 className="text-sm font-extrabold">{labels?.title ?? "운동 완료 캘린더"}</h4>}
       <div className="mt-2.5 rounded-card border border-line bg-surface p-3">
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -158,12 +158,12 @@ export function CrewCalendarMonthView({
         )}
         {data.workoutDays === 0 && (
           <p className="mt-3 text-center text-[11.5px] text-muted">
-            {labels?.empty ?? (includePrivate ? "이 달에 완료한 운동이 없어요" : "이 달에 크루에게 공개된 완료 운동이 없어요")}
+            {labels?.empty ?? (includePrivate ? "이 달에 완료한 운동이 없어요" : "이 달에 땀짝에게 공개된 완료 운동이 없어요")}
           </p>
         )}
         <div className="mt-3 flex items-center gap-2 text-[11px] text-muted">
           <WorkoutCompleteStamp seed="crew-calendar-legend" className="h-6 w-6 flex-none" />
-          <span>{labels?.legend ?? (includePrivate ? "내 운동 완료일 (비공개 포함)" : "크루에게 공개된 운동 완료일")}</span>
+          <span>{labels?.legend ?? (includePrivate ? "내 운동 완료일 (비공개 포함)" : "땀짝에게 공개된 운동 완료일")}</span>
         </div>
       </div>
       <p className="mt-2 text-[10.5px] leading-relaxed text-faint">
@@ -207,7 +207,7 @@ export function MemberWorkoutCalendar({ userId, includePrivate = false }: { user
 
   if (!visible?.data) {
     return (
-      <section aria-label={includePrivate ? "내 운동 완료 캘린더" : "크루 운동 완료 캘린더"} className="mt-4 border-t border-line pt-3.5">
+      <section aria-label={includePrivate ? "내 운동 완료 캘린더" : "땀짝 운동 완료 캘린더"} className="mt-4 border-t border-line pt-3.5">
         <h4 className="text-sm font-extrabold">운동 완료 캘린더</h4>
         {visible?.error ? (
           <div className="mt-3 text-[12px] text-muted">

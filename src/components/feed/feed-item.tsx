@@ -448,7 +448,7 @@ function CardFooter({
           </span>
           <span className="text-[13px] leading-snug break-words">
             <span className="font-extrabold">
-              {item.people.get(liveCheer.senderId)?.nickname ?? "크루원"}
+              {item.people.get(liveCheer.senderId)?.nickname ?? "땀짝"}
             </span>{" "}
             {liveCheer.body}
           </span>

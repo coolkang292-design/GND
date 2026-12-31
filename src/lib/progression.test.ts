@@ -26,7 +26,7 @@ describe("실제 단계 표시 — XP 레벨과 분리", () => {
     expect(result.stageName).toBe("개척자");
     expect(result.characterPath).toBe("/characters/char-4.png");
   });
-  it("크루원 Lv.21·서버4단계도 개척자로 표시", async () => {
+  it("땀짝 Lv.21·서버4단계도 개척자로 표시", async () => {
     mocks.rpc.mockResolvedValue({ data: { totalXp: 10000, currentStage: 4 }, error: null });
     const result = await getCrewMemberProfile("crew");
     expect(result.currentLevel).toBe(21);

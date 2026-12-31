@@ -190,7 +190,7 @@ describe("gndLabel — 시상대 등급 (표시용)", () => {
     expect(gndLabel(4, 4)).toBe("개노답 확정");
   });
 
-  it("2인 크루: 1위 탈출, 2위 확정", () => {
+  it("2인 땀짝: 1위 탈출, 2위 확정", () => {
     expect(gndLabel(1, 2)).toBe("개노답 탈출!");
     expect(gndLabel(2, 2)).toBe("개노답 확정");
   });

@@ -88,7 +88,7 @@ describe("InviteSheet — 노출 조건", () => {
 });
 
 describe("InviteSheet — 초대 링크", () => {
-  it("링크 복사 버튼이 있다 (크루 밖 사람을 부르는 경로)", () => {
+  it("링크 복사 버튼이 있다 (땀짝이 아닌 사람을 부르는 경로)", () => {
     expect(html("host", "setup")).toContain("초대 링크 복사하기");
   });
 
@@ -98,7 +98,7 @@ describe("InviteSheet — 초대 링크", () => {
     // 태그를 걷어내고 "조건 → 결과" 순서로 단언한다 — 조건절을 빼고 단정문으로
     // 되돌리면 두 정규식이 모두 깨진다.
     const text = html("host", "setup").replace(/<[^>]*>/g, "");
-    expect(text).toMatch(/이미 개노답 챌린지를 쓰는 사람[^.]*서로 크루가 되지 않아요/);
+    expect(text).toMatch(/이미 개노답 챌린지를 쓰는 사람[^.]*서로 땀짝이 되지 않아요/);
     expect(text).toMatch(/개노답 챌린지가 처음인 사람[^.]*나와 친구가 돼요/);
     expect(text).toContain("이 챌린지 안에서만");
   });

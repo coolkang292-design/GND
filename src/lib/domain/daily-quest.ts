@@ -102,19 +102,18 @@ export const QUEST_PUSH_TITLE = "🎯 오늘의 퀘스트가 도착했어요";
  */
 export function questPushCopy(
   kind: SuggestionKind,
-  todayKey: string,
+  /** 첫마디 — 그 사람이 한 일에 대한 칭찬 (`questPraise`, 2027-01-01) */
+  praise: string,
 ): { title: string; body: string } {
-  const hook = pickByDay(
-    kind === "repeat" ? REPEAT_TITLES : kind === "walk" ? WALK_TITLES : INTERVAL_TITLES,
-    todayKey,
-  );
   const xp = `클리어하면 최대 +${MAX_DAILY_WORKOUT_XP_NOW} XP`;
   return {
     title: QUEST_PUSH_TITLE,
     body:
       kind === "interval"
-        ? `${hook} · ${xp}`
-        : `${hook} · 열면 운동이 세팅돼 있어요 · ${xp}`,
+        ? `${praise} · 오늘은 4분이면 돼요 · ${xp}`
+        : kind === "walk"
+          ? `${praise} · 10분이면 돼요. 열면 운동이 세팅돼 있어요 · ${xp}`
+          : `${praise} · 열면 운동이 세팅돼 있어요 · ${xp}`,
   };
 }
 

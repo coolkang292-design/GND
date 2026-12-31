@@ -23,7 +23,7 @@ describe("home competition rules", () => {
     expect(TODAY_STATUS_LABEL.idle).toBe("운동 전");
   });
 
-  it("크루 완료 인원은 크루 행만 센다", () => {
+  it("땀짝 완료 인원은 땀짝 행만 센다", () => {
     expect(
       crewTodaySummary([
         { status: "done" },

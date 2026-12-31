@@ -54,7 +54,7 @@ export function ProfileHeader({ onEdit }: { onEdit: () => void }) {
           {profile?.nickname ?? " "}
         </p>
         <p className="mt-0.5 line-clamp-2 text-[12px] text-muted">
-          {profile?.bio || "소개를 적어 크루에게 나를 알려 보세요"}
+          {profile?.bio || "소개를 적어 땀짝에게 나를 알려 보세요"}
         </p>
       </div>
       <button

@@ -16,11 +16,11 @@ describe("todaysWorkoutLookupIds", () => {
     expect(todaysWorkoutLookupIds("me", ["a", "b"])).toEqual(["me", "a", "b"]);
   });
 
-  it("크루가 없어도 내 id는 조회한다", () => {
+  it("땀짝이 없어도 내 id는 조회한다", () => {
     expect(todaysWorkoutLookupIds("me", [])).toEqual(["me"]);
   });
 
-  it("크루 목록에 내가 섞여 들어와도 중복으로 넣지 않는다", () => {
+  it("땀짝 목록에 내가 섞여 들어와도 중복으로 넣지 않는다", () => {
     expect(todaysWorkoutLookupIds("me", ["a", "me", "b"])).toEqual([
       "me",
       "a",
@@ -28,7 +28,7 @@ describe("todaysWorkoutLookupIds", () => {
     ]);
   });
 
-  it("로그인 전이면 크루만 조회한다", () => {
+  it("로그인 전이면 땀짝만 조회한다", () => {
     expect(todaysWorkoutLookupIds(null, ["a", "b"])).toEqual(["a", "b"]);
   });
 

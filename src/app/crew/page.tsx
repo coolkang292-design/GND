@@ -103,12 +103,12 @@ export default function CrewPage() {
       try {
         if (target.relation === "request_received" && target.requestId) {
           await acceptCrewRequest(target.requestId);
-          toast(`${target.nickname}님과 크루가 됐어요 🤝`);
+          toast(`${target.nickname}님과 땀짝이 됐어요 🤝`);
         } else {
           const status = await sendCrewRequest(target.id);
           toast(
             status === "accepted"
-              ? `${target.nickname}님과 크루가 됐어요 🤝`
+              ? `${target.nickname}님과 땀짝이 됐어요 🤝`
               : `${target.nickname}님에게 요청을 보냈어요`,
           );
         }
@@ -122,7 +122,7 @@ export default function CrewPage() {
         //        다음에 뭘 하면 되는지까지 한 문장에 담는다.
         if (code === "permanent_account_required")
           toast(permanentAccountMessage("crew"));
-        else if (code === "already_crew") toast("이미 크루예요");
+        else if (code === "already_crew") toast("이미 땀짝이에요");
         else if (code === "request_exists") toast("이미 요청을 보냈어요");
         else if (code === "target_not_found") toast("그 사람을 찾을 수 없어요");
         else toast("요청을 보내지 못했어요");
@@ -134,7 +134,7 @@ export default function CrewPage() {
     await withPending(request.requestId, async () => {
       try {
         await acceptCrewRequest(request.requestId);
-        toast(`${request.nickname}님과 크루가 됐어요 🤝`);
+        toast(`${request.nickname}님과 땀짝이 됐어요 🤝`);
         await reload();
       } catch {
         toast("수락하지 못했어요");
@@ -154,11 +154,11 @@ export default function CrewPage() {
   }
 
   async function remove(member: CrewMember) {
-    if (!confirm(`${member.nickname}님과 크루를 해제할까요?`)) return;
+    if (!confirm(`${member.nickname}님과 땀짝을 해제할까요?`)) return;
     await withPending(member.id, async () => {
       try {
         await removeCrew(member.id);
-        toast("크루를 해제했어요");
+        toast("땀짝을 해제했어요");
         await reload();
       } catch {
         toast("해제하지 못했어요");
@@ -177,7 +177,7 @@ export default function CrewPage() {
         style={{ paddingTop: "calc(0.75rem + env(safe-area-inset-top))" }}
       >
         <div>
-          <h1 className="text-[19px] font-extrabold tracking-tight">크루</h1>
+          <h1 className="text-[19px] font-extrabold tracking-tight">땀짝</h1>
           <p className="mt-0.5 text-[12.5px] text-muted">
             서로 수락한 사람끼리 운동 소식을 주고받아요
           </p>

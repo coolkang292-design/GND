@@ -200,7 +200,7 @@ describe("RetentionPanel", () => {
 });
 
 describe("FunnelPanel", () => {
-  it("단계와 크루 참여율을 렌더한다", () => {
+  it("단계와 땀짝 참여율을 렌더한다", () => {
     const html = renderToStaticMarkup(
       <FunnelPanel
         steps={[
@@ -214,7 +214,7 @@ describe("FunnelPanel", () => {
     );
     expect(html).toContain("가입·프로필 완료");
     expect(html).toContain("3회 운동 완료");
-    expect(html).toContain("크루 참여 30% (3/10)");
+    expect(html).toContain("땀짝 참여 30% (3/10)");
     expect(html).toContain("-20%"); // 10 → 8
   });
 
@@ -506,7 +506,7 @@ describe("EngagementPanel", () => {
       />,
     );
     expect(html).toContain("열람권 사용");
-    expect(html).toContain("크루 확산");
+    expect(html).toContain("땀짝 확산");
     expectNoBrokenNumbers(html);
   });
 

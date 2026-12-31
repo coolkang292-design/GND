@@ -397,7 +397,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
             <p className="py-4 text-center text-sm text-muted">불러오는 중…</p>
           ) : pinned === "missing" ? (
             <p className="rounded-card border border-line bg-surface p-4 text-center text-sm text-muted shadow-card">
-              지금은 볼 수 없는 운동이에요. 지워졌거나, 챌린지가 끝났거나, 크루가 아니게 됐어요.
+              지금은 볼 수 없는 운동이에요. 지워졌거나, 챌린지가 끝났거나, 땀짝이 아니게 됐어요.
             </p>
           ) : (
             <FeedItemCard
@@ -430,7 +430,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
             운동을 끝내면 여기에 나타나요
           </p>
           <p className="mt-1 text-xs text-muted">
-            내 정보 › 크루에서 닉네임으로 크루를 추가하면 서로의 운동도 보여요.
+            내 정보 › 땀짝에서 닉네임으로 땀짝을 추가하면 서로의 운동도 보여요.
           </p>
         </section>
       )}

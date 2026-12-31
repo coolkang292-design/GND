@@ -256,7 +256,7 @@ export default function AccountPage() {
               없으면 "지켜지지 않았다"는 경고만 남아 사용자가 할 일을 못 찾는다. */}
           {ready && !isProtected && linkable.length === 0 && !googleBlocked && (
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              <b className="text-fg">지금은 연결 수단이 꺼져 있어요.</b> 크루장에게
+              <b className="text-fg">지금은 연결 수단이 꺼져 있어요.</b> GND를 알려 준 땀짝에게
               알려 주세요.
             </p>
           )}

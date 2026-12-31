@@ -126,7 +126,7 @@ export function BattleLobbyQA({
   const meId = live ? (authUserId ?? "me") : "me";
   const fakeCrew = Array.from({ length: crewCount }, (_, i) => ({
     id: `c${i}`,
-    nickname: CREW_NAMES[i] ?? `크루${i + 1}`,
+    nickname: CREW_NAMES[i] ?? `땀짝${i + 1}`,
     avatar_url: null,
   }));
   const crew = live ? liveCrew : fakeCrew;
@@ -137,7 +137,7 @@ export function BattleLobbyQA({
   return (
     <main className="mx-auto min-h-dvh max-w-[480px] bg-bg px-4 py-4 text-text">
       <p className="mb-2 text-[11px] text-muted" data-testid="qa-stats">
-        QA{live ? " · ⚠️ LIVE(진짜 DB)" : ""} · state={state} · 크루 {crewCount} · 모집 {discoverCount} · 캐릭터 조회 {stats.faceCalls}번 · 가짜로 막은 RPC{" "}
+        QA{live ? " · ⚠️ LIVE(진짜 DB)" : ""} · state={state} · 땀짝 {crewCount} · 모집 {discoverCount} · 캐릭터 조회 {stats.faceCalls}번 · 가짜로 막은 RPC{" "}
         {stats.otherRpc.join(",") || "없음"} · 버린 기록 {stats.droppedInserts}
         {clicked ? ` · 누름: ${clicked}` : ""}
         <button type="button" className="ml-2 underline" onClick={() => rerender((x) => x + 1)}>

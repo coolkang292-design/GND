@@ -44,12 +44,12 @@ export function LiveCrewStrip() {
   const headline =
     others.length === 1
       ? `${others[0].nickname}님도 지금 운동 중`
-      : `크루 ${others.length}명이 지금 같이 운동 중`;
+      : `땀짝 ${others.length}명이 지금 같이 운동 중`;
 
   return (
     <>
       <section
-        aria-label="지금 같이 운동 중인 크루"
+        aria-label="지금 같이 운동 중인 땀짝"
         className="mb-2 rounded-[18px] border border-accent/40 bg-surface px-3 py-2.5"
       >
         <p className="flex items-center gap-1.5 text-[11.5px] font-extrabold text-accent">

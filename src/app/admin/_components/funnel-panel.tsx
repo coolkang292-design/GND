@@ -25,7 +25,7 @@ export function FunnelPanel({
           <h2>가입 후 첫 운동 전환</h2>
         </div>
         {/* 크루 참여는 퍼널 단계가 아니다 — 혼자모드가 단조성을 깨기 때문 */}
-        <span className="muted">크루 참여 {formatRatio(crew)}</span>
+        <span className="muted">땀짝 참여 {formatRatio(crew)}</span>
       </div>
 
       <div className="funnel">

@@ -63,11 +63,11 @@ beforeEach(() => {
  * 내가 운동 중인 건 이 화면에서 이미 안다.
  */
 describe("LiveCrewStrip", () => {
-  it("운동 중인 크루를 보여주고 나는 뺀다", async () => {
+  it("운동 중인 땀짝을 보여주고 나는 뺀다", async () => {
     mocks.getActiveCrewSessions.mockResolvedValue([OTHER, SECOND, MINE]);
     render(<LiveCrewStrip />);
 
-    expect(await screen.findByText("크루 2명이 지금 같이 운동 중")).toBeTruthy();
+    expect(await screen.findByText("땀짝 2명이 지금 같이 운동 중")).toBeTruthy();
     expect(screen.getByText("낭만송곳니")).toBeTruthy();
     expect(screen.getByText("12분째")).toBeTruthy();
     expect(screen.getByText("아라짱")).toBeTruthy();

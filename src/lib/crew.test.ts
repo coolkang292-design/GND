@@ -74,13 +74,13 @@ describe("redeemInviteCode — 친구 먼저, 옛 그룹 코드는 하위 호환
     const called = rpcDispatcher({
       accept_friend_invite: { error: pgError("invalid_friend_code") },
       join_group_with_code: {
-        data: { group_id: "g1", group_name: "불꽃 크루" },
+        data: { group_id: "g1", group_name: "불꽃 땀짝" },
       },
     });
 
     const result = await redeemInviteCode("GND-3Y7J5");
 
-    expect(result).toEqual({ kind: "group", groupName: "불꽃 크루" });
+    expect(result).toEqual({ kind: "group", groupName: "불꽃 땀짝" });
     expect(called).toEqual(["accept_friend_invite", "join_group_with_code"]);
   });
 

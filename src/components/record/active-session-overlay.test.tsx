@@ -671,15 +671,15 @@ describe("ActiveSessionOverlay — 유산소 목표 거꾸로 세기 (2026-12-13
   });
 });
 
-describe("ActiveSessionOverlay — 운동 중인 크루 줄 (2026-12-13)", () => {
-  it("넘겨 준 크루 줄을 그린다", () => {
-    renderInput({ crewSlot: <p>크루 줄</p> });
-    expect(screen.getByText("크루 줄")).toBeTruthy();
+describe("ActiveSessionOverlay — 운동 중인 땀짝 줄 (2026-12-13)", () => {
+  it("넘겨 준 땀짝 줄을 그린다", () => {
+    renderInput({ crewSlot: <p>땀짝 줄</p> });
+    expect(screen.getByText("땀짝 줄")).toBeTruthy();
   });
 
   it("휴식 화면에도 그린다 — 쉬는 동안 보는 게 제일 자연스럽다", () => {
-    render(<ActiveSessionOverlay {...restProps} crewSlot={<p>크루 줄</p>} />);
-    expect(screen.getByText("크루 줄")).toBeTruthy();
+    render(<ActiveSessionOverlay {...restProps} crewSlot={<p>땀짝 줄</p>} />);
+    expect(screen.getByText("땀짝 줄")).toBeTruthy();
   });
 });
 

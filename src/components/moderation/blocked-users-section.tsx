@@ -60,7 +60,7 @@ export function BlockedUsersSection() {
     <section className="rounded-card border border-line bg-surface p-4 shadow-card">
       <h2 className="text-sm font-bold">차단한 사람</h2>
       <p className="mt-1 text-xs text-muted">
-        차단을 풀면 서로의 게시물이 다시 보이고, 크루였다면 관계도 그대로 돌아와요.
+        차단을 풀면 서로의 게시물이 다시 보이고, 땀짝이었다면 관계도 그대로 돌아와요.
       </p>
 
       <ul className="mt-3 flex flex-col gap-2">

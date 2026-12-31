@@ -152,7 +152,7 @@ export function StoryCheerSheet({
               비워 두면 "왜 아무것도 없지?"가 되므로 이유를 적는다. */}
           {isMine ? (
             <p className="mt-3 text-[12.5px] text-muted">
-              지금 운동 중이에요. 크루가 응원을 보낼 수 있어요.
+              지금 운동 중이에요. 땀짝이 응원을 보낼 수 있어요.
             </p>
           ) : (
             <CheerActions

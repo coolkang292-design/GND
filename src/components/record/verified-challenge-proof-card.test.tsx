@@ -5,7 +5,7 @@ import { VerifiedChallengeProofCard } from "./verified-challenge-proof-card";
 
 afterEach(cleanup);
 const gains=[{type:"workout_days" as const,label:"운동한 날",delta:1,unit:"일",target:24}];
-const base={ name:"크루 아침 운동",photoRequired:true,photoDone:false,gains };
+const base={ name:"땀짝 아침 운동",photoRequired:true,photoDone:false,gains };
 describe("VerifiedChallengeProofCard",()=>{
   it("never shows success while proof is missing, even if a stale confirmation exists",()=>{
     render(<VerifiedChallengeProofCard {...base} confirmation={{status:"confirmed",totals:[{type:"workout_days",label:"운동한 날",value:6,unit:"일",target:24}]}}/>);

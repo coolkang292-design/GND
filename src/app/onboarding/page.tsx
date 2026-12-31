@@ -539,7 +539,7 @@ export default function OnboardingPage() {
               ? doneInfo.alreadyFriends
                 ? "이미 친구예요"
                 : "친구가 됐어요!"
-              : "크루 참여 완료!"}
+              : "땀짝이 됐어요!"}
           </h1>
           <p className="mt-1.5 text-[14px] text-muted">
             {doneInfo.mode === "friend"

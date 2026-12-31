@@ -58,7 +58,7 @@ export function CheerPointModal({
           +{points} P
         </p>
         <p className="mt-1.5 text-[11px] text-faint">
-          같은 크루원에게는 하루 한 번만 받아요
+          같은 땀짝에게는 하루 한 번만 받아요
         </p>
 
         <button

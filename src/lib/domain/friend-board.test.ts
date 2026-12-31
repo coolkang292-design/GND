@@ -445,7 +445,7 @@ describe("pokeableFriendCount — 안내 문구용", () => {
 });
 
 describe("캐릭터 이미지 — 프로필 이모지가 아니라 현재 레벨", () => {
-  it("서버가4단계라고 주면 XP가Lv.21이어도 홈 크루에 개척자를 표시한다", () => {
+  it("서버가4단계라고 주면 XP가Lv.21이어도 홈 땀짝에 개척자를 표시한다", () => {
     const [row] = buildFriendRows({
       crew: [{ id: "held", nickname: "진화 대기", avatarUrl: null, totalXp: 10000, currentStage: 4 }],
       activity: new Map(), badges: new Map(), activeUserIds: new Set(),

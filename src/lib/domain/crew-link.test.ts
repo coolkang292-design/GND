@@ -40,10 +40,10 @@ describe("orderedPair", () => {
 
 describe("crewActionButton", () => {
   const cases: [CrewRelation, string, boolean][] = [
-    ["none", "크루 요청", false],
+    ["none", "땀짝 요청", false],
     ["request_received", "수락하기", false],
     ["request_sent", "요청됨", true],
-    ["crew", "이미 크루", true],
+    ["crew", "이미 땀짝", true],
     ["self", "나예요", true],
   ];
   it.each(cases)("%s → %s (disabled=%s)", (relation, label, disabled) => {

@@ -131,7 +131,7 @@ describe("CommentThread — 작성자 탭", () => {
         onAuthorTap={onTap}
       />,
     );
-    expect(screen.getByText("크루원")).toBeTruthy();
+    expect(screen.getByText("땀짝")).toBeTruthy();
     expect(screen.queryByLabelText(/프로필 보기/)).toBeNull();
   });
 });
@@ -181,7 +181,7 @@ describe("LikersSheet — 좋아요 누른 사람 탭", () => {
     );
     expect(screen.queryByLabelText(/프로필 보기/)).toBeNull();
     expect(screen.getByText("나자신")).toBeTruthy();
-    expect(screen.getByText("크루원")).toBeTruthy();
+    expect(screen.getByText("땀짝")).toBeTruthy();
   });
 
   it("콜백이 없으면 아무것도 버튼이 아니다", () => {
