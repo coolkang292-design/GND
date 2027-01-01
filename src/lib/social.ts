@@ -1,3 +1,4 @@
+import { recordedInterval } from "@/lib/domain/tabata";
 import { parseProgressEvent, type ProgressEvent } from "@/lib/domain/progress-event";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -255,6 +256,7 @@ type FeedSessionRow = {
   progress_note?: string | null; // 0142
   progress_event?: unknown; // 0143 — jsonb, `parseProgressEvent`로 모양을 확인한다
   tabata_minutes?: number | null; // 0019
+  interval_start_index?: number | null; // 0145
 
 };
 
@@ -438,7 +440,7 @@ async function fetchFeedSessions(visibleIds: string[], options: FeedOptions): Pr
   const { before, onlySessionId, photoOnly } = options;
   const supabase = getSupabaseBrowserClient();
   const columns =
-    "id, user_id, title, completed_at, duration_minutes, record_note, progress_note, progress_event, tabata_minutes";
+    "id, user_id, title, completed_at, duration_minutes, record_note, progress_note, progress_event, tabata_minutes, interval_start_index";
   // 알림 링크도 같은 공개·완료·크루 조건을 쓴다. 사진 경로와 세트는
   // 목록에서 승인된 세션 번호를 받은 다음 각 표에서 한꺼번에 읽는다.
   let query = supabase
@@ -534,7 +536,9 @@ async function hydrateFeedItems(
       recordNote: r.record_note ?? null,
       progressNote: r.progress_note ?? null,
       progressEvent: parseProgressEvent(r.progress_event),
-      tabataMinutes: r.tabata_minutes ?? null,
+      // 인터벌을 통째로 건너뛴 운동에 "전신 인터벌" 배지를 붙이지 않는다 (2027-01-02)
+      tabataMinutes: recordedInterval(workoutExercises, r.tabata_minutes, r.interval_start_index)
+        .tabataMinutes,
       breakdown: toFeedBreakdown(workoutExercises),
       reactions: reaction?.counts ?? { fire: 0, clap: 0, like: 0 },
       myReactions: reaction?.mine.get(myUserId) ?? new Set<ReactionType>(),

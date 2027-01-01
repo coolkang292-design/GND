@@ -13,9 +13,9 @@ vi.mock("@/lib/workout-plan", () => mocks);
 
 import {
   addToDayPlan,
+  clearDayPlansAfterWorkout,
   consolidateDayPlans,
   consolidateUpcomingPlans,
-  settlePlanAfterWorkout,
 } from "./day-plan-store";
 
 function ex(name: string): PlanExercise {
@@ -349,64 +349,45 @@ describe("addToDayPlan", () => {
   });
 });
 
-describe("settlePlanAfterWorkout", () => {
-  it("하나도 안 한 종목만 남긴다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(
+describe("clearDayPlansAfterWorkout", () => {
+  const input = { userId: "u1", planDate: "2026-10-13", boundPlanId: "a" };
+
+  it("안 한 종목이 있어도 오늘 계획을 통째로 지운다 — 남기려고 고치지 않는다", async () => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([
       plan("a", { exercises: [ex("점프 스쿼트"), ex("풀업")] }),
-    );
-    const result = await settlePlanAfterWorkout("a", [
-      { name: "점프 스쿼트", sets: [{ done: true }] },
-      { name: "풀업", sets: [{ done: false }] },
     ]);
-    expect(result).toBe("trimmed");
-    expect(mocks.updateWorkoutPlan).toHaveBeenCalledWith({
-      planId: "a",
-      sourceSessionId: "s1",
-      exercises: [ex("풀업")],
-      tabataMinutes: null,
-    });
-    expect(mocks.deleteWorkoutPlan).not.toHaveBeenCalled();
-  });
-
-  it("다 했으면 지운다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(plan("a", { exercises: [ex("풀업")] }));
-    const result = await settlePlanAfterWorkout("a", [
-      { name: "풀업", sets: [{ done: true }] },
-    ]);
-    expect(result).toBe("deleted");
-    expect(mocks.deleteWorkoutPlan).toHaveBeenCalledWith("a");
-  });
-
-  it("계획 종목을 하나도 안 했으면 그대로 둔다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(plan("a", { exercises: [ex("풀업")] }));
-    const result = await settlePlanAfterWorkout("a", [
-      { name: "푸시업", sets: [{ done: true }] },
-    ]);
-    expect(result).toBe("kept");
+    expect(await clearDayPlansAfterWorkout(input)).toBe(1);
+    expect(mocks.getWorkoutPlansByDate).toHaveBeenCalledWith("u1", "2026-10-13");
+    expect(mocks.deleteWorkoutPlan.mock.calls).toEqual([["a"]]);
     expect(mocks.updateWorkoutPlan).not.toHaveBeenCalled();
-    expect(mocks.deleteWorkoutPlan).not.toHaveBeenCalled();
   });
 
-  it("인터벌·프로그램 회차는 예전처럼 통째로 지운다 — 회차 진행률은 세션이 센다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(plan("p", { programEnrollmentId: "e1" }));
-    expect(await settlePlanAfterWorkout("p", [])).toBe("deleted");
-    expect(mocks.deleteWorkoutPlan).toHaveBeenCalledWith("p");
-
-    mocks.deleteWorkoutPlan.mockClear();
-    mocks.getWorkoutPlanById.mockResolvedValue(plan("t", { tabataMinutes: 8 }));
-    expect(await settlePlanAfterWorkout("t", [])).toBe("deleted");
-    expect(mocks.deleteWorkoutPlan).toHaveBeenCalledWith("t");
+  it("묶이지 않은 그날 일반·인터벌 계획도 지운다", async () => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([
+      plan("g"),
+      plan("t", { tabataMinutes: 8 }),
+    ]);
+    expect(await clearDayPlansAfterWorkout({ ...input, boundPlanId: null })).toBe(2);
+    expect(mocks.deleteWorkoutPlan.mock.calls).toEqual([["g"], ["t"]]);
   });
 
-  it("이미 없어진 계획이면 아무것도 안 한다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(null);
-    const result = await settlePlanAfterWorkout("x", []);
-    expect(result).toBe("gone");
-    expect(mocks.deleteWorkoutPlan).not.toHaveBeenCalled();
+  it("프로그램 회차는 방금 한 것만 지우고, 안 한 회차는 남긴다", async () => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([
+      plan("a", { programEnrollmentId: "e1" }),
+      plan("p", { programEnrollmentId: "e1" }),
+      plan("g"),
+    ]);
+    expect(await clearDayPlansAfterWorkout(input)).toBe(2);
+    expect(mocks.deleteWorkoutPlan.mock.calls).toEqual([["a"], ["g"]]);
   });
 
-  // 자정 전에 시작한 운동을 자정 뒤에 끝내면 그 계획은 이미 지난 계획이다(0116).
-  // DB가 막는 것이 정상이고, 계획은 기록으로 남는다 — 실패가 아니다
+  it("묶인 계획이 그날 목록에 없어도(다른 날로 옮겨짐) id로 지운다", async () => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([]);
+    expect(await clearDayPlansAfterWorkout(input)).toBe(1);
+    expect(mocks.deleteWorkoutPlan.mock.calls).toEqual([["a"]]);
+  });
+
+  // 자정 전에 시작해 자정 뒤에 끝낸 운동 — 지난 계획은 DB가 막는 것이 정상이다(0116)
   it.each([
     ["past_plan_locked 메시지", new Error("past_plan_locked")],
     ["past_plan_date 메시지", new Error("past_plan_date")],
@@ -415,35 +396,17 @@ describe("settlePlanAfterWorkout", () => {
       { code: "P0001", message: "past_plan_locked: 지난 계획은 고칠 수 없다" },
     ],
     ["RLS로 행이 안 보이는 PGRST116", { code: "PGRST116", message: "0 rows" }],
-    ["메시지 없는 PGRST116", { code: "PGRST116" }],
-  ])("고치기가 지난 계획이라 막히면 locked — %s", async (_label, error) => {
-    mocks.getWorkoutPlanById.mockResolvedValue(
-      plan("a", { exercises: [ex("점프 스쿼트"), ex("풀업")] }),
-    );
-    mocks.updateWorkoutPlan.mockRejectedValue(error);
-    const result = await settlePlanAfterWorkout("a", [
-      { name: "점프 스쿼트", sets: [{ done: true }] },
-    ]);
-    expect(result).toBe("locked");
+  ])("지난 계획이라 막히면 실패로 올리지 않는다 — %s", async (_label, error) => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([plan("a")]);
+    mocks.deleteWorkoutPlan.mockRejectedValue(error);
+    expect(await clearDayPlansAfterWorkout(input)).toBe(0);
   });
 
-  it("지우기가 지난 계획이라 막혀도 locked", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(plan("a", { exercises: [ex("풀업")] }));
-    mocks.deleteWorkoutPlan.mockRejectedValue(new Error("past_plan_locked"));
-    const result = await settlePlanAfterWorkout("a", [
-      { name: "풀업", sets: [{ done: true }] },
-    ]);
-    expect(result).toBe("locked");
-  });
-
-  it("그 밖의 쓰기 오류는 다시 던진다", async () => {
-    mocks.getWorkoutPlanById.mockResolvedValue(
-      plan("a", { exercises: [ex("점프 스쿼트"), ex("풀업")] }),
-    );
-    mocks.updateWorkoutPlan.mockRejectedValue(new Error("network down"));
-    await expect(
-      settlePlanAfterWorkout("a", [{ name: "점프 스쿼트", sets: [{ done: true }] }]),
-    ).rejects.toThrow("network down");
+  it("하나가 실패해도 나머지는 지우고, 실패는 알린다", async () => {
+    mocks.getWorkoutPlansByDate.mockResolvedValue([plan("a"), plan("g")]);
+    mocks.deleteWorkoutPlan.mockRejectedValueOnce(new Error("network down"));
+    await expect(clearDayPlansAfterWorkout(input)).rejects.toThrow("network down");
+    expect(mocks.deleteWorkoutPlan.mock.calls).toEqual([["a"], ["g"]]);
   });
 });
 

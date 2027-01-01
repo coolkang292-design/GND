@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { intervalBlockNames, recordedInterval } from "@/lib/domain/tabata";
 import {
+  exercisesToRecord,
   isMissingClientCompletedAtColumn,
   newSet,
   toSetRows,
@@ -96,5 +98,52 @@ describe("isMissingClientCompletedAtColumn — 마이그레이션 전 배포 안
     expect(
       isMissingClientCompletedAtColumn({ code: "42501", message: "client_completed_at" }),
     ).toBe(false);
+  });
+});
+
+describe("exercisesToRecord — 안 한 종목은 기록에 남기지 않는다 (2027-01-02)", () => {
+  const item = (name: string, ...done: boolean[]) =>
+    exercise({ key: name, name, sets: done.map((d) => newSet({ done: d })) });
+  const names = (list: { exercise: LocalExercise }[]) => list.map((e) => e.exercise.name);
+
+  it("세트를 하나도 안 한 종목만 빼고, 일부만 한 종목은 둔다", () => {
+    const list = [item("스쿼트", true, false), item("풀업", false, false), item("런지", true)];
+    expect(names(exercisesToRecord(list, null))).toEqual(["스쿼트", "런지"]);
+  });
+
+  const BLOCK = ["버피", "점프 스쿼트", "마운틴 클라이머", "푸시업"];
+
+  it("인터벌을 했으면 블록 4종은 다 두고 앞뒤의 안 한 종목만 뺀다 — 번호는 당기지 않는다", () => {
+    const kept = exercisesToRecord(
+      [
+        item("벤치프레스", false),
+        item("스쿼트", true),
+        ...BLOCK.map((n, i) => item(n, i === 0)),
+        item("풀업", false),
+        item("런지", true),
+      ],
+      { startIndex: 2 },
+    );
+    expect(kept.map((e) => e.sortOrder)).toEqual([1, 2, 3, 4, 5, 7]);
+    const read = recordedInterval(kept.map((e) => ({ sort_order: e.sortOrder })), 4, 2);
+    expect(read).toEqual({ tabataMinutes: 4, intervalStartIndex: 1 });
+    expect(intervalBlockNames(names(kept), read.intervalStartIndex)).toEqual(BLOCK);
+  });
+
+  it("인터벌을 통째로 안 했으면 4종을 다 빼고, 읽을 때도 인터벌이 아니다", () => {
+    const kept = exercisesToRecord(
+      [item("스쿼트", true), ...BLOCK.map((n) => item(n, false))],
+      { startIndex: 1 },
+    );
+    expect(names(kept)).toEqual(["스쿼트"]);
+    expect(recordedInterval([{ sort_order: 0 }], 4, 1)).toEqual({
+      tabataMinutes: null,
+      intervalStartIndex: null,
+    });
+  });
+
+  it("옛 인터벌 기록(시작 위치 없음)은 그대로 읽는다", () => {
+    const rows = [0, 1, 2, 3].map((sort_order) => ({ sort_order }));
+    expect(recordedInterval(rows, 8, null)).toEqual({ tabataMinutes: 8, intervalStartIndex: null });
   });
 });

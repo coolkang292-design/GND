@@ -8,7 +8,6 @@ import {
   pickCompanionIntervalPlan,
   pickDayGeneralPlan,
   planDayMerge,
-  remainingAfterWorkout,
   settleOtherDayPlan,
 } from "./day-plan";
 import type { PlanExercise } from "./workout-plan";
@@ -183,28 +182,6 @@ describe("datesNeedingMerge", () => {
         "2026-10-13",
       ),
     ).toEqual(["2026-10-13"]);
-  });
-});
-
-describe("remainingAfterWorkout", () => {
-  const planned = [ex("점프 스쿼트"), ex("풀업"), ex("밴드 레터럴 레이즈")];
-
-  it("세트를 하나라도 끝낸 종목은 빼고 나머지를 남긴다", () => {
-    expect(
-      remainingAfterWorkout(planned, [
-        { name: "점프 스쿼트", sets: [{ done: true }, { done: false }] },
-        { name: "풀업", sets: [{ done: false }] },
-      ]).map((e) => e.name),
-    ).toEqual(["풀업", "밴드 레터럴 레이즈"]);
-  });
-
-  it("다 했으면 빈 배열", () => {
-    expect(
-      remainingAfterWorkout(
-        planned,
-        planned.map((e) => ({ name: e.name, sets: [{ done: true }] })),
-      ),
-    ).toEqual([]);
   });
 });
 

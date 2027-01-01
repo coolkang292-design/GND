@@ -135,25 +135,6 @@ export function datesNeedingMerge<P extends DayPlanLike>(
     .sort();
 }
 
-/**
- * 운동을 완료한 뒤 오늘 계획에 남길 종목 (사용자 결정 2026-10-13).
- *
- * 세트를 **하나라도** 끝낸 종목은 한 것으로 본다. 하나도 안 한 종목만 남는다 —
- * 하루 한 계획이 되면서, 예전처럼 통째로 지우면 "오전에 절반만"이 나머지까지
- * 지운다.
- */
-export function remainingAfterWorkout(
-  planned: PlanExercise[],
-  workout: { name: string; sets: { done: boolean }[] }[],
-): PlanExercise[] {
-  const done = new Set(
-    workout
-      .filter((item) => item.sets.some((set) => set.done))
-      .map((item) => normalizedExerciseName(item.name)),
-  );
-  return planned.filter((item) => !done.has(normalizedExerciseName(item.name)));
-}
-
 // ── 퀘스트 = 오늘 달력 계획 전부 (사용자 결정 2026-11-26) ─────────────────────
 //
 // 신고: "오늘의 퀘스트 운동과 달력에 등록된 운동이 다르다." 같은 날 일반 계획과 인터벌
@@ -227,7 +208,10 @@ function doneNames(items: readonly WorkoutItem[]): Set<string> {
 /**
  * 운동을 끝낸 뒤 **묶이지 않은** 오늘 계획을 어떻게 할지 (사용자 결정 2026-11-26).
  *
- * 예전엔 목록이 묶인 계획 하나만 정리했다(`settlePlanAfterWorkout`). 그래서 퀘스트(제안)로
+ * ⚠️ 2027-01-02부터 **챌린지 화면의 바로 달리기만** 이 규칙을 쓴다. 기록 탭에서 끝내면
+ *    그날 계획을 다 비운다(`clearDayPlansAfterWorkout`).
+ *
+ * 예전엔 목록이 묶인 계획 하나만 정리했다. 그래서 퀘스트(제안)로
  * 운동하거나 일반+인터벌을 한 번에 하면, 한 운동이 달력에 "예정"으로 남았다 — 운영
  * 10/27~11/25에 계획이 남은 운동일 12일이 있었다.
  *

@@ -11,6 +11,7 @@ describe("안 한 세트가 남았을 때 묻기", () => {
     const onClose = vi.fn();
     render(<FinishConfirm incomplete={3} withPhoto onConfirm={onConfirm} onClose={onClose} />);
     expect(screen.getByText("안 한 세트가 3개 남았어요")).toBeTruthy();
+    expect(screen.getByText(/오늘 계획은 비워져요/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "계속 운동하기" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
