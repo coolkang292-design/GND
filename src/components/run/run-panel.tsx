@@ -18,12 +18,12 @@ import { loadPhotoPrompt } from "@/lib/photo-prompt";
 import { Icon } from "@/components/ui/icon";
 import { PRIVACY_HINTS } from "@/lib/domain/privacy-notice";
 import { formatKm } from "@/lib/domain/challenge-donation";
+import { unusualRecord } from "@/lib/domain/unusual-record";
 import type { UpcomingPhotoRoom } from "@/lib/domain/challenge-confirmation";
 import { countedKm, paceLimitLabel } from "@/lib/domain/challenge-pace";
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import {
   RUN_KIND,
-  isUnusualKm,
   parseKm,
   pauseRun,
   resumeRun,
@@ -728,6 +728,15 @@ function RunForm({
   const km = parseKm(kmText);
   const total = Number(minText || 0) * 60 + Number(secText || 0);
   const pace = paceSecondsPerKm({ distanceKm: km ?? 0, durationSec: total });
+  /** 사람이 하기 어려운 거리·속도 — 막지 않고 한 번 되묻는다 */
+  const odd = unusualRecord({
+    name: RUN_KIND[kind].exerciseName,
+    exerciseType: "cardio",
+    weightKg: 0,
+    reps: 0,
+    distanceKm: km ?? 0,
+    seconds: total,
+  });
   const skipped = km !== null && km > 0 && total > 0 && isSkipped({ kind, km, seconds: total }, paceLimit);
 
   const photoFrom = photoRequired ? null : upcomingPhotoFrom({ kind, km: km ?? 0, seconds: total }, upcoming);
@@ -751,7 +760,7 @@ function RunForm({
     setFormError(problem);
     setAsking(null);
     if (problem || km === null) return;
-    if (isUnusualKm(km) && !skip.distance) {
+    if (odd && !skip.distance) {
       setAsking("distance");
       return;
     }
@@ -806,12 +815,13 @@ function RunForm({
           )}
           {asking === "distance" && (
             <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
-              <p className="text-[14px] font-extrabold">{formatKm(km ?? 0)}km가 맞나요?</p>
+              <p className="text-[14px] font-extrabold break-keep">{odd?.title}</p>
+              <p className="mt-1 text-[12.5px] break-keep text-muted">{odd?.body}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-card border border-line-strong text-[14px] font-bold">
+                <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-accent-ink">
                   고칠게요
                 </button>
-                <button type="button" onClick={() => submit({ distance: true })} className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-accent-ink">
+                <button type="button" onClick={() => submit({ distance: true })} className="h-12 rounded-card border border-line-strong text-[14px] font-bold">
                   네, 맞아요
                 </button>
               </div>

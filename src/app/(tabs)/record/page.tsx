@@ -120,6 +120,7 @@ import { cardioKindOf } from "@/lib/domain/cardio-kind";
 import { noteRecordBeaten } from "@/lib/record-beaten";
 import { RunPanel } from "@/components/run/run-panel";
 import { RUN_KIND, doneDistanceKm, isZeroDistance } from "@/lib/domain/run-log";
+import { unusualRecord } from "@/lib/domain/unusual-record";
 import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { isRunSession, loadRun } from "@/lib/run-session";
 import { nextRoutineSlotLevel, routineSlotLimit } from "@/lib/domain/routines";
@@ -3330,6 +3331,42 @@ function WorkoutScreen({ userId }: { userId: string }) {
     toggleDone(exercise.key, si);
   }
 
+  /** "네, 맞아요"라고 답한 기록 — 숫자를 고치면 다시 묻는다 */
+  const confirmedRecordsRef = useRef(new Set<string>());
+  /** 사람이 하기 어려운 기록이면 묻는 창을 띄우고 true (2027-01-01) */
+  function askUnusual(
+    ex: LocalExercise,
+    si: number,
+    { onYes, onFix }: { onYes: () => void; onFix?: () => void },
+  ): boolean {
+    const set = ex.sets[si];
+    const record = {
+      name: ex.name,
+      exerciseType: ex.exerciseType,
+      measure: ex.measure,
+      weightKg: set.weightKg,
+      reps: set.reps,
+      distanceKm: set.distanceKm,
+      seconds: durationSecondsOf(set),
+    };
+    const odd = unusualRecord(record);
+    const key = JSON.stringify([ex.key, set.key, record]);
+    if (!odd || confirmedRecordsRef.current.has(key)) return false;
+    clearAutoFinish();
+    setToast(null); // 안내가 창 위에 겹쳐 글씨를 가린다
+    setConfirmAsk({
+      ...odd,
+      keepLabel: "고칠게요",
+      confirmLabel: "네, 맞아요",
+      onKeep: onFix,
+      onConfirm: () => {
+        confirmedRecordsRef.current.add(key);
+        onYes();
+      },
+    });
+    return true;
+  }
+
   /** 0km라고 이미 알려 준 세트 */
   const zeroKmWarnedRef = useRef<string | null>(null);
   function toggleDone(exKey: string, si: number) {
@@ -3357,6 +3394,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       showToast("거리가 0km예요. 거리를 적어 주세요. 그대로 끝내려면 한 번 더 눌러요");
       return;
     }
+    if (willDone && askUnusual(ex, si, { onYes: () => toggleDone(exKey, si) })) return;
     const sourceKey = `${exKey}:${set.key}`;
     const restPlan = getRestCountdownTogglePlan(ex.exerciseType, willDone);
     if (restPlan.prepareAudio) prepareRestCountdownAudio();
@@ -4554,6 +4592,27 @@ function WorkoutScreen({ userId }: { userId: string }) {
     return draftRef.current.exercises.flatMap((e) => e.sets).filter((s) => !s.done).length;
   }
 
+  /**
+   * 끝낸 뒤에 숫자를 고친 세트까지 저장 직전에 본다 — 저장하면 고칠 수 없다.
+   * ⚠️ 자동 저장(마지막 세트·휴식 끝)도 지나가야 해서 `handleFinish`에서도 부른다.
+   */
+  function askUnusualDone(onYes: () => void): boolean {
+    return draftRef.current.exercises.some((ex, exerciseIndex) =>
+      ex.sets.some(
+        (set, setIndex) =>
+          set.done &&
+          askUnusual(ex, setIndex, {
+            onYes,
+            onFix: () => {
+              updateSet(ex.key, setIndex, { done: false, doneAtMs: null });
+              setFocusPos({ exerciseIndex, setIndex });
+              setMinimized(false);
+            },
+          }),
+      ),
+    );
+  }
+
   async function handleFinish({ incompleteOk = false }: { incompleteOk?: boolean } = {}) {
     // 이미 저장하고 사진 화면을 보는 중이다 — 같은 운동을 또 끝내지 않는다
     if (photoPromptRef.current) return;
@@ -4568,6 +4627,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     // 재진입 방지 — 버튼 disabled와 별개로, 타바타 자동 완료가 진행 중인
     // 수동 종료와 겹치면 같은 세션을 두 번 종료하려다 오류가 난다.
     if (finishingRef.current) return;
+    if (askUnusualDone(() => void handleFinish({ incompleteOk }))) return;
     const incomplete = incompleteSets();
     if (incomplete > 0 && !incompleteOk) {
       setFinishAsk({ incomplete, withPhoto: offersPhoto() });
@@ -4842,6 +4902,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
 
   /** 사용자가 **직접 누른** 종료. ⚠️ 카메라를 여는 데까지 await를 넣지 마라 (`useFinishCamera`) */
   function requestFinish(withPhoto: boolean) {
+    if (askUnusualDone(() => requestFinish(withPhoto))) return;
     const incomplete = incompleteSets();
     if (incomplete > 0 && !finishSaveError) {
       clearAutoFinish();

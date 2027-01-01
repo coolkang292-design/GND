@@ -1,7 +1,6 @@
 import type { LocalExercise } from "@/lib/workout";
 import { cardioKindOf } from "./cardio-kind";
 import { countedKm } from "./challenge-pace";
-import { DONATION_CHECK_DAY_KM } from "./challenge-donation";
 import { durationSecondsOf } from "./set-timer";
 
 /**
@@ -91,11 +90,6 @@ export function runFormError(input: { km: number | null; minutes: number | null 
   if (input.minutes === null || input.minutes <= 0) return "몇 분 동안 했는지 적어 주세요.";
   if (input.minutes > MAX_RUN_MINUTES) return "시간은 6시간보다 짧게 적어 주세요.";
   return null;
-}
-
-/** 막지는 않고 한 번 되묻는 거리 — 5.2를 52로 적는 실수 */
-export function isUnusualKm(km: number): boolean {
-  return km >= DONATION_CHECK_DAY_KM;
 }
 
 export function buildRunExercise(input: {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildRunExercise,
   doneDistanceKm,
-  isUnusualKm,
   isZeroDistance,
   parseKm,
   pausedSecondsFor,
@@ -74,11 +73,6 @@ describe("거리·시간 적기", () => {
     expect(runFormError({ km: 5, minutes: 0 })).toContain("몇 분");
     expect(runFormError({ km: 5, minutes: 360 })).toContain("6시간");
     expect(runFormError({ km: 520, minutes: 30 })).toContain("km");
-  });
-
-  it("52km처럼 큰 거리는 한 번 되묻는다", () => {
-    expect(isUnusualKm(52)).toBe(true);
-    expect(isUnusualKm(5.2)).toBe(false);
   });
 
   it("저장되는 종목은 거리로 세는 유산소다", () => {

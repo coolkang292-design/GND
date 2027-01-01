@@ -90,11 +90,26 @@ describe("RunPanel", () => {
     await ready();
     click(/뛰고 왔어요/);
     type("거리 km", "52");
-    type("시간 분", "30");
+    type("시간 분", "300");
     click(/저장하기/);
-    expect(screen.getByText("52.0km가 맞나요?")).toBeTruthy();
+    expect(screen.getByText("52km면 마라톤보다 먼데, 정말 다녀오셨어요?")).toBeTruthy();
     expect(api.completeRun).not.toHaveBeenCalled();
     click(/네, 맞아요/);
+    await waitFor(() => expect(api.completeRun).toHaveBeenCalled());
+  });
+
+  it("5km를 1분에 뛰었다고 적으면 되묻고, 고치면 그대로 저장된다", async () => {
+    show({ photoRequired: false });
+    await ready();
+    click(/뛰고 왔어요/);
+    type("거리 km", "5");
+    type("시간 분", "1");
+    click(/저장하기/);
+    expect(screen.getByText("5km를 1분에 뛰는 건 우사인 볼트도 불가능하지 않을까요?")).toBeTruthy();
+    click(/고칠게요/);
+    expect(api.completeRun).not.toHaveBeenCalled();
+    type("시간 분", "31");
+    click(/저장하기/);
     await waitFor(() => expect(api.completeRun).toHaveBeenCalled());
   });
 
