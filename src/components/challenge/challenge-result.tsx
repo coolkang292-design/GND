@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Icon } from "@/components/ui/icon";
+import { CrewSuggestCard } from "@/components/challenge/crew-suggest-card";
 import { RankingPodium } from "@/components/challenge/ranking-podium";
 import { ChallengeHero } from "@/components/challenge/detail/challenge-hero";
 import { DetailTabs } from "@/components/challenge/detail/detail-tabs";
@@ -39,12 +39,12 @@ import { TeamScoreboard } from "./team/team-scoreboard";
 import { teamRankingFor, type ChallengeTeam, type TeamAssignment } from "@/lib/team-challenge";
 
 /*
-  2026-10-07 최종 시안: 종료 상세 = 히어로 + `결과 요약 · 최종 랭킹 · 기록 분석 · 피드` 4탭.
+  2026-10-07 최종 시안: 종료 상세 = 히어로 + `결과 요약 · 최종 랭킹 · 기록 분석` 탭(피드 탭은 2027-01-01에 뺐다).
   종합 점수·순위 계산은 그대로다 — `rankParticipants`(종합점수, 동점 같은 등수)만 쓴다.
   종목 4종 순위는 `challenge-metrics.ts`(진행 중 랭킹과 같은 함수, 종료일까지).
 */
 
-type Tab = "summary" | "final" | "analysis" | "feed";
+type Tab = "summary" | "final" | "analysis";
 
 export function ResultView({
   challenge,
@@ -236,7 +236,6 @@ export function ResultView({
     { key: "summary", label: "결과 요약" },
     { key: "final", label: "최종 랭킹" },
     ...(report ? [{ key: "analysis" as const, label: "기록 분석" }] : []),
-    { key: "feed", label: "피드" },
   ];
 
   return (
@@ -252,6 +251,7 @@ export function ResultView({
         members={members}
       />
       {topSlot}
+      <CrewSuggestCard challengeId={challenge.id} />
       {/* 함께 모으는 방은 겨루지 않는다 — 점수·시상대 없이 거리와 달린 날(위 카드)이 결과다 (0169) */}
       {!together && (
       <>
@@ -317,14 +317,6 @@ export function ResultView({
       )}
 
       {tab === "analysis" && report && <RecordAnalysis me={report} rewards={rewards} />}
-
-      {tab === "feed" && (
-        <section className="flex flex-col items-center gap-1.5 rounded-card border border-line bg-surface px-4 py-6 text-center shadow-card">
-          <Icon name="feed" size={22} className="text-muted" />
-          <p className="text-[14px] font-extrabold">챌린지가 끝나 활동 피드가 닫혔어요</p>
-          <p className="text-[12px] text-muted">기간 중 기록은 최종 랭킹과 기록 분석에 남아 있어요.</p>
-        </section>
-      )}
       </>
       )}
 

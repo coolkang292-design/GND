@@ -756,7 +756,7 @@ describe("ChallengePage 진행 중 — 오늘 운동하기 · 공정성 안내",
     arrange();
     render(<ChallengePage />);
     await screen.findByText("운동 횟수 랭킹");
-    for (const tab of ["개요", "랭킹", "피드", "미션"]) {
+    for (const tab of ["개요", "랭킹", "미션"]) {
       fireEvent.click(screen.getByRole("tab", { name: tab }));
       expect(screen.queryByText(/열람권|참가자 성과/)).toBeNull();
     }

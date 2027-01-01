@@ -1964,23 +1964,3 @@ export async function getChallengeActivity(
     return [];
   }
 }
-
-/**
- * 이 운동이 올라와 있는 **진행 중인 내 챌린지** — 없으면 null (0176).
- *
- * 크루가 아닌 챌린지 참가자의 운동은 크루 피드에 없다. 알림을 눌러 온 사람을
- * 그 운동이 보이는 챌린지 화면으로 보내려고 찾는다.
- */
-export async function findActiveChallengeIdForSession(
-  sessionId: string,
-  userId: string,
-): Promise<string | null> {
-  const rooms = (await getMyChallenges(userId)).filter(
-    (c) => c.status === "active" && c.myStatus === "joined",
-  );
-  const activities = await Promise.all(rooms.map((c) => getChallengeActivity(c.id)));
-  const index = activities.findIndex((items) =>
-    items.some((item) => item.session_id === sessionId),
-  );
-  return index < 0 ? null : rooms[index].id;
-}

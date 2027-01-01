@@ -259,6 +259,15 @@ try {
   await admin.from("workout_sessions")
     .update({ status: "completed", completed_at: new Date().toISOString() })
     .eq("id", sess.id);
+  // 0184: 끝난 챌린지에서는 땀짝이 아닌 사람의 운동 글이 안 열린다
+  const closed = await rpc(C.token, "workout_session_crew_visible", { sid: sess.id });
+  check("⚠️ ended면 비크루에게 운동 글이 닫힌다 (0184)", closed.json === false, closed.text);
+  await admin.from("challenges").update({ status: "active" }).eq("id", challengeId);
+  const opened = await rpc(C.token, "workout_session_crew_visible", { sid: sess.id });
+  check("active면 비크루에게 운동 글이 열린다 (0184)", opened.json === true, opened.text);
+  const dSees = await rpc(D.token, "workout_session_crew_visible", { sid: sess.id });
+  check("무관한 D에게는 active여도 닫혀 있다 (0184)", dSees.json === false, dSees.text);
+  await admin.from("challenges").update({ status: "ended" }).eq("id", challengeId);
   const { data: sess2, error: s2err } = await admin.from("workout_sessions")
     .insert({ user_id: A.id, timezone: "Asia/Seoul", visibility: "group",
               status: "active", started_at: new Date().toISOString() })

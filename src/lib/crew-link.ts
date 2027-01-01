@@ -88,6 +88,30 @@ export async function getIncomingCrewRequests(): Promise<CrewRequest[]> {
   }));
 }
 
+export type CrewCandidate = {
+  userId: string;
+  nickname: string;
+  avatarUrl: string | null;
+  state: "none" | "requested" | "crew";
+};
+
+/** 끝난 챌린지에서 함께했지만 아직 땀짝이 아닌 사람 (0184) */
+export async function getChallengeCrewCandidates(challengeId: string): Promise<CrewCandidate[]> {
+  const supabase = getSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("get_challenge_crew_candidates", {
+    p_challenge_id: challengeId,
+  });
+  if (error) throw toSocialError(error);
+  return (
+    (data ?? []) as { user_id: string; nickname: string; avatar_url: string | null; requested: boolean }[]
+  ).map((r) => ({
+    userId: r.user_id,
+    nickname: r.nickname,
+    avatarUrl: r.avatar_url,
+    state: r.requested ? "requested" : "none",
+  }));
+}
+
 /** 요청 — 역방향 pending이 있으면 서버가 즉시 수락하고 'accepted'를 준다 */
 export async function sendCrewRequest(
   targetId: string,

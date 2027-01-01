@@ -137,7 +137,7 @@ describe("기부 현황 카드", () => {
     }
     // 진행 중 — 점수·미션 칸 없이 셋만 있고, 달리기 버튼이 바로 보인다 (0169)
     show({ goals, members });
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["현황", "순위", "피드"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["현황", "순위"]);
     expect(screen.queryByRole("heading", { name: "내 진행" })).toBeNull();
     expect(screen.getByRole("button", { name: /뛰고 왔어요/ })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/종합점수|미션/);

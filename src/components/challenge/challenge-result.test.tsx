@@ -77,13 +77,13 @@ function setup(opts: { myGoals?: boolean; n?: number } = {}) {
   return { onDiscover };
 }
 
-describe("종료 화면 — 최종 시안 (히어로 + 4탭)", () => {
-  it("히어로·4탭, 결과 요약이 먼저 — 내 순위·종합 점수·종목 4칸 순위", () => {
+describe("종료 화면 — 최종 시안 (히어로 + 3탭)", () => {
+  it("히어로·3탭, 결과 요약이 먼저 — 내 순위·종합 점수·종목 4칸 순위", () => {
     setup();
     expect(screen.getByText("챌린지 결과")).toBeTruthy();
     expect(screen.getByText("종료")).toBeTruthy();
     expect(screen.getByText("9.1 (화) ~ 9.14 (월)")).toBeTruthy();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["결과 요약", "최종 랭킹", "기록 분석", "피드"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["결과 요약", "최종 랭킹", "기록 분석"]);
     const cells = screen.getAllByTestId("metric-cell");
     expect(cells).toHaveLength(4);
     expect(cells[0].textContent).toContain("2회");
@@ -117,12 +117,6 @@ describe("종료 화면 — 최종 시안 (히어로 + 4탭)", () => {
     expect(screen.getAllByTestId("trend-point")).toHaveLength(3);
   });
 
-  it("피드 탭 — 끝난 챌린지는 활동 피드가 닫혔다고 말한다", () => {
-    setup();
-    fireEvent.click(screen.getByRole("tab", { name: "피드" }));
-    expect(screen.getByText("챌린지가 끝나 활동 피드가 닫혔어요")).toBeTruthy();
-  });
-
   it("목표를 안 건 사람 — 종합 점수 없음 안내, 기록 분석 탭·기록 인증 없음", () => {
     setup({ myGoals: false });
     expect(screen.getByText(/목표를 정하지 않아 종합 점수가 없어요/)).toBeTruthy();
@@ -133,7 +127,7 @@ describe("종료 화면 — 최종 시안 (히어로 + 4탭)", () => {
 
   it("지급 없는 보상(랜덤 상자·코인)·열람권 문구는 어디에도 없다", async () => {
     setup();
-    for (const t of ["결과 요약", "최종 랭킹", "기록 분석", "피드"]) {
+    for (const t of ["결과 요약", "최종 랭킹", "기록 분석"]) {
       fireEvent.click(screen.getByRole("tab", { name: t }));
       expect(screen.queryByText(/랜덤 아이템|코인|열람권/)).toBeNull();
     }

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getCrewFeed } from "./social";
+import { getActiveCrewSessions, getCrewFeed } from "./social";
 
 const getClient = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/client", () => ({
@@ -42,6 +42,58 @@ function setUpFeed(exercises: Promise<unknown[]> = Promise.resolve([exercise])) 
   }));
   return requests;
 }
+
+describe("같은 챌린지를 하는 사람 (0184)", () => {
+  const peer = { user_id: "peer", nickname: "민수", avatar_url: "p.png", challenge_id: "c1", challenge_name: "새해 달리기" };
+  const now = new Date().toISOString();
+  function setUp(peers: () => Response) {
+    const asked: string[] = [];
+    const fetch = vi.fn(async (input: string | Request | URL) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const table = url.pathname.split("/").at(-1);
+      if (table === "get_challenge_peers") return peers();
+      if (table === "crew_links") return Response.json([{ user_a: "me", user_b: "crew" }]);
+      // 땀짝이 아닌 사람의 프로필 표는 안 열린다
+      if (table === "profiles") return Response.json([{ id: "crew", nickname: "하루", avatar_url: null }]);
+      if (table === "workout_events") {
+        asked.push(url.searchParams.get("user_id")!);
+        return Response.json([{ session_id: "live", user_id: "peer", event_type: "workout_started", created_at: now, exercise_names: null }]);
+      }
+      if (table === "workout_sessions") {
+        if (url.searchParams.get("select") === "user_id,completed_at") {
+          return Response.json(["peer", "crew"].map((user_id) => ({ user_id, completed_at: now })));
+        }
+        asked.push(url.searchParams.get("user_id")!);
+        return Response.json([{ ...session, id: "s-peer", user_id: "peer" }, session]);
+      }
+      return Response.json([]);
+    });
+    getClient.mockReturnValue(createClient("https://feed-fixture.invalid", "test-key", {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+      global: { fetch },
+    }));
+    return asked;
+  }
+
+  it("땀짝 글과 함께 오고, 이름과 방 이름이 붙는다 — 땀짝 글에는 방 이름이 없다", async () => {
+    const asked = setUp(() => Response.json([peer]));
+    const [theirs, crew] = await getCrewFeed("me");
+    expect(asked[0]).toBe("in.(crew,me,peer)");
+    expect(theirs).toMatchObject({ nickname: "민수", avatarUrl: "p.png", challenge: { id: "c1", name: "새해 달리기" }, streak: 0 });
+    expect(crew).toMatchObject({ nickname: "하루", challenge: null, streak: 1 });
+  });
+
+  it("운동 중인 사람 줄에도 나온다", async () => {
+    setUp(() => Response.json([peer]));
+    expect(await getActiveCrewSessions("me")).toMatchObject([{ sessionId: "live", nickname: "민수" }]);
+  });
+
+  it("명단을 못 읽어도 땀짝 피드는 열린다", async () => {
+    const asked = setUp(() => Response.json({ message: "no function" }, { status: 404 }));
+    expect(await getCrewFeed("me")).toHaveLength(2);
+    expect(asked[0]).toBe("in.(crew,me)");
+  });
+});
 
 describe("피드 첫 카드 조회", () => {
   beforeEach(() => getClient.mockReset());

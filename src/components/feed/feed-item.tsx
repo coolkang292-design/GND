@@ -5,6 +5,7 @@ import { ProgressBadge } from "./progress-badge";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BragPanel } from "@/components/feed/brag-panel";
+import { challengeUrl } from "@/lib/domain/push";
 import { CaptionPicker } from "@/components/feed/caption-picker";
 import { FeedPhotoEditor } from "@/components/feed/feed-photo-editor";
 import {
@@ -361,6 +362,16 @@ function CardFooter({
 
   return (
     <>
+      {item.challenge && (
+        <Link
+          href={challengeUrl(item.challenge.id)}
+          className="mx-3.5 my-1 flex min-h-9 items-center gap-1.5 text-[12px] text-muted"
+        >
+          <Icon name="trophy" size={15} className="flex-none text-accent" />
+          <span className="min-w-0 truncate"><b className="font-extrabold">{item.challenge.name}</b> 같이 하는 중</span>
+          <span aria-hidden className="flex-none">›</span>
+        </Link>
+      )}
       <Caption
         item={item}
         isMine={item.userId === userId}

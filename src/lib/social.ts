@@ -180,6 +180,8 @@ export type FeedItem = {
   userId: string;
   nickname: string;
   avatarUrl: string | null;
+  /** 땀짝이 아닌데 같은 챌린지라서 보이는 글이면 그 방 (0184) — 왜 보이는지 카드가 말한다 */
+  challenge?: ChallengeRef | null;
   title: string | null;
   completedAt: Date;
   durationMinutes: number;
@@ -235,9 +237,11 @@ export type FeedItem = {
 
 export const FEED_PAGE_SIZE = 20;
 
+export type ChallengeRef = { id: string; name: string };
+
 export type FeedPreview = Pick<
   FeedItem,
-  "sessionId" | "sessionIds" | "cursorAt" | "userId" | "nickname" | "avatarUrl" |
+  "sessionId" | "sessionIds" | "cursorAt" | "userId" | "nickname" | "avatarUrl" | "challenge" |
   "title" | "completedAt" | "durationMinutes"
 >;
 
@@ -331,6 +335,45 @@ function fetchCrewIds(myUserId: string): Promise<string[]> {
   return request;
 }
 
+/**
+ * 땀짝은 아니지만 지금 같은 챌린지를 하는 사람 (0184). 챌린지 동안은 땀짝처럼 글과 운동 중 표시가 보인다.
+ * ⚠️ 실패하면 비어 있을 뿐이다 — 이것 때문에 땀짝 피드가 안 열리면 안 된다.
+ */
+const pendingPeers = new Map<string, Promise<Map<string, FeedProfile>>>();
+
+function fetchChallengePeers(myUserId: string): Promise<Map<string, FeedProfile>> {
+  const pending = pendingPeers.get(myUserId);
+  if (pending) return pending;
+  const request = readChallengePeers().finally(() => pendingPeers.delete(myUserId));
+  pendingPeers.set(myUserId, request);
+  return request;
+}
+
+async function readChallengePeers(): Promise<Map<string, FeedProfile>> {
+  try {
+    const { data, error } = await getSupabaseBrowserClient().rpc("get_challenge_peers");
+    if (error || !Array.isArray(data)) return new Map();
+    return new Map(
+      (data as {
+        user_id: string;
+        nickname: string;
+        avatar_url: string | null;
+        challenge_id: string;
+        challenge_name: string;
+      }[]).map((p) => [
+        p.user_id,
+        {
+          nickname: p.nickname,
+          avatar_url: p.avatar_url,
+          challenge: { id: p.challenge_id, name: p.challenge_name },
+        },
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 async function readCrewIds(myUserId: string): Promise<string[]> {
   const supabase = getSupabaseBrowserClient();
   const { data, error } = await supabase
@@ -355,19 +398,22 @@ type FeedHeaders = {
 };
 
 const pendingFeed = new Map<string, { headers: Promise<FeedHeaders>; items: Promise<FeedItem[]> }>();
-type FeedProfile = { nickname: string; avatar_url: string | null };
+type FeedProfile = { nickname: string; avatar_url: string | null; challenge?: ChallengeRef };
 
 export async function getCrewFeed(myUserId: string, options: FeedOptions = {}): Promise<FeedItem[]> {
   const { onPreview } = options;
   // RLS가 이미 크루 기준이지만 클라 쿼리도 좁혀야 FEED_PAGE_SIZE가 정확하다.
-  const visibleIds = [myUserId, ...(await fetchCrewIds(myUserId))].sort();
+  const [crewIds, peers] = await Promise.all([fetchCrewIds(myUserId), fetchChallengePeers(myUserId)]);
+  const visibleIds = [...new Set([myUserId, ...crewIds, ...peers.keys()])].sort();
   const requestKey = JSON.stringify([myUserId, visibleIds, options.before, options.photoOnly ?? false, options.onlySessionId]);
   let pending = pendingFeed.get(requestKey);
   if (!pending) {
     const rows = fetchFeedSessions(visibleIds, options);
     const headers = rows.then(async (rows): Promise<FeedHeaders> => ({
       rows,
-      profiles: rows.length ? await fetchProfiles([...new Set(rows.map((row) => row.user_id))]) : new Map(),
+      profiles: rows.length
+        ? await fetchProfiles([...new Set(rows.map((row) => row.user_id))], peers)
+        : new Map(),
     }));
     const detail = rows.then((rows) => hydrateFeedItems(myUserId, rows, headers));
     const items = Promise.all([headers, detail]).then(([, items]) => items)
@@ -481,7 +527,8 @@ async function hydrateFeedItems(
         .map((e) => e.exercise_name),
       volume: summarizeVolume(sets),
       photos: photosBySession.get(r.id) ?? [],
-      streak: streaks.get(r.user_id) ?? 0,
+      // 챌린지 참가자는 기간 안의 운동만 읽혀서 연속 일수를 셀 수 없다 — 틀린 수 대신 안 보여 준다
+      streak: profiles.get(r.user_id)?.challenge ? 0 : (streaks.get(r.user_id) ?? 0),
       recordNote: r.record_note ?? null,
       progressNote: r.progress_note ?? null,
       progressEvent: parseProgressEvent(r.progress_event),
@@ -508,6 +555,7 @@ function toFeedPreview(
     userId: row.user_id,
     nickname: profile?.nickname ?? "땀짝",
     avatarUrl: profile?.avatar_url ?? null,
+    challenge: profile?.challenge ?? null,
     title: row.title,
     completedAt,
     durationMinutes: row.duration_minutes ?? 0,
@@ -699,6 +747,8 @@ export async function deleteMyComment(commentId: string): Promise<void> {
 
 async function fetchProfiles(
   userIds: string[],
+  /** `profiles`를 직접 못 읽는 챌린지 참가자 — 서버가 따로 준 이름을 쓴다 */
+  peers: Map<string, FeedProfile> = new Map(),
 ): Promise<Map<string, FeedProfile>> {
   const supabase = getSupabaseBrowserClient();
   const { data, error } = await supabase
@@ -706,7 +756,12 @@ async function fetchProfiles(
     .select("id, nickname, avatar_url")
     .in("id", userIds);
   if (error) throw error;
-  return new Map((data ?? []).map((p) => [p.id, p]));
+  const profiles = new Map<string, FeedProfile>((data ?? []).map((p) => [p.id, p]));
+  for (const id of userIds) {
+    const peer = peers.get(id);
+    if (peer) profiles.set(id, peer);
+  }
+  return profiles;
 }
 
 type ReactionAggregate = {
@@ -876,7 +931,9 @@ export async function getActiveCrewSessions(
   const supabase = getSupabaseBrowserClient();
 
   // 0039: 그룹 멤버 → 크루 연결. 본인을 포함하는 이유는 위 주석 그대로다.
-  const memberIds = [myUserId, ...(await fetchCrewIds(myUserId))];
+  // 0184: 지금 같은 챌린지를 하는 사람도 함께 본다.
+  const [crewIds, peers] = await Promise.all([fetchCrewIds(myUserId), fetchChallengePeers(myUserId)]);
+  const memberIds = [...new Set([myUserId, ...crewIds, ...peers.keys()])];
   if (memberIds.length === 0) return [];
 
   // 최근 24h 이벤트만 — 진행 중 판정(6h 컷)은 도메인 함수가 한다
@@ -908,7 +965,7 @@ export async function getActiveCrewSessions(
         .map((id) => ownerBySession.get(id)?.userId)
         .filter((v): v is string => !!v),
     ),
-  ]);
+  ], peers);
 
   return activeIds.flatMap((sessionId) => {
     const owner = ownerBySession.get(sessionId);

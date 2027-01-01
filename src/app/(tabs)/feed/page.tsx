@@ -21,10 +21,8 @@ import {
 import { FeedTabs, type FeedTab } from "@/components/feed/feed-tabs";
 import { FeedItemCard, FeedPreviewCard } from "@/components/feed/feed-item";
 import { NotificationBell } from "@/components/notification-bell";
-import { challengeActivityUrl } from "@/lib/domain/push";
 import { feedDateLabel, groupByDay } from "@/lib/domain/social";
 import { dayKey, resolveTimeZone } from "@/lib/domain/time";
-import { findActiveChallengeIdForSession } from "@/lib/challenge";
 import { mergeSameDayFeed, mergeSameDayPreviews } from "@/lib/domain/feed-merge";
 import {
   FEED_PAGE_SIZE,
@@ -209,12 +207,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
         // 운동 시작 알림 — 아직 운동 중이면 진행 중 줄에서 그 사람 응원 시트를 연다
         const active = await getActiveCrewSessions(userId!);
-        if (active.some((a) => a.sessionId === sid)) return done(sid, "live");
-
-        // 크루가 아닌 챌린지 참가자의 운동 (0176) — 피드에는 없고 챌린지 화면에 있다
-        const challengeId = await findActiveChallengeIdForSession(sid, userId!);
-        if (!challengeId) return done(sid, "missing");
-        if (!cancelled) openUrl(router, challengeActivityUrl(challengeId, sid), "replace");
+        done(sid, active.some((a) => a.sessionId === sid) ? "live" : "missing");
       } catch {
         done(sessionParam, "missing");
       }

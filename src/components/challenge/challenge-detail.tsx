@@ -1,10 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ManageLink } from "@/components/challenge/creator/manage-link";
 import { UserAvatar } from "@/components/user-avatar";
-import { ChallengeActivity, type ActivityLanding } from "@/components/challenge/challenge-activity";
-import { ChallengeLiveStrip } from "@/components/challenge/challenge-live-strip";
 import { ResultView } from "@/components/challenge/challenge-result";
 import { RecordAnalysis } from "@/components/challenge/result/record-analysis";
 import { buildMyRecordReport } from "@/lib/domain/challenge-record-analysis";
@@ -74,18 +73,16 @@ import type { UserGoal } from "@/lib/types";
 type Profile = ChallengeParticipantProfile;
 
 /** 마일스톤 한 칸 — 육각 프레임(패키지 `decorations/*`) 위에 숫자는 글자로 겹친다 */
-type ActiveTab = "overview" | "ranking" | "feed" | "mission";
+type ActiveTab = "overview" | "ranking" | "mission";
 const ACTIVE_TABS: readonly { key: ActiveTab; label: string }[] = [
   { key: "overview", label: "개요" },
   { key: "ranking", label: "랭킹" },
-  { key: "feed", label: "피드" },
   { key: "mission", label: "미션" },
 ];
 /** 함께 모으는 방 — 점수·미션 없이 거리와 달린 날만 본다 (0169) */
 const TOGETHER_TABS: readonly { key: ActiveTab; label: string }[] = [
   { key: "overview", label: "현황" },
   { key: "ranking", label: "순위" },
-  { key: "feed", label: "피드" },
 ];
 
 function MilestoneCard({ m }: { m: ChallengeMilestone }) {
@@ -201,8 +198,6 @@ export function ChallengeDetail({
   participants = null,
   detailsFailed = false,
   onRefresh,
-  landing = null,
-  onLandingLeft,
 }: {
   /** 운동 완료 카드에서 같은 종합점수 순위로 바로 연결한다. 비공개 방은 무시한다. */
   openOverallRanking?: boolean;
@@ -261,10 +256,6 @@ export function ChallengeDetail({
   detailsFailed?: boolean;
   /** 기부 카드 새로고침 — 이 챌린지를 다시 읽는다 */
   onRefresh?: () => void;
-  /** 알림에서 왔다 — 피드 칸을 열고 `sessionId` 운동을 강조한다 */
-  landing?: ActivityLanding | null;
-  /** 사람이 다른 칸을 골랐다 — 주소의 표식을 지운다 */
-  onLandingLeft?: () => void;
 }) {
   /** 공정성 안내 상세 접힘 — 기본은 접힌다 (2026-08-13, CrewCard와 같은 규약) */
   const [showFairness, setShowFairness] = useState(false);
@@ -273,16 +264,9 @@ export function ChallengeDetail({
   const [raisingGoals, setRaisingGoals] = useState(false);
   /** 진행 중 상세 탭 — 최종 시안(2026-10-07)은 `랭킹`이 첫 화면이다.
    *  공동 목표·기부 방은 함께 모으는 방이라 `개요`부터 연다 (사용자 지적 2026-12-23) */
-  const [pickedTab, setPickedTab] = useState<ActiveTab>(
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
     isTogetherChallenge(challenge) ? "overview" : "ranking",
   );
-  /** 알림에서 온 동안은 피드 칸이다. 사람이 칸을 고르면 주소의 표식을 지우고 그 선택을 따른다 —
-   *  표식이 남으면 같은 알림을 다시 눌렀을 때 "이미 도착"이 되어 아무 일도 안 일어난다 */
-  const activeTab: ActiveTab = landing ? "feed" : pickedTab;
-  const setActiveTab = (next: ActiveTab) => {
-    setPickedTab(next);
-    if (landing) onLandingLeft?.();
-  };
   /** 진행 중 `챌린지 랭킹` 하위 화면 — 열려 있으면 처음 고를 지표 */
   const [rankingView, setRankingView] = useState<RankingKey | null>(() =>
     openOverallRanking && challenge.status === "active" && challenge.myStatus === "joined" && challenge.live_ranking ? "overall" : null,
@@ -593,7 +577,7 @@ export function ChallengeDetail({
   const competitionEndKey = todayKey < challenge.end_date ? todayKey : challenge.end_date;
 
   // 진행 중 `챌린지 랭킹` 하위 화면 — 상세 전체를 대신한다(뒤로 = 상세)
-  if (challenge.status === "active" && detailsAreCurrent && rankingView && !landing) {
+  if (challenge.status === "active" && detailsAreCurrent && rankingView) {
     return (
       <RankingScreen
         rows={sessionRows ?? []}
@@ -651,7 +635,6 @@ export function ChallengeDetail({
             dday={Math.max(0, dday)}
             members={members}
           />
-          {challenge.myStatus === "joined" && <ChallengeLiveStrip challengeId={challenge.id} />}
           {/* 달리기 버튼이 거리 카드보다 먼저다 — 이 화면에 온 사람이 할 일은 하나다 (사용자 요청 2026-12-26) */}
           {together && challenge.myStatus === "joined" && !endedByDate && (
             <RunPanel
@@ -662,6 +645,22 @@ export function ChallengeDetail({
             />
           )}
           {donationCard}
+          {/* 방 안의 피드 칸을 없애고 아래쪽 메뉴의 피드로 보낸다 (사용자 결정 2027-01-01) */}
+          {challenge.myStatus === "joined" && (
+            <Link
+              href="/feed"
+              className="flex items-center gap-2.5 rounded-[18px] border border-line bg-surface px-3.5 py-2.5"
+            >
+              <Icon name="feed" size={18} className="flex-none text-accent" />
+              <span className="min-w-0 flex-1 break-keep">
+                <span className="block text-[13.5px] font-extrabold">참가자 운동은 피드에서 봐요</span>
+                <span className="mt-0.5 block text-[11.5px] text-muted">
+                  끝나면 서로의 운동과 지난 기록은 볼 수 없어요
+                </span>
+              </span>
+              <span aria-hidden className="text-accent">›</span>
+            </Link>
+          )}
           <DetailTabs tabs={together ? TOGETHER_TABS : ACTIVE_TABS} value={activeTab} onChange={setActiveTab} />
         </>
       ) : (
@@ -1410,9 +1409,6 @@ export function ChallengeDetail({
 
           </>
           )}
-
-          {/* 챌린지 활동 (0095) — active일 때만. 끝나면 서버가 막아 자동으로 닫힌다. */}
-          {activeTab === "feed" && <ChallengeActivity challengeId={challenge.id} sessionRows={sessionRows} landing={landing} />}
 
           {/* ── 마일스톤 (2026-10-05 사용자 결정 "1번") ─────────────────
               시안의 `챌린지 보상` 자리. ⚠️ **지급이 없는 진행 표시다** — XP·배지를 주지
