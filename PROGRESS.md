@@ -1,13 +1,14 @@
 # GND 진행 기록 (새 세션 시작용)
 
-## 2027-01-02 — 종료를 안 누른 운동을 자동으로 닫는다 (feat/workout-auto-close, **DB 0185~0188 미적용 · 미배포**)
+## 2027-01-02 — 종료를 안 누른 운동을 자동으로 닫는다 (feat/workout-auto-close, **DB 0185·0186 적용됨(1/2) · 0187·0188 미적용 · 앱 미배포**)
 
 - 계기: 친구 화면에 "281분째 운동 중". 설계 `docs/superpowers/specs/2027-01-02-workout-auto-close-design.md`, 계획 `docs/superpowers/plans/2027-01-02-workout-auto-close.md`.
 - 규칙(`domain/auto-close.ts` = 0185의 `report_workout_activity`, 숫자가 두 곳에 있다): 근력 마지막 동작 + 60분에 닫음. 유산소·인터벌은 시작 + 목표 + 30분에 묻고 + 60분에 닫음, 목표가 없으면 2시간/3시간. "아직 하는 중"은 답한 때부터 60분/90분. 신호가 없는 운동은 서버가 안 닫는다.
 - 닫힌 운동은 `cancelled` + `auto_closed_at`. 폰의 기록은 지우지 않고, 다시 열면 확인 화면(`auto-closed-sheet.tsx`)을 거쳐 `complete_auto_closed_workout`이 **운동한 날**로 저장한다. 유산소 시간은 미리 채우지 않는다. 다시 열 때의 판단은 `domain/auto-close-restore.ts` 하나다.
 - ⚠️ **적용 순서**: 0185 → 0186(알림 유형 제약 교체, 승인 필요) → 앱 배포 → `/api/version` 확인 → 0188(5분 예약 작업, 승인 필요). 0187(`complete_workout_v2`가 `_finish_workout`을 쓰게)은 그 전까지 XP 계산이 두 곳에 있다 — 한쪽만 고치지 말 것. 0185 전에 앱을 배포하면 관리자 화면이 없는 칸을 읽어 깨진다.
 - ⚠️ 운영 DB의 `get_challenge_period_sessions`에는 0180(`feat/host-manages-only`, main에 없음)이 이미 들어 있다. 0185는 그 현행 본문을 바탕으로 했다.
-- 남은 일: 0185 적용 뒤 `pnpm db:snapshot`·서버 규칙 점검 스크립트(`scripts/auto-close-check.mjs`, 아직 없음)·회귀 점검, 픽스처 A·B 화면 확인, 실제 iPhone에서 알림 누르기 — 모두 [미검증].
+- DB 적용(2027-01-02, 사용자 승인): 0185·0186을 MCP로 적용하고 재조회했다. 새 칸 6개는 로그인한 사람이 읽기만 가능, 새 함수 5개의 실행 권한은 파일대로, 알림 유형 28종. 운동 444행·알림 4,223행 그대로, 닫힌 운동 0, 예약 작업 없음. 로그인한 회원 권한의 `select *`도 정상.
+- 남은 일(모두 [미검증]): `pnpm db:snapshot`과 readonly 회귀는 이 작업 폴더에 `.env.local`이 없어 못 돌렸다(회귀 7종 중 6종이 시작 전에 멈춤). 서버 규칙 점검 스크립트(`scripts/auto-close-check.mjs`, 아직 없음), 픽스처 A·B 화면 확인, 실제 iPhone에서 알림 누르기.
 
 ## 2027-01-01 — 사람이 하기 어려운 기록은 저장 전에 되묻는다 (feat/record-recheck, DB 변경 없음)
 
