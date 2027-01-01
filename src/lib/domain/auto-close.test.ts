@@ -19,7 +19,7 @@ const ex = (
 ): LocalExercise => ({
   key,
   name,
-  bodyPart: exerciseType === "cardio" ? "cardio" : "chest",
+  bodyPart: exerciseType === "cardio" ? "유산소" : "가슴",
   exerciseType,
   measure: null,
   isCustom: false,
