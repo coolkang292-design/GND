@@ -189,6 +189,10 @@ export type WorkoutSession = {
   timezone: string;
   created_at: string;
   updated_at: string;
+  // 0185 종료 안 누른 운동 닫기 — 서버만 쓴다
+  auto_close_at?: string | null;
+  auto_closed_at?: string | null;
+  auto_close_confirmed_at?: string | null;
 };
 
 export type WorkoutExercise = {

@@ -285,3 +285,20 @@ describe("emptyDraft·newSet 기본값", () => {
     expect(newSet().effortFeedback).toBeNull();
   });
 });
+
+describe("자동으로 닫기 칸 (2027-01-02)", () => {
+  const load = (extra: object) => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ version: 7, sessionId: "s1", startedAtMs: 1, restSeconds: 90, exercises: [], ...extra }),
+    });
+    return loadDraft("user-id");
+  };
+  it("칸이 없는 옛 기록도 그대로 읽힌다", () => {
+    expect(load({})).toMatchObject({ sessionId: "s1", intervalStartedAtMs: null, autoCloseExtendedAtMs: null });
+  });
+  it("저장한 시각을 되살린다", () => {
+    expect(load({ intervalStartedAtMs: 5, autoCloseExtendedAtMs: 7 })).toMatchObject({
+      intervalStartedAtMs: 5, autoCloseExtendedAtMs: 7,
+    });
+  });
+});

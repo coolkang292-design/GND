@@ -182,6 +182,10 @@ export type WorkoutDraft = {
   intervalFollowUpKeys?: string[];
   /** [빼기]로 뺀 인터벌 블록의 계획 — 일반 계획을 먼저 쓴 뒤 지운다. 지우면 비운다 */
   intervalRemovalPlanId?: string | null;
+  /** 인터벌 음원을 켠 시각 — 종료를 안 눌렀을 때 닫는 기준 (2027-01-02). 옛 draft에는 없다 */
+  intervalStartedAtMs?: number | null;
+  /** "아직 하는 중"이라고 답한 시각 (2027-01-02). 옛 draft에는 없다 */
+  autoCloseExtendedAtMs?: number | null;
   /** 공식 프로그램 회차면 그 메타 (0067). 일반 운동은 null */
   program: ProgramDraftMeta | null;
   /**
@@ -326,6 +330,8 @@ export function loadDraft(userId: string): WorkoutDraft {
         ? parsed.timedMeasuredKeys.filter((key): key is string => typeof key === "string")
         : [],
       timedTargets: parseTimedTargets(parsed.timedTargets),
+      intervalStartedAtMs: parsed.intervalStartedAtMs ?? null,
+      autoCloseExtendedAtMs: parsed.autoCloseExtendedAtMs ?? null,
     };
   } catch {
     return emptyDraft();
