@@ -63,6 +63,42 @@ describe("올해 목표 창", () => {
     );
   });
 
+  it("예시를 고른 뒤 타자로 고친 숫자가 저장된다", async () => {
+    render(<YearGoalPrompt />);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /제대로/ }));
+    fireEvent.change(screen.getByLabelText("올해 운동 (일)"), { target: { value: "180" } });
+    fireEvent.change(screen.getByLabelText("올해 거리 (km)"), { target: { value: "1,234" } });
+    expect(screen.getByRole("button", { name: /제대로/ }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "이걸로 간다" }));
+    await waitFor(() =>
+      expect(m.saveYearGoal).toHaveBeenCalledWith("u", 2027, { workoutDays: 180, distanceKm: 1234 }),
+    );
+  });
+
+  it("한 해보다 많은 날은 365일로, 글자는 버린다", async () => {
+    render(<YearGoalPrompt />);
+    await screen.findByRole("dialog");
+    const days = screen.getByLabelText("올해 운동 (일)") as HTMLInputElement;
+    fireEvent.change(days, { target: { value: "999" } });
+    expect(days.value).toBe("365");
+    fireEvent.change(days, { target: { value: "2백0" } });
+    expect(days.value).toBe("20");
+  });
+
+  it("빈칸이면 저장을 막고, 칸을 고르면 다시 풀린다", async () => {
+    render(<YearGoalPrompt />);
+    await screen.findByRole("dialog");
+    const days = screen.getByLabelText("올해 운동 (일)") as HTMLInputElement;
+    const save = screen.getByRole("button", { name: "이걸로 간다" }) as HTMLButtonElement;
+    fireEvent.change(days, { target: { value: "" } });
+    expect(days.value).toBe("");
+    expect(save.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "3일" }));
+    expect(days.value).toBe("156");
+    expect(save.disabled).toBe(false);
+  });
+
   it("1월이 아니어도 뜬다", async () => {
     vi.setSystemTime(new Date("2027-08-10T12:00:00+09:00"));
     render(<YearGoalPrompt />);

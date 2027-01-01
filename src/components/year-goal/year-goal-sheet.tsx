@@ -28,7 +28,8 @@ const STEP =
  * 올해 목표 정하기 (2027-01-01).
  *
  * "올해 며칠?"은 어렵고 "일주일에 며칠?"은 쉽다 — 쉬운 쪽을 묻고 올해 숫자로 바꿔 보여 준다.
- * 숫자를 손으로 고치면 칸의 불이 꺼진다(칸과 숫자가 다른 말을 하지 않게).
+ * 숫자를 −/+나 타자로 고치면 칸의 불이 꺼진다(칸과 숫자가 다른 말을 하지 않게).
+ * 타자로 지워서 빈칸(`""`)이면 저장을 막는다 — 옛 숫자가 모르는 사이에 저장되지 않게.
  */
 export function YearGoalSheet({
   userId,
@@ -55,10 +56,10 @@ export function YearGoalSheet({
   const [monthly, setMonthly] = useState<number | null>(
     editing ? (goal.distanceKm === null ? 0 : null) : start.monthlyKm,
   );
-  const [days, setDays] = useState(
+  const [days, setDays] = useState<number | "">(
     () => goal?.workoutDays ?? daysFromWeekly(start.weekly, done.days, now),
   );
-  const [km, setKm] = useState<number | null>(() =>
+  const [km, setKm] = useState<number | "" | null>(() =>
     editing ? goal.distanceKm : kmFromMonthly(start.monthlyKm, done.km, now),
   );
   const [lastYear, setLastYear] = useState<YearTotals | null>(null);
@@ -88,7 +89,10 @@ export function YearGoalSheet({
     setKm(kmFromMonthly(n, done.km, now));
   }
 
+  const blank = days === "" || km === "";
+
   async function save() {
+    if (days === "" || km === "") return;
     setBusy(true);
     setFailed(false);
     try {
@@ -124,10 +128,15 @@ export function YearGoalSheet({
               저장하지 못했어요. 다시 눌러 주세요.
             </p>
           )}
+          {blank && (
+            <p role="status" className="mb-2 text-center text-[13px] font-bold text-muted">
+              빈칸에 숫자를 적으면 저장할 수 있어요
+            </p>
+          )}
           <button
             type="button"
             onClick={() => void save()}
-            disabled={busy}
+            disabled={busy || blank}
             className="h-[52px] w-full rounded-card-sm bg-accent text-[16px] font-black text-accent-ink disabled:opacity-60"
           >
             {busy ? "저장하는 중" : "이걸로 간다"}
@@ -172,7 +181,10 @@ export function YearGoalSheet({
       </div>
 
       <section aria-label="운동 일수" className="mt-5">
-        <h3 className="text-[14px] font-extrabold">일주일에 며칠 할래?</h3>
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-[14px] font-extrabold">일주일에 며칠 할래?</h3>
+          <p className="text-[11px] text-muted">숫자를 눌러 직접 적어도 된다</p>
+        </div>
         <div className="mt-2 flex gap-1.5">
           {WEEKLY_CHOICES.map((n) => (
             <button
@@ -188,15 +200,13 @@ export function YearGoalSheet({
         </div>
         <Amount
           label="올해 운동"
-          value={`${days}`}
+          value={days}
           unit="일"
-          onMinus={() => {
+          step={5}
+          clamp={(n) => clampDays(n, year)}
+          onChange={(n) => {
             setWeekly(null);
-            setDays(clampDays(days - 5, year));
-          }}
-          onPlus={() => {
-            setWeekly(null);
-            setDays(clampDays(days + 5, year));
+            setDays(n);
           }}
         />
       </section>
@@ -221,15 +231,13 @@ export function YearGoalSheet({
         ) : (
           <Amount
             label="올해 거리"
-            value={km.toLocaleString("ko-KR")}
+            value={km}
             unit="km"
-            onMinus={() => {
+            step={10}
+            clamp={clampKm}
+            onChange={(n) => {
               setMonthly(null);
-              setKm(clampKm(km - 10));
-            }}
-            onPlus={() => {
-              setMonthly(null);
-              setKm(clampKm(km + 10));
+              setKm(n);
             }}
           />
         )}
@@ -242,28 +250,68 @@ function Amount({
   label,
   value,
   unit,
-  onMinus,
-  onPlus,
+  step,
+  clamp,
+  onChange,
 }: {
   label: string;
-  value: string;
+  /** `""` = 타자로 지운 빈칸 */
+  value: number | "";
   unit: string;
-  onMinus: () => void;
-  onPlus: () => void;
+  step: number;
+  clamp: (n: number) => number;
+  onChange: (n: number | "") => void;
 }) {
+  const [typing, setTyping] = useState(false);
+  // 적는 중에는 쉼표를 뺀다 — 넣으면 가운데를 고칠 때 커서가 끝으로 튄다
+  const text = value === "" ? "" : typing ? `${value}` : value.toLocaleString("ko-KR");
+
+  function type(raw: string) {
+    const n = Number(raw.replace(/\D/g, ""));
+    // 넘치는 숫자는 적는 자리에서 바로 한도로 바꾼다. 저장할 때 몰래 바꾸지 않는다
+    onChange(n > 0 ? clamp(n) : "");
+  }
+
   return (
     <div className="mt-3 flex items-center justify-between">
-      <button type="button" aria-label={`${label} 줄이기`} onClick={onMinus} className={STEP}>
+      <button
+        type="button"
+        aria-label={`${label} 줄이기`}
+        onClick={() => onChange(clamp((value || 0) - step))}
+        className={STEP}
+      >
         −
       </button>
-      <p aria-live="polite" className="text-center">
-        <span className="text-[13px] text-muted">{label} </span>
-        <strong className="text-[32px] leading-none font-black tracking-tight tabular-nums">
-          {value}
-        </strong>
-        <span className="text-[15px] font-extrabold"> {unit}</span>
-      </p>
-      <button type="button" aria-label={`${label} 늘리기`} onClick={onPlus} className={STEP}>
+      <label className="flex cursor-text items-baseline justify-center gap-1 whitespace-nowrap">
+        <span className="text-[13px] text-muted">{label}</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          enterKeyHint="done"
+          autoComplete="off"
+          aria-label={`${label} (${unit})`}
+          value={text}
+          onFocus={(e) => {
+            setTyping(true);
+            e.currentTarget.select();
+          }}
+          onBlur={() => setTyping(false)}
+          onChange={(e) => type(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          style={{ width: `${Math.max(2, text.replace(",", "").length) + (text.includes(",") ? 0.8 : 0.4)}ch` }}
+          // `!`: globals.css가 모든 입력칸을 16px로 못 박는다(iOS 확대 방지). 16px보다 크면 확대되지 않는다
+          className={`h-11 rounded-none border-b-2 border-line-strong bg-transparent p-0 text-center leading-none font-black tracking-tight tabular-nums outline-none focus:border-accent ${text.length > 5 ? "text-[24px]!" : "text-[32px]!"}`}
+        />
+        <span className="text-[15px] font-extrabold">{unit}</span>
+      </label>
+      <button
+        type="button"
+        aria-label={`${label} 늘리기`}
+        onClick={() => onChange(clamp((value || 0) + step))}
+        className={STEP}
+      >
         +
       </button>
     </div>
