@@ -4,8 +4,11 @@
 -- 왜: 운동 글·사진·좋아요·댓글이 모두 `is_crew_with`(땀짝)만 통과했다. 땀짝이 한 쌍도 없는 사진 필수 방에서는
 --     올린 사람 말고 아무도 인증사진을 못 봤다.
 --
--- 무엇이 열리나: **진행 중인 방 · 둘 다 지금 참가자 · 그 챌린지 기간의 공개 운동**만. 글·사진·종목과 세트·좋아요·댓글·
---   응원이 땀짝과 똑같이 열린다. 방이 끝나거나 나가거나 차단하면 조건이 거짓이 되어 저절로 닫힌다.
+-- 무엇이 열리나: **둘 다 참가자 · 그 챌린지 기간에 한 공개 운동**만. 글·사진·종목과 세트·좋아요·댓글·응원이
+--   땀짝과 똑같이 열린다. 나가거나 차단하면 저절로 닫힌다.
+-- 끝나면: 기간에 올린 글은 **그대로 남고**, 끝난 뒤의 새 운동과 알림만 안 간다 (사용자 지시 2027-01-01 정정).
+--   운동 알림은 `workout_notice_recipients`(0176)가 이미 기간을 보고 멈춘다.
+--   2027-01-01보다 먼저 끝난 방은 열지 않는다 — 이 기능이 없던 때의 글이 뒤늦게 공개되면 안 된다.
 -- 무엇이 안 열리나: 기간 밖 기록, 비공개 운동, 프로필 표(`profiles`), 콕 찌르기, 기록 열람 — `is_crew_with`는 그대로다.
 --   운영만 하는 방장(0180 `host_manages_only`)의 운동도 뺀다.
 --
@@ -29,19 +32,22 @@ as $$
     join public.challenge_participants theirs
       on theirs.user_id = s.user_id and theirs.status = 'joined'
     join public.challenges c
-      on c.id = theirs.challenge_id and c.status = 'active'
+      on c.id = theirs.challenge_id
+     and (c.status = 'active' or (c.status = 'ended' and c.end_date >= date '2027-01-01'))
     join public.challenge_participants mine
       on mine.challenge_id = c.id and mine.status = 'joined'
      and mine.user_id = (select auth.uid())
     where s.id = p_session_id
       and s.user_id <> (select auth.uid())
-      and s.status in ('active', 'completed')
+      -- 운동 중 표시와 응원은 챌린지가 진행 중일 때만
+      and (s.status = 'completed' or (s.status = 'active' and c.status = 'active'))
       and s.visibility = 'group'
       and s.deleted_at is null
       and not (c.host_manages_only and s.user_id = c.created_by)
-      -- 날짜 경계의 시간대 차이를 덮으려고 앞뒤로 하루씩 넉넉하다 (0183과 같은 폭)
+      -- 시작 쪽은 시간대 차이를 덮으려고 하루 넉넉하다(0183). 끝 쪽은 챌린지가 끝나는 한국 자정에 딱 맞춘다 —
+      -- 넉넉하면 끝난 다음 날의 새 운동이 보인다. 마지막 날 시작해 자정을 넘긴 운동은 챌린지 운동이다
       and coalesce(s.completed_at, s.started_at) >= (c.start_date - 1)::timestamptz
-      and coalesce(s.completed_at, s.started_at) <  (c.end_date + 2)::timestamptz
+      and coalesce(s.started_at, s.completed_at) < ((c.end_date + 1)::timestamp at time zone 'Asia/Seoul')
       and not public.is_blocked_between((select auth.uid()), s.user_id)
   );
 $$;
@@ -94,20 +100,23 @@ create policy sessions_select_challenge on public.workout_sessions
   );
 
 -- ── 2. 피드가 누구 글까지 물어볼까 ─────────────────────────────
--- 땀짝은 이미 알고 있으므로 뺀다. 방을 둘 같이 하면 먼저 시작한 방 이름 하나.
+-- 땀짝은 이미 알고 있으므로 뺀다. 끝난 방의 사람도 준다 — 어느 글이 보이는지는 위 1번이 정한다.
+-- 방을 둘 이상 같이 했으면 진행 중인 방, 그다음 먼저 시작한 방 이름 하나.
 -- `profiles` 정책을 넓히지 않고 닉네임·사진 두 칸만 준다.
 create or replace function public.get_challenge_peers()
 returns table (
-  user_id uuid, nickname text, avatar_url text, challenge_id uuid, challenge_name text
+  user_id uuid, nickname text, avatar_url text, challenge_id uuid, challenge_name text,
+  challenge_active boolean
 )
 language sql
 stable security definer
 set search_path to 'public', 'pg_temp'
 as $$
   select distinct on (theirs.user_id)
-         theirs.user_id, p.nickname, p.avatar_url, c.id, c.name
+         theirs.user_id, p.nickname, p.avatar_url, c.id, c.name, c.status = 'active'
   from public.challenge_participants mine
-  join public.challenges c on c.id = mine.challenge_id and c.status = 'active'
+  join public.challenges c on c.id = mine.challenge_id
+   and (c.status = 'active' or (c.status = 'ended' and c.end_date >= date '2027-01-01'))
   join public.challenge_participants theirs
     on theirs.challenge_id = c.id and theirs.status = 'joined'
   join public.profiles p on p.id = theirs.user_id
@@ -117,7 +126,7 @@ as $$
     and not (c.host_manages_only and theirs.user_id = c.created_by)
     and not public.is_crew_with(theirs.user_id)
     and not public.is_blocked_between((select auth.uid()), theirs.user_id)
-  order by theirs.user_id, c.start_date, c.id;
+  order by theirs.user_id, (c.status = 'active') desc, c.start_date, c.id;
 $$;
 
 revoke all on function public.get_challenge_peers() from public, anon;
@@ -234,7 +243,7 @@ begin
     t.user_id, null, 'challenge_ended', p_challenge_id,
     '🏆 챌린지 결과가 나왔어요',
     case when t.others > 0
-      then '이제 서로의 운동과 지난 기록은 피드에서 볼 수 없어요. 계속 보려면 함께한 '
+      then '이제 새 운동과 알림은 서로에게 안 가요. 계속 보려면 함께한 '
            || t.others || '명에게 땀짝을 신청해 보세요 🤝'
       else '챌린지 탭에서 최종 순위를 확인하세요'
     end

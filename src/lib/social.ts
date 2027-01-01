@@ -237,7 +237,7 @@ export type FeedItem = {
 
 export const FEED_PAGE_SIZE = 20;
 
-export type ChallengeRef = { id: string; name: string };
+export type ChallengeRef = { id: string; name: string; active: boolean };
 
 export type FeedPreview = Pick<
   FeedItem,
@@ -336,7 +336,8 @@ function fetchCrewIds(myUserId: string): Promise<string[]> {
 }
 
 /**
- * 땀짝은 아니지만 지금 같은 챌린지를 하는 사람 (0184). 챌린지 동안은 땀짝처럼 글과 운동 중 표시가 보인다.
+ * 땀짝은 아니지만 같은 챌린지를 하는(했던) 사람 (0184). 챌린지 기간의 글은 끝난 뒤에도 보이고,
+ * 그 뒤의 새 글과 운동 중 표시는 서버가 안 준다.
  * ⚠️ 실패하면 비어 있을 뿐이다 — 이것 때문에 땀짝 피드가 안 열리면 안 된다.
  */
 const pendingPeers = new Map<string, Promise<Map<string, FeedProfile>>>();
@@ -360,12 +361,13 @@ async function readChallengePeers(): Promise<Map<string, FeedProfile>> {
         avatar_url: string | null;
         challenge_id: string;
         challenge_name: string;
+        challenge_active: boolean;
       }[]).map((p) => [
         p.user_id,
         {
           nickname: p.nickname,
           avatar_url: p.avatar_url,
-          challenge: { id: p.challenge_id, name: p.challenge_name },
+          challenge: { id: p.challenge_id, name: p.challenge_name, active: p.challenge_active },
         },
       ]),
     );
@@ -931,7 +933,7 @@ export async function getActiveCrewSessions(
   const supabase = getSupabaseBrowserClient();
 
   // 0039: 그룹 멤버 → 크루 연결. 본인을 포함하는 이유는 위 주석 그대로다.
-  // 0184: 지금 같은 챌린지를 하는 사람도 함께 본다.
+  // 0184: 같은 챌린지를 하는 사람도 함께 본다. 끝난 방 사람의 운동은 서버가 걸러 낸다.
   const [crewIds, peers] = await Promise.all([fetchCrewIds(myUserId), fetchChallengePeers(myUserId)]);
   const memberIds = [...new Set([myUserId, ...crewIds, ...peers.keys()])];
   if (memberIds.length === 0) return [];

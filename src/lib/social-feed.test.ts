@@ -44,7 +44,7 @@ function setUpFeed(exercises: Promise<unknown[]> = Promise.resolve([exercise])) 
 }
 
 describe("같은 챌린지를 하는 사람 (0184)", () => {
-  const peer = { user_id: "peer", nickname: "민수", avatar_url: "p.png", challenge_id: "c1", challenge_name: "새해 달리기" };
+  const peer = { user_id: "peer", nickname: "민수", avatar_url: "p.png", challenge_id: "c1", challenge_name: "새해 달리기", challenge_active: true };
   const now = new Date().toISOString();
   function setUp(peers: () => Response) {
     const asked: string[] = [];
@@ -79,7 +79,7 @@ describe("같은 챌린지를 하는 사람 (0184)", () => {
     const asked = setUp(() => Response.json([peer]));
     const [theirs, crew] = await getCrewFeed("me");
     expect(asked[0]).toBe("in.(crew,me,peer)");
-    expect(theirs).toMatchObject({ nickname: "민수", avatarUrl: "p.png", challenge: { id: "c1", name: "새해 달리기" }, streak: 0 });
+    expect(theirs).toMatchObject({ nickname: "민수", avatarUrl: "p.png", challenge: { id: "c1", name: "새해 달리기", active: true }, streak: 0 });
     expect(crew).toMatchObject({ nickname: "하루", challenge: null, streak: 1 });
   });
 

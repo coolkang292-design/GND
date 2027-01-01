@@ -16,11 +16,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("끝난 챌린지의 땀짝 신청 카드", () => {
-  it("이제 안 보인다는 안내와 사람마다 신청 버튼 — 신청하면 버튼이 바뀐다", async () => {
+  it("새 운동은 안 간다는 안내와 사람마다 신청 버튼 — 신청하면 버튼이 바뀐다", async () => {
     m.list.mockResolvedValue([person("a", "민수"), person("b", "지연", "requested")]);
     m.send.mockResolvedValue("pending");
     render(<CrewSuggestCard challengeId="c1" />);
-    expect(await screen.findByText(/서로의 운동과 지난 운동 기록을 피드에서 볼 수 없어요/)).toBeTruthy();
+    expect(await screen.findByText(/그대로 남아요. 이제 새 운동과 알림은 서로에게 안 가요/)).toBeTruthy();
     expect(screen.getAllByRole("button")).toHaveLength(1); // 이미 신청한 지연은 버튼이 없다
     fireEvent.click(screen.getByRole("button", { name: "민수님에게 땀짝 신청" }));
     await waitFor(() => expect(screen.getAllByText("신청했어요")).toHaveLength(2));

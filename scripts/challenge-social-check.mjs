@@ -259,9 +259,9 @@ try {
   await admin.from("workout_sessions")
     .update({ status: "completed", completed_at: new Date().toISOString() })
     .eq("id", sess.id);
-  // 0184: 끝난 챌린지에서는 땀짝이 아닌 사람의 운동 글이 안 열린다
-  const closed = await rpc(C.token, "workout_session_crew_visible", { sid: sess.id });
-  check("⚠️ ended면 비크루에게 운동 글이 닫힌다 (0184)", closed.json === false, closed.text);
+  // 0184: 챌린지 때 올린 글은 끝난 뒤에도 참가자에게 보인다
+  const kept = await rpc(C.token, "workout_session_crew_visible", { sid: sess.id });
+  check("ended여도 챌린지 때 글은 비크루 참가자에게 보인다 (0184)", kept.json === true, kept.text);
   await admin.from("challenges").update({ status: "active" }).eq("id", challengeId);
   const opened = await rpc(C.token, "workout_session_crew_visible", { sid: sess.id });
   check("active면 비크루에게 운동 글이 열린다 (0184)", opened.json === true, opened.text);

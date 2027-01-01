@@ -7,7 +7,7 @@ import { errorMessage } from "@/lib/challenge-errors";
 
 /**
  * 끝난 챌린지에서 함께한 사람에게 땀짝을 신청하는 카드 (사용자 지시 2027-01-01).
- * 챌린지 동안만 서로의 운동이 피드에 보이고, 끝나면 안 보인다 — 계속 보려면 땀짝이 되어야 한다.
+ * 챌린지 때 올린 운동은 피드에 남고, 끝난 뒤의 새 운동과 알림은 안 간다 — 계속 보려면 땀짝이 되어야 한다.
  * 이미 모두 땀짝이면 그리지 않는다.
  */
 export function CrewSuggestCard({ challengeId }: { challengeId: string }) {
@@ -46,7 +46,7 @@ export function CrewSuggestCard({ challengeId }: { challengeId: string }) {
     <section aria-label="함께한 사람과 땀짝 되기" className="rounded-card border border-accent/40 bg-surface p-4 shadow-card">
       <h3 className="text-[15px] font-extrabold">🤝 함께한 사람과 땀짝이 되어 보세요</h3>
       <p className="mt-1 text-[12.5px] leading-relaxed break-keep text-muted">
-        챌린지가 끝나서 서로의 운동과 지난 운동 기록을 피드에서 볼 수 없어요. 땀짝이 되면 계속 볼 수 있어요.
+        챌린지 때 올린 운동은 피드에 그대로 남아요. 이제 새 운동과 알림은 서로에게 안 가요. 땀짝이 되면 계속 볼 수 있어요.
       </p>
       <ul className="mt-2 flex flex-col divide-y divide-line">
         {people.map((p) => (

@@ -368,7 +368,7 @@ function CardFooter({
           className="mx-3.5 my-1 flex min-h-9 items-center gap-1.5 text-[12px] text-muted"
         >
           <Icon name="trophy" size={15} className="flex-none text-accent" />
-          <span className="min-w-0 truncate"><b className="font-extrabold">{item.challenge.name}</b> 같이 하는 중</span>
+          <span className="min-w-0 truncate"><b className="font-extrabold">{item.challenge.name}</b> {item.challenge.active ? "같이 하는 중" : "함께했어요"}</span>
           <span aria-hidden className="flex-none">›</span>
         </Link>
       )}

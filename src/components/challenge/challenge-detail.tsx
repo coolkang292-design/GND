@@ -655,7 +655,7 @@ export function ChallengeDetail({
               <span className="min-w-0 flex-1 break-keep">
                 <span className="block text-[13.5px] font-extrabold">참가자 운동은 피드에서 봐요</span>
                 <span className="mt-0.5 block text-[11.5px] text-muted">
-                  끝나면 서로의 운동과 지난 기록은 볼 수 없어요
+                  끝나면 새 운동과 알림은 서로에게 안 가요
                 </span>
               </span>
               <span aria-hidden className="text-accent">›</span>
