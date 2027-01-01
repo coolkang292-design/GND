@@ -28,6 +28,7 @@ import {
   pauseRun,
   resumeRun,
   runClock,
+  runCloseBasis,
   runFormError,
   runSeconds,
   type RunKind,
@@ -37,6 +38,9 @@ import { BragPanel } from "@/components/feed/brag-panel";
 import { PaceFigure, PaceGauge } from "@/components/run/pace-gauge";
 import { RunDial, dialClockClass } from "@/components/run/run-dial";
 import { RUN_TILE_GRID, RUN_UNIT_CLASS, RunTile, runNumberClass } from "@/components/run/run-tiles";
+import { useAutoCloseReport } from "@/hooks/use-auto-close-report";
+import { reopenAutoClosedWorkout } from "@/lib/auto-close";
+import { autoCloseTimes } from "@/lib/domain/auto-close";
 import { useScreenAwake } from "@/hooks/use-screen-awake";
 import { formatPace, paceSecondsPerKm } from "@/lib/domain/cardio-pace";
 import { errorText } from "@/lib/domain/error-text";
@@ -51,7 +55,7 @@ import {
   beginRun,
   cancelRun,
   completeRun,
-  isRunAlive,
+  runStatus,
   loadRun,
   saveRun,
   type RunPhoto,
@@ -102,6 +106,8 @@ export function RunPanel({
 }) {
   const [run, setRun] = useState<RunState | null>(null);
   const [loaded, setLoaded] = useState(false);
+  /** 종료를 안 눌러 닫힌 달리기 — 시계 값을 믿을 수 없어 시간을 직접 적는다 (2027-01-02) */
+  const [closed, setClosed] = useState(false);
   const [kind, setKind] = useState<RunKind>("run");
   const [open, setOpen] = useState<"clock" | "form" | "photo" | "mood" | "result" | null>(null);
   /** 사진 화면에서 못 올린 사진 — 결과 화면이 이어받는다 */
@@ -149,7 +155,8 @@ export function RunPanel({
     let cancelled = false;
     (async () => {
       const saved = loadRun(userId);
-      const alive = saved ? await isRunAlive(saved) : false;
+      const status = saved ? await runStatus(saved) : "gone";
+      const alive = status !== "gone";
       if (cancelled) return;
       if (saved && !alive) saveRun(userId, null);
       if (saved && alive && saved.logged) {
@@ -160,6 +167,10 @@ export function RunPanel({
         setRun(saved);
         setKind(saved.kind);
         setNowMs(Date.now());
+        if (status === "auto-closed") {
+          setClosed(true);
+          setOpen("form");
+        }
       }
       setLoaded(true);
     })();
@@ -168,7 +179,12 @@ export function RunPanel({
     };
   }, [userId]);
 
-  const ticking = run !== null && run.phase === "running" && run.pausedAtMs === null;
+  useAutoCloseReport({
+    sessionId: closed ? null : (run?.sessionId ?? null),
+    basis: run && runCloseBasis(run),
+  });
+
+  const ticking = !closed && run !== null && run.phase === "running" && run.pausedAtMs === null;
   useEffect(() => {
     if (!ticking) return;
     const tick = () => setNowMs(Date.now());
@@ -207,7 +223,30 @@ export function RunPanel({
     try {
       await cancelRun(userId, run);
       setRun(null);
+      setClosed(false);
       setOpen(null);
+    } catch (e) {
+      setError(runErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 닫힌 달리기를 다시 연다 — 답한 때부터 다시 센다 */
+  async function keepRunning() {
+    if (!run || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await reopenAutoClosedWorkout(run.sessionId).catch((e) => {
+        // 닫을 시각만 지났고 서버는 아직 안 닫았다 — 그대로 이어 가면 된다
+        if (!errorText(e).includes("not_auto_closed")) throw e;
+      });
+      const now = Date.now();
+      setNowMs(now);
+      update({ ...resumeRun(run, now), autoCloseExtendedAtMs: now });
+      setClosed(false);
+      setOpen("clock");
     } catch (e) {
       setError(runErrorMessage(e));
     } finally {
@@ -230,8 +269,9 @@ export function RunPanel({
         target = await beginRun(userId, kind, true);
         setRun(target);
       }
-      const done = await completeRun({ userId, run: target, kind, ...input });
+      const done = await completeRun({ userId, run: target, kind, ...input, closed });
       setRun(null);
+      setClosed(false);
       setResult(done);
       setBackdrop(pickNextWorkoutPhoto("cardio"));
       setMood({ sessionId: done.sessionId, caption: null, inFeed: false });
@@ -336,8 +376,14 @@ export function RunPanel({
         <button
           type="button"
           onClick={() => {
-            setNowMs(Date.now());
+            const now = Date.now();
+            setNowMs(now);
             setError(null);
+            if (closed) return setOpen("form");
+            // 물을 때가 지난 시계를 본인이 다시 열었다 — "아직 하는 중"이라는 답이다
+            const basis = runCloseBasis(run);
+            const askAtMs = basis && autoCloseTimes(basis).askAtMs;
+            if (askAtMs && now >= askAtMs) update({ ...run, autoCloseExtendedAtMs: now });
             setOpen(run.phase === "form" ? "form" : "clock");
           }}
           className="flex w-full items-center gap-3 rounded-card border border-accent bg-accent-weak p-4 text-left"
@@ -345,17 +391,19 @@ export function RunPanel({
           <Icon name="timer" size={24} className="flex-none text-accent" />
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-bold text-muted">
-              {run.phase === "form"
+              {closed
+                ? "종료를 안 눌러서 닫아 뒀어요"
+                : run.phase === "form"
                 ? "거리만 적으면 끝나요"
                 : run.pausedAtMs !== null
                   ? "잠깐 멈췄어요"
                   : `${RUN_KIND[run.kind].label} 하는 중`}
             </span>
             <strong className="block text-[24px] leading-tight font-black tabular-nums">
-              {runClock(seconds)}
+              {closed ? `${RUN_KIND[run.kind].label} 기록하기` : runClock(seconds)}
             </strong>
           </span>
-          <span className="flex-none text-[13px] font-extrabold text-accent">이어서 보기</span>
+          <span className="flex-none text-[13px] font-extrabold text-accent">{closed ? "적기" : "이어서 보기"}</span>
         </button>
       )}
 
@@ -391,7 +439,9 @@ export function RunPanel({
             setKind(k);
             if (run) update({ ...run, kind: k });
           }}
-          initialSeconds={run && !run.logged ? seconds : null}
+          initialSeconds={run && !run.logged && !closed ? seconds : null}
+          closedRun={closed}
+          onDiscard={closed ? () => void discard() : undefined}
           photoRequired={photoRequired}
           paceLimit={paceLimit}
           upcoming={upcoming}
@@ -404,7 +454,9 @@ export function RunPanel({
           error={error}
           onSave={(input) => void save(input)}
           onBack={
-            running
+            closed
+              ? () => void keepRunning()
+              : running
               ? () => {
                   const now = Date.now();
                   setNowMs(now);
@@ -535,6 +587,7 @@ function skipReason(kind: RunKind, paceLimit: number): string {
 function runErrorMessage(e: unknown): string {
   const msg = errorText(e);
   if (msg.includes("active_session_exists")) return "active_session_exists";
+  if (msg.includes("longer_than_elapsed")) return "달리기를 시작한 뒤 지난 시간보다 길어요. 시간을 다시 봐 주세요.";
   if (/fetch|network|load failed/i.test(msg))
     return "인터넷 연결이 불안정해요. 적은 내용은 그대로 있으니 다시 눌러 주세요.";
   return `저장하지 못했어요. 다시 눌러 주세요. (${msg})`;
@@ -685,6 +738,8 @@ function RunForm({
   error,
   onSave,
   onBack,
+  closedRun,
+  onDiscard,
   onClose,
 }: {
   kind: RunKind;
@@ -704,6 +759,9 @@ function RunForm({
   error: string | null;
   onSave: (input: RunFormInput) => void;
   onBack?: () => void;
+  /** 종료를 안 눌러 닫힌 달리기 */
+  closedRun: boolean;
+  onDiscard?: () => void;
   onClose: () => void;
 }) {
   const [kmText, setKmText] = useState("");
@@ -716,6 +774,7 @@ function RunForm({
   /** 되묻는 동안 기억한다 — 답을 누르면 그대로 이어 간다 */
   const [wants, setWants] = useState<"camera" | "skip">("camera");
   const [formError, setFormError] = useState<string | null>(null);
+  const [discarding, setDiscarding] = useState(false);
   const [asking, setAsking] = useState<"photo" | "distance" | "pace" | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
@@ -788,7 +847,7 @@ function RunForm({
       header={
         <SheetHeader
           titleId="run-form-title"
-          title={initialSeconds === null ? "뛰고 왔어요" : `${RUN_KIND[kind].label} 기록하기`}
+          title={initialSeconds === null && !closedRun ? "뛰고 왔어요" : `${RUN_KIND[kind].label} 기록하기`}
           onClose={onClose}
         />
       }
@@ -865,6 +924,14 @@ function RunForm({
         </>
       }
     >
+      {closedRun && (
+        <div className="mb-3 rounded-card-sm border border-line-strong bg-surface-2 px-3 py-2.5">
+          <p className="text-[14px] font-extrabold break-keep">종료를 안 눌러서 운동을 닫아 뒀어요</p>
+          <p className="mt-0.5 text-[12.5px] break-keep text-muted">
+            실제로 뛴 거리와 시간을 적으면 운동한 날의 기록이 돼요.
+          </p>
+        </div>
+      )}
       {!kindFixed && (
         <div className="mb-3">
           <KindToggle
@@ -997,6 +1064,16 @@ function RunForm({
       {onBack && (
         <button type="button" onClick={onBack} disabled={busy} className="mt-3 h-11 w-full text-[13px] font-bold text-muted">
           아직 안 끝났어요 · 이어서 {RUN_KIND[kind].label}
+        </button>
+      )}
+      {onDiscard && (
+        <button
+          type="button"
+          onClick={() => (discarding ? onDiscard() : setDiscarding(true))}
+          disabled={busy}
+          className={`mt-1 h-11 w-full text-[13px] font-bold ${discarding ? "text-warn" : "text-faint"}`}
+        >
+          {discarding ? "지우면 되돌릴 수 없어요 · 정말 지울게요" : "기록 안 남기기"}
         </button>
       )}
 

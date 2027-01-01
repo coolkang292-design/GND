@@ -1,4 +1,5 @@
 import type { LocalExercise } from "@/lib/workout";
+import type { AutoCloseBasis } from "./auto-close";
 import { cardioKindOf } from "./cardio-kind";
 import { countedKm } from "./challenge-pace";
 import { durationSecondsOf } from "./set-timer";
@@ -32,7 +33,18 @@ export type RunState = {
   phase: "running" | "form";
   /** 시작을 안 누르고 나중에 적는 기록 — 시계 값이 뜻이 없다 */
   logged: boolean;
+  /** "아직 하는 중"이라고 답한 시각 (2027-01-02) */
+  autoCloseExtendedAtMs?: number | null;
 };
+
+/** 종료를 안 눌렀을 때 닫는 기준. 나중에 적는 기록은 시계가 없어 기준도 없다 */
+export function runCloseBasis(run: RunState): AutoCloseBasis | null {
+  if (run.logged) return null;
+  const extended = run.autoCloseExtendedAtMs ?? null;
+  return extended === null
+    ? { kind: "cardio", anchorMs: run.startedAtMs, targetSeconds: null }
+    : { kind: "extended", anchorMs: extended, targetSeconds: null };
+}
 
 /** 실제로 움직인 초 */
 export function runSeconds(state: RunState, nowMs: number): number {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunState } from "@/lib/domain/run-log";
 
 const api = vi.hoisted(() => ({
-  beginRun: vi.fn(), cancelRun: vi.fn(), completeRun: vi.fn(), isRunAlive: vi.fn(), loadRun: vi.fn(), saveRun: vi.fn(),
+  beginRun: vi.fn(), cancelRun: vi.fn(), completeRun: vi.fn(), runStatus: vi.fn(), loadRun: vi.fn(), saveRun: vi.fn(),
 }));
 vi.mock("@/lib/run-session", () => api);
 vi.mock("@/components/record/verification-photo", () => ({ VerificationPhoto: ({ optionalNote, initialAttempt }: { optionalNote?: string; initialAttempt?: unknown }) => <><p>사진 올리는 자리</p><p>{optionalNote}</p>{initialAttempt ? <p>못 올린 사진 있음</p> : null}</> }));
@@ -22,6 +22,9 @@ vi.mock("@/components/record/workout-mood-screen", async () => {
   };
 });
 
+const closing = vi.hoisted(() => ({ report: vi.fn(), reopen: vi.fn() }));
+vi.mock("@/lib/auto-close", () => ({ reportWorkoutActivity: closing.report, reopenAutoClosedWorkout: closing.reopen }));
+
 import { RunPanel } from "./run-panel";
 
 const state = (over: Partial<RunState> = {}): RunState => ({
@@ -37,11 +40,13 @@ const ready = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  closing.report.mockResolvedValue(undefined);
+  closing.reopen.mockResolvedValue({});
   localStorage.setItem("gnd-photo-prompt:me", "off"); // 사진 화면은 아래 따로 본다
   mood.ask = false;
   mood.today.mockResolvedValue([]);
   api.loadRun.mockReturnValue(null);
-  api.isRunAlive.mockResolvedValue(true);
+  api.runStatus.mockResolvedValue("active");
   api.cancelRun.mockResolvedValue(undefined);
   api.beginRun.mockImplementation(async (_u, kind, logged) => state({ kind, logged, startedAtMs: Date.now() }));
   api.completeRun.mockImplementation(async (i) => ({ sessionId: "s", kind: i.kind, km: i.km, seconds: i.seconds, completedAtMs: 1, xp: 110, photoDone: false, photoFailed: false }));
@@ -342,5 +347,60 @@ describe("RunPanel — 저장 뒤 사진 찍기 화면", () => {
     click(/^실패$/);
     click(/^나중에$/);
     expect(screen.getByText("못 올린 사진 있음")).toBeTruthy();
+  });
+});
+
+describe("종료를 안 누른 달리기", () => {
+  const openClosed = async (over: Partial<RunState> = {}) => {
+    api.loadRun.mockReturnValue(state({ startedAtMs: Date.now() - 4 * 3_600_000, ...over }));
+    api.runStatus.mockResolvedValue("auto-closed");
+    show({ photoRequired: false });
+    await screen.findByText("종료를 안 눌러서 운동을 닫아 뒀어요");
+  };
+
+  it("시작하면 서버에 알리고, 뛰고 와서 적는 기록은 알리지 않는다", async () => {
+    show();
+    await ready();
+    click(/달리기 시작/);
+    await waitFor(() => expect(closing.report).toHaveBeenCalledTimes(1));
+    expect(closing.report.mock.calls[0][1]).toMatchObject({ kind: "cardio", targetSeconds: null });
+  });
+  it("뛰고 왔어요는 알리지 않는다", async () => {
+    show({ photoRequired: false });
+    await ready();
+    click(/뛰고 왔어요/);
+    type("거리 km", "5");
+    type("시간 분", "30");
+    click(/^저장하기$/);
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(closing.report).not.toHaveBeenCalled();
+  });
+  it("닫힌 달리기는 시간 칸이 비어 있고, 적은 값으로 저장한다", async () => {
+    await openClosed();
+    expect((screen.getByLabelText("시간 분") as HTMLInputElement).value).toBe("");
+    type("거리 km", "5");
+    type("시간 분", "30");
+    click(/^저장하기$/);
+    await waitFor(() => expect(api.completeRun).toHaveBeenCalledWith(expect.objectContaining({ closed: true, seconds: 1800 })));
+  });
+  it("아직 안 끝났다고 하면 다시 열고 시계로 돌아간다", async () => {
+    await openClosed();
+    click(/아직 안 끝났어요/);
+    await waitFor(() => expect(closing.reopen).toHaveBeenCalledWith("s"));
+    await waitFor(() => expect(screen.queryByText("종료를 안 눌러서 운동을 닫아 뒀어요")).toBeNull());
+    expect(api.saveRun).toHaveBeenLastCalledWith("me", expect.objectContaining({ phase: "running", autoCloseExtendedAtMs: expect.any(Number) }));
+  });
+  it("기록 안 남기기는 한 번 더 묻고 지운다", async () => {
+    await openClosed();
+    click(/기록 안 남기기/);
+    expect(api.cancelRun).not.toHaveBeenCalled();
+    click(/정말 지울게요/);
+    await waitFor(() => expect(api.cancelRun).toHaveBeenCalled());
+  });
+  it("묻는 시각이 지난 시계를 다시 열면 아직 하는 중으로 본다", async () => {
+    api.loadRun.mockReturnValue(state({ startedAtMs: Date.now() - 2.2 * 3_600_000 }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /이어서 보기/ }));
+    expect(api.saveRun).toHaveBeenLastCalledWith("me", expect.objectContaining({ autoCloseExtendedAtMs: expect.any(Number) }));
   });
 });

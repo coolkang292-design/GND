@@ -1,8 +1,12 @@
 import { getMyGroups } from "@/lib/crew";
 import { settleOtherDayPlans } from "@/lib/day-plan-store";
+import { completeAutoClosedWorkout, isAutoClosed, reportWorkoutActivity } from "@/lib/auto-close";
+import { autoCloseTimes } from "@/lib/domain/auto-close";
+import { errorText } from "@/lib/domain/error-text";
 import {
   buildRunExercise,
   pausedSecondsFor,
+  runCloseBasis,
   type RunKind,
   type RunState,
 } from "@/lib/domain/run-log";
@@ -50,6 +54,9 @@ export function loadRun(userId: string): RunState | null {
       pausedAtMs: Number.isFinite(v.pausedAtMs) ? (v.pausedAtMs as number) : null,
       phase: v.phase === "form" ? "form" : "running",
       logged: v.logged === true,
+      autoCloseExtendedAtMs: Number.isFinite(v.autoCloseExtendedAtMs)
+        ? (v.autoCloseExtendedAtMs as number)
+        : null,
     };
   } catch {
     return null;
@@ -70,13 +77,19 @@ export function isRunSession(userId: string, sessionId: string): boolean {
   return loadRun(userId)?.sessionId === sessionId;
 }
 
-/** 서버에 아직 진행 중으로 남아 있는가. 못 읽으면 true — 모를 때 지우지 않는다 */
-export async function isRunAlive(run: RunState): Promise<boolean> {
+/**
+ * 남아 있던 달리기가 지금 어떤 상태인가. 못 읽으면 `active` — 모를 때 지우지 않는다.
+ * 서버가 아직 안 닫았어도 닫을 시각이 지났으면 `auto-closed`다(시계 값을 믿을 수 없다).
+ */
+export async function runStatus(run: RunState): Promise<"active" | "auto-closed" | "gone"> {
   try {
     const s = await getSessionById(run.sessionId);
-    return s?.status === "active";
+    if (isAutoClosed(s)) return "auto-closed";
+    if (s?.status !== "active") return "gone";
+    const basis = runCloseBasis(run);
+    return basis && Date.now() >= autoCloseTimes(basis).closeAtMs ? "auto-closed" : "active";
   } catch {
-    return true;
+    return "active";
   }
 }
 
@@ -109,7 +122,12 @@ export async function beginRun(
 }
 
 export async function cancelRun(userId: string, run: RunState): Promise<void> {
-  await cancelWorkout(run.sessionId);
+  try {
+    await cancelWorkout(run.sessionId);
+  } catch (e) {
+    // 서버가 먼저 닫아 둔 달리기다 — 폰에서만 치우면 된다
+    if (!errorText(e).includes("invalid_status:cancelled")) throw e;
+  }
   saveRun(userId, null);
 }
 
@@ -142,9 +160,13 @@ export async function completeRun(input: {
   km: number;
   seconds: number;
   photo: RunPhoto | null;
+  /** 종료를 안 눌러 닫힌 달리기 — 적은 시간만큼 **그때** 운동한 것으로 저장한다 */
+  closed?: boolean;
 }): Promise<RunResult> {
   const { userId, run } = input;
-  const doneAtMs = Date.now();
+  const closedEndMs = run.startedAtMs + input.seconds * 1_000;
+  if (input.closed && closedEndMs > Date.now()) throw new Error("longer_than_elapsed");
+  const doneAtMs = input.closed ? closedEndMs : Date.now();
   const exercises = [
     buildRunExercise({
       kind: input.kind,
@@ -154,6 +176,9 @@ export async function completeRun(input: {
       key: localId(),
     }),
   ];
+  const basis = input.closed ? runCloseBasis(run) : null;
+  // 신호가 없던 달리기도 서버가 "닫을 때가 지났다"고 알아야 저장된다. 이미 닫혔으면 거절이 정상이다
+  if (basis) await reportWorkoutActivity(run.sessionId, basis).catch(() => undefined);
   await saveSessionExercises(run.sessionId, exercises);
 
   let stored = false;
@@ -172,10 +197,19 @@ export async function completeRun(input: {
     }
   }
 
-  const xp = await finishWorkout(
-    run.sessionId,
-    pausedSecondsFor(run, input.seconds, Date.now()),
-  );
+  const saveClosed = () =>
+    completeAutoClosedWorkout(run.sessionId, closedEndMs, input.seconds);
+  const xp = input.closed
+    ? await saveClosed()
+    : await finishWorkout(
+        run.sessionId,
+        pausedSecondsFor(run, input.seconds, Date.now()),
+      ).catch(async (e) => {
+        // 적는 사이 서버가 먼저 닫았다 — 시간은 이미 본인이 확인했으니 그대로 저장한다
+        if (!errorText(e).includes("invalid_status:cancelled") || closedEndMs > Date.now()) throw e;
+        if (!isAutoClosed(await getSessionById(run.sessionId))) throw e;
+        return saveClosed();
+      });
   // 여기부터는 이미 끝난 운동이다 — 아래가 실패해도 다시 저장하게 만들지 않는다
   saveRun(userId, null);
 
