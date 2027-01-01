@@ -150,6 +150,15 @@ describe("buildKpi", () => {
     expect(k.abandonedWorkouts).toBe(0);
   });
 
+  it("종료를 안 눌러 자동으로 닫힌 것은 취소가 아니라 방치다 (6시간이 안 지났어도)", () => {
+    const recent = new Date(now.getTime() - 3_600_000).toISOString();
+    const k = buildKpi(
+      [{ ...s("u1", "cancelled", null, recent), autoClosed: true }, s("u1", "cancelled", null, recent)],
+      [], period, now,
+    );
+    expect([k.abandonedWorkouts, k.cancelledWorkouts]).toEqual([1, 1]);
+  });
+
   it("완료율 = 완료 / (완료+취소+방치)", () => {
     const k = buildKpi(
       [

@@ -37,6 +37,7 @@ export const TYPE_ICON: Record<NotificationRow["type"], string> = {
   challenge_joined: "🙌", // 0088 — 공개 모집에 새 참가자
   rank_drop: "📉", // 0140 — 챌린지 순위가 내려갔어요
   challenge_daily_digest: "🔥", // 0177 — 11명 이상 챌린지의 하루 모음
+  workout_check: "⏱️", // 0186 — 아직 운동 중이에요?
 };
 
 /**

@@ -128,6 +128,8 @@ const PUSH_URL_BY_TYPE: Record<NotificationType, string> = {
   // 2026-11-15 — 챌린지 순위가 **내려간** 사람. 기록 탭이 `?suggest=overtake`를 읽고,
   // 오늘 계획이 없을 때만 추월 제안 운동을 담는다(계획이 있으면 아무것도 안 담는다).
   rank_drop: "/record?suggest=overtake",
+  // 0186 — "아직 운동 중이에요?" 기록 탭이 `?check`를 읽어 질문 화면을 연다.
+  workout_check: "/record?check=1",
 };
 
 /** 챌린지 방. 인증 목록은 방이 아니라 `/feed`에 있다 (2027-01-01) */

@@ -95,7 +95,7 @@ export async function fetchAdminDataset(): Promise<AdminDataset> {
     await Promise.all([
       db
         .from("workout_sessions")
-        .select("user_id,status,started_at,completed_at")
+        .select("user_id,status,started_at,completed_at,auto_closed_at,auto_close_confirmed_at")
         .is("deleted_at", null),
       // invite_code는 화면에 내보내지 않고 **발급 여부만** 센다(아래 참조)
       // 0079: 유입 출처는 채널 판정에 쓰는 두 개(source·referrer)만 읽는다 —
@@ -166,6 +166,7 @@ export async function fetchAdminDataset(): Promise<AdminDataset> {
         status: r.status as SessionStatus,
         startedAt: r.started_at ? new Date(r.started_at as string) : null,
         completedAt: r.completed_at ? new Date(r.completed_at as string) : null,
+        autoClosed: r.auto_closed_at !== null && r.auto_close_confirmed_at === null,
       })),
     totalXpByUser: new Map(
       (progressRes.data ?? [])

@@ -38,6 +38,8 @@ export interface SessionRow {
   status: SessionStatus;
   startedAt: Date | null;
   completedAt: Date | null;
+  /** 종료를 안 눌러 서버가 닫았고 본인이 아직 확인하지 않았다 (0185) — 취소가 아니라 방치다 */
+  autoClosed?: boolean;
 }
 
 export interface ProfileRow {
@@ -141,7 +143,7 @@ export function buildKpi(
 
   const cancelledWorkouts = sessions.filter(
     (s) =>
-      s.status === "cancelled" && inRange(s.startedAt, period.from, period.to),
+      s.status === "cancelled" && !s.autoClosed && inRange(s.startedAt, period.from, period.to),
   ).length;
 
   const abandonCutoff = new Date(
@@ -149,9 +151,9 @@ export function buildKpi(
   );
   const abandonedWorkouts = sessions.filter(
     (s) =>
-      (s.status === "active" || s.status === "draft") &&
       inRange(s.startedAt, period.from, period.to) &&
-      s.startedAt! < abandonCutoff,
+      (s.autoClosed ||
+        ((s.status === "active" || s.status === "draft") && s.startedAt! < abandonCutoff)),
   ).length;
 
   const perUser = new Map<string, number>();

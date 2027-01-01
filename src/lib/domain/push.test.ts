@@ -384,3 +384,7 @@ describe("갈 곳 표 ↔ DB 알림 유형", () => {
     expect(pushPayloadFor({ type: "unknown_type", title: "t", body: "b" }).url).toBe("/home");
   });
 });
+
+it("아직 운동 중인지 묻는 알림은 기록 탭의 질문 화면으로 간다 (0186)", () => {
+  expect(pushPayloadFor({ type: "workout_check", title: "t", body: "b" }).url).toBe("/record?check=1");
+});
