@@ -39,6 +39,11 @@ import { TodayFeedNotice } from "@/components/record/today-feed-notice";
 import { TodayPlanNotice } from "@/components/record/today-plan-notice";
 import { ExerciseReorderSheet } from "@/components/record/exercise-reorder-sheet";
 import { IdlePauseModal } from "@/components/record/idle-pause-modal";
+import { AutoClosedSheet, StillGoingSheet } from "@/components/record/auto-closed-sheet";
+import { completeAutoClosedWorkout, isAutoClosed, reopenAutoClosedWorkout, reportWorkoutActivity } from "@/lib/auto-close";
+import { autoClosedRecap, settleAutoClosed, type CardioAnswer } from "@/lib/domain/auto-close";
+import { draftBasis, hasLocalRecord, restoreAction } from "@/lib/domain/auto-close-restore";
+import { useAutoCloseReport } from "@/hooks/use-auto-close-report";
 import { RoutineSaveSheet } from "@/components/record/routine-save-sheet";
 import {
   RoutineLoadSheet,
@@ -316,8 +321,7 @@ import type {
   BodyPart,
   CatalogExercise,
   ExerciseType,
-  UserGoal,
-} from "@/lib/types";
+  UserGoal, WorkoutSession } from "@/lib/types";
 import {
   createWorkoutPlan,
   deleteWorkoutPlan,
@@ -590,6 +594,15 @@ type TabataPrefill = {
   inSession?: boolean;
 };
 
+/** 취소한다. 서버가 먼저 닫아 둔 운동이면 이미 취소된 것이다 */
+async function cancelUnlessClosed(sessionId: string, settled = ["cancelled"]): Promise<void> {
+  try {
+    await cancelWorkout(sessionId);
+  } catch (e) {
+    if (!settled.some((status) => errorText(e).includes(`invalid_status:${status}`))) throw e;
+  }
+}
+
 function errorMessage(e: unknown): string {
   // ⚠️ `String(e)`로 되돌리지 마라 (2026-08-09 실측). Supabase가 던지는
   //    `PostgrestError`는 `Error`가 아니라 평범한 객체라 `오류: [object Object]`가
@@ -599,6 +612,8 @@ function errorMessage(e: unknown): string {
     return "이미 진행 중인 운동이 있어요";
   if (msg.includes("invalid_status"))
     return "세션 상태가 맞지 않아요. 새로고침해 주세요";
+  if (msg.includes("not_auto_closed"))
+    return "다른 곳에서 이미 정리한 운동이에요. 앱을 다시 열어 주세요";
   if (msg.includes("session_not_found")) return "세션을 찾을 수 없어요";
   if (msg.includes("duplicate key")) return "이미 같은 이름의 운동이 있어요";
   // 인터넷이 끊기면 영어 오류와 코드 위치가 화면을 덮었다
@@ -667,6 +682,19 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const [replaceTargetKey, setReplaceTargetKey] = useState<string | null>(null);
   const [reorderOpen, setReorderOpen] = useState(false);
   const [confirmAsk, setConfirmAsk] = useState<ConfirmAsk | null>(null);
+  /**
+   * 종료를 안 눌러 닫힌 운동 (설계 2027-01-02). `asking` 확인 화면 · `saved` 저장 뒤 완료 화면까지.
+   * 그동안은 무동작 정지창·운동 중 화면을 띄우지 않는다.
+   */
+  const [autoClosed, setAutoClosed] = useState<"asking" | "saved" | null>(null);
+  const [autoClosedError, setAutoClosedError] = useState<string | null>(null);
+  const autoClosedRef = useRef(autoClosed);
+  useEffect(() => {
+    autoClosedRef.current = autoClosed;
+  }, [autoClosed]);
+  /** 알림("아직 운동 중이에요?")으로 들어왔다 */
+  const [stillGoing, setStillGoing] = useState(false);
+  const checkRequestedRef = useRef(false);
   /**
    * 자세 안내를 연 종목 이름 (계획 2026-08-12).
    *
@@ -1331,6 +1359,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
       },
       onChange: handleIdleChange,
     });
+
+  // 마지막 동작을 서버에 알린다 — 종료를 안 눌러도 규칙대로 닫히게 (0185)
+  const closeBasis = useMemo(
+    () => draftBasis({ draft, timer: timer ? loadSetTimer(userId) : null, lastRestEndsAtMs }),
+    [draft, timer, userId, lastRestEndsAtMs],
+  );
+  useAutoCloseReport({ sessionId: autoClosed === null ? draft.sessionId : null, basis: closeBasis });
 
   // 화면을 떠나면 자동 전환 타이머를 끈다 — 남아 있으면 다른 탭에서 운동이 끝난다
   useEffect(() => clearAutoFinish, [clearAutoFinish]);
@@ -2239,37 +2274,93 @@ function WorkoutScreen({ userId }: { userId: string }) {
     };
   }, [userId]);
 
-  // 세션 상태 대사(對査): 로컬 draft ↔ 서버 상태 (§10 복구)
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const local = loadDraft(userId);
-      if (local.sessionId) {
-        const s = await getSessionById(local.sessionId).catch(() => null);
-        if (cancelled) return;
-        if (s && s.status === "active" && s.started_at) {
+  /**
+   * 세션 상태 대사(對査): 로컬 draft ↔ 서버 상태 (§10 복구). 무엇을 할지는 `restoreAction`이 정한다.
+   *
+   * ⚠️ **서버를 못 읽으면 아무것도 비우지 않는다** — 헬스장에서 통신이 끊긴 채 열면 기록이 사라진다.
+   */
+  const reconcilingRef = useRef<Promise<void> | null>(null);
+  const reconcile = useCallback(
+    (returning: boolean): Promise<void> => {
+      // 끝내는 중에는 서버가 이미 `completed`라 여기서 비우면 완료 화면이 사라진다
+      const settling = () =>
+        finishingRef.current || photoPromptRef.current !== null || finishRevealRef.current !== null;
+      const run = async () => {
+        // 확인받는 중이다 — 여기서 다시 열거나 비우면 보고 있는 화면과 서버가 어긋난다
+        if (settling() || autoClosedRef.current !== null) return;
+        const local = returning ? draftRef.current : loadDraft(userId);
+        if (!local.sessionId) {
+          if (returning) return;
+          const s = await getMyActiveSession(userId).catch(() => null);
+          if (!s?.started_at || draftRef.current.sessionId) return;
+          // 챌린지 화면에서 시작한 달리기다 — 빈 운동으로 이어받지 않는다. 위의 달리기 카드가 이어 보여 준다
+          if (isRunSession(userId, s.id)) return;
           const startedAtMs = new Date(s.started_at).getTime();
-          setDraft((d) => ({ ...d, startedAtMs }));
-        } else if (s && s.status === "draft") {
+          setDraft((d) => ({ ...d, sessionId: s.id, startedAtMs }));
+          showToast("진행 중이던 운동을 이어서 기록해요");
+          return;
+        }
+        // 시작을 누르는 중이다 — 서버는 아직 `draft`라 시작 시각을 지우게 된다
+        if (returning && local.startedAtMs === null) return;
+        let session: WorkoutSession | null;
+        try {
+          session = await getSessionById(local.sessionId);
+        } catch {
+          return;
+        }
+        const current = draftRef.current;
+        if (settling() || current.sessionId !== local.sessionId) return;
+        // 로그인이 잠깐 풀려도 "없음"으로 온다 — 돌아올 때마다 묻는 쪽에서는 믿지 않는다
+        if (returning && session === null) return;
+
+        const action = restoreAction({
+          session,
+          hasLocalRecord: hasLocalRecord(current),
+          basis: draftBasis({ draft: current, timer: loadSetTimer(userId), lastRestEndsAtMs: null }),
+          nowMs: Date.now(),
+        });
+        const resumeAt = (s: WorkoutSession | null) => {
+          if (!s?.started_at) return;
+          const startedAtMs = new Date(s.started_at).getTime();
+          setDraft((d) => (d.startedAtMs === startedAtMs ? d : { ...d, startedAtMs }));
+        };
+        if (action === "to-draft") {
           setDraft((d) => ({ ...d, startedAtMs: null }));
-        } else {
+        } else if (action === "clear") {
           // 다른 기기에서 완료·취소됐거나 삭제됨
           setDraft((d) => emptyDraft(d.restSeconds));
+          if (isAutoClosed(session)) showToast("종료를 안 눌러서 자동으로 닫았어요");
+        } else if (action === "confirm") {
+          resumeAt(session);
+          setAutoClosed("asking");
+        } else if (action === "reopen") {
+          try {
+            resumeAt(await reopenAutoClosedWorkout(local.sessionId));
+          } catch (error) {
+            // 다른 기기에서 새 운동을 시작했다 — 이어 갈 수 없으니 기록만 확인받는다
+            if (errorText(error).includes("active_session_exists")) setAutoClosed("asking");
+          }
+        } else {
+          resumeAt(session);
+          if (checkRequestedRef.current) setStillGoing(true);
         }
-      } else {
-        const s = await getMyActiveSession(userId).catch(() => null);
-        if (cancelled || !s?.started_at) return;
-        // 챌린지 화면에서 시작한 달리기다 — 빈 운동으로 이어받지 않는다. 위의 달리기 카드가 이어 보여 준다
-        if (isRunSession(userId, s.id)) return;
-        const startedAtMs = new Date(s.started_at).getTime();
-        setDraft((d) => ({ ...d, sessionId: s.id, startedAtMs }));
-        showToast("진행 중이던 운동을 이어서 기록해요");
-      }
-    })();
-    return () => {
-      cancelled = true;
+      };
+      reconcilingRef.current ??= run().finally(() => {
+        reconcilingRef.current = null;
+        checkRequestedRef.current = false;
+      });
+      return reconcilingRef.current;
+    },
+    [userId, showToast, setDraft],
+  );
+  useEffect(() => {
+    void reconcile(false);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reconcile(true);
     };
-  }, [userId, showToast, setDraft]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reconcile]);
 
   // 경과 시간 틱은 useIdleGuard가 함께 돌린다 (nowMs) — 인터벌을 둘로 두지 않는다.
 
@@ -3974,6 +4065,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         setTabataPrefill(sheetPrefill);
         setTabataOpen(true);
         markActivity();
+        setDraft((d) => ({ ...d, intervalStartedAtMs: Date.now() }));
         return true;
       }
       showToast("이미 운동 중이에요");
@@ -4009,7 +4101,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
     }
     // 오늘 인터벌 카드는 여기서 내리지 않는다 (2026-10-13) — 운동 중에는 `!active`가
     // 가리고, 끝나면 pull이 지운 계획을 뺀다. 시트만 열고 닫은 사람에게는 그대로 보인다
-    return draftRef.current.startedAtMs !== null;
+    const began = draftRef.current.startedAtMs !== null;
+    if (began) setDraft((d) => ({ ...d, intervalStartedAtMs: Date.now() }));
+    return began;
   }
 
   async function completeTabata() {
@@ -4613,7 +4707,14 @@ function WorkoutScreen({ userId }: { userId: string }) {
     );
   }
 
-  async function handleFinish({ incompleteOk = false }: { incompleteOk?: boolean } = {}) {
+  async function handleFinish({
+    incompleteOk = false,
+    closed = null,
+  }: {
+    incompleteOk?: boolean;
+    /** 자동으로 닫힌 운동을 확인하고 저장한다 — 실제로 끝낸 시각과 시간 */
+    closed?: { exercises: LocalExercise[]; endedAtMs: number; durationSeconds: number } | null;
+  } = {}) {
     // 이미 저장하고 사진 화면을 보는 중이다 — 같은 운동을 또 끝내지 않는다
     if (photoPromptRef.current) return;
     // Skip an already-saved reveal without replaying complete_workout or rerolling.
@@ -4622,14 +4723,16 @@ function WorkoutScreen({ userId }: { userId: string }) {
       return;
     }
     // 타바타 자동 완료가 setDraft 직후 호출해도 최신 상태를 보도록 ref 사용
-    const draft = draftRef.current;
+    const draft = closed
+      ? { ...draftRef.current, exercises: closed.exercises }
+      : draftRef.current;
     if (!draft.sessionId) return;
     // 재진입 방지 — 버튼 disabled와 별개로, 타바타 자동 완료가 진행 중인
     // 수동 종료와 겹치면 같은 세션을 두 번 종료하려다 오류가 난다.
     if (finishingRef.current) return;
-    if (askUnusualDone(() => void handleFinish({ incompleteOk }))) return;
+    if (!closed && askUnusualDone(() => void handleFinish({ incompleteOk }))) return;
     const incomplete = incompleteSets();
-    if (incomplete > 0 && !incompleteOk) {
+    if (!closed && incomplete > 0 && !incompleteOk) {
       setFinishAsk({ incomplete, withPhoto: offersPhoto() });
       return; // 아직 가드를 세우지 않았으므로 다음 종료가 막히지 않는다
     }
@@ -4638,6 +4741,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
     setFinishErrorId(null);
     setBusy(true);
     try {
+      if (closed && closeBasis) {
+        // 옛 앱에서 시작해 신호가 없던 운동도 서버가 "닫을 때가 지났다"고 알아야 저장된다.
+        // 이미 닫혔으면 거절되는 것이 정상이라 넘어간다 — 진짜 문제는 아래 저장이 알려 준다
+        await reportWorkoutActivity(draft.sessionId, closeBasis).catch(() => undefined);
+      }
       await saveSessionExercises(draft.sessionId, draft.exercises);
       // 완료 + XP를 한 트랜잭션으로 처리한다(0022 complete_workout_v2).
       // finishWorkout는 이미 완료된 세션(0 XP 재종료 등)을 오류가 아니라
@@ -4645,7 +4753,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
       // v2는 XP 결과만 돌려주므로 완료 시각·소요 시간은 세션을 다시 읽는다.
       const sessionId = draft.sessionId;
       // 무동작으로 멈춰 있던 시간은 서버 duration에서 뺀다 (0055).
-      const xp = await finishWorkout(sessionId, totalPausedSeconds());
+      const xp = closed
+        ? await completeAutoClosedWorkout(sessionId, closed.endedAtMs, closed.durationSeconds)
+        : await finishWorkout(sessionId, totalPausedSeconds());
+      if (closed) setAutoClosed("saved");
       // The award RPC owns the color decision; never use Math.random() on the client.
       const stampPromise = claimWorkoutStamp(sessionId).catch(() => null);
       const s = await getSessionById(sessionId);
@@ -4812,7 +4923,9 @@ function WorkoutScreen({ userId }: { userId: string }) {
         빈 화면에 "오늘 뭐라도 하세요" 제안 카드가 그대로 떠 있었다.
         다시 조회하지 않는 이유: 완료했다는 것을 이 자리가 이미 알고 있다.
       */
-      setDidWorkoutToday(true);
+      // 어제 운동을 오늘 확인했으면 오늘은 아직 안 한 것이다
+      const tz = resolveTimeZone();
+      if (dayKey(new Date(completedAtMs), tz) === dayKey(new Date(), tz)) setDidWorkoutToday(true);
       void refreshTodaySessions(); // 방금 끝낸 운동을 목록에 올린다
       // 완료 직후 다시 운동을 준비할 때 방금 기록도 목록에 포함한다.
       setPastLoaded(false);
@@ -4835,6 +4948,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         setMoodOpen(true);
         setResult(completedResult);
         setDraft(emptyDraft(draft.restSeconds));
+        setAutoClosed(null);
         // Pull pending plans only after the draft is emptied.
         void enqueuePlanSync(pullPlanNow);
       };
@@ -4879,11 +4993,92 @@ function WorkoutScreen({ userId }: { userId: string }) {
         resume();
       }
     } catch (e) {
-      setFinishErrorId(draft.sessionId);
-      showToast(errorMessage(e));
+      if (closed) {
+        setAutoClosedError(errorMessage(e));
+      } else if (
+        errorText(e).includes("invalid_status:cancelled") &&
+        isAutoClosed(await getSessionById(draft.sessionId).catch(() => null))
+      ) {
+        // 종료를 누르는 사이 서버가 먼저 닫았다 — 오류 대신 확인하고 저장하게 한다
+        setAutoClosed("asking");
+      } else {
+        setFinishErrorId(draft.sessionId);
+        showToast(errorMessage(e));
+      }
     } finally {
       setBusy(false);
       finishingRef.current = false;
+    }
+  }
+
+  function saveAutoClosed(answer: { cardio: CardioAnswer[]; intervalDone: boolean | null }) {
+    const settled = settleAutoClosed({
+      draft: draftRef.current,
+      recap: autoClosedRecap(draftRef.current),
+      ...answer,
+      nowMs: Date.now(),
+    });
+    if (!settled.ok) {
+      setAutoClosedError(
+        settled.reason === "too_long"
+          ? "적은 시간이 너무 길어요. 운동을 시작한 뒤 지난 시간보다 짧게, 모두 합해 6시간보다 짧게 적어 주세요."
+          : "저장할 운동이 없어요.",
+      );
+      return;
+    }
+    setAutoClosedError(null);
+    void handleFinish({ closed: settled });
+  }
+
+  /** 세트 완료 시각은 그대로 둔다 — 지금 고쳤다고 지금 운동한 것이 아니다 */
+  function editAutoClosedSet(setKey: string, patch: Partial<LocalSet>) {
+    setDraft((d) => ({
+      ...d,
+      exercises: d.exercises.map((ex) => ({
+        ...ex,
+        sets: ex.sets.map((set) => (set.key === setKey ? { ...set, ...patch } : set)),
+      })),
+    }));
+  }
+
+  /** "아직 운동 중이에요" — 답한 때부터 다시 센다 */
+  async function keepGoing() {
+    const { sessionId } = draftRef.current;
+    if (!sessionId) return;
+    setBusy(true);
+    setAutoClosedError(null);
+    try {
+      const session = await getSessionById(sessionId);
+      if (session?.status !== "active") await reopenAutoClosedWorkout(sessionId);
+      resumeFromPause();
+      setDraft((d) => ({ ...d, autoCloseExtendedAtMs: Date.now() }));
+      setAutoClosed(null);
+      setStillGoing(false);
+    } catch (e) {
+      const message = errorText(e).includes("active_session_exists")
+        ? "다른 운동이 진행 중이라 이어 갈 수 없어요. 여기까지 한 것을 저장해 주세요."
+        : errorMessage(e);
+      if (autoClosed === "asking") setAutoClosedError(message);
+      else showToast(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discardAutoClosed() {
+    const { sessionId, restSeconds } = draftRef.current;
+    setBusy(true);
+    setAutoClosedError(null);
+    try {
+      // 다른 기기에서 이미 저장했으면 이 폰의 사본만 치운다
+      if (sessionId) await cancelUnlessClosed(sessionId, ["cancelled", "completed"]);
+      setDraft(emptyDraft(restSeconds));
+      setAutoClosed(null);
+      void enqueuePlanSync(pullPlanNow);
+    } catch (e) {
+      setAutoClosedError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -4920,7 +5115,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     stopRest();
     setBusy(true);
     try {
-      if (draft.sessionId) await cancelWorkout(draft.sessionId);
+      if (draft.sessionId) await cancelUnlessClosed(draft.sessionId);
       setDraft(emptyDraft(draft.restSeconds));
       showToast("운동을 취소했어요");
       // 계획에서 시작한 운동을 취소해도 계획은 그대로다 — 목록·카드를 다시 담는다
@@ -5184,7 +5379,12 @@ function WorkoutScreen({ userId }: { userId: string }) {
     const params = new URLSearchParams(locationSearch);
     const copyId = params.get("copy");
     const hasSuggest = params.has("suggest");
-    if (!hasSuggest && !copyId) return;
+    const hasCheck = params.has("check");
+    if (!hasSuggest && !copyId && !hasCheck) return;
+    if (hasCheck) {
+      checkRequestedRef.current = true;
+      void reconcile(true);
+    }
     if (hasSuggest) {
       // 새 알림이다 — 지난번에 담았어도 다시 판단한다. 목록이 이미 차 있으면
       // `shouldApplySuggestion`이 막으므로 덮어쓰지 않는다.
@@ -5209,7 +5409,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     // 지운 것도 알린다 — 안 알리면 스냅샷이 옛 주소에 머물러, 같은 알림을 또 누르면
     // "안 바뀌었다"로 보여 이 이펙트가 다시 돌지 않는다.
     notifyUrlChange();
-  }, [locationSearch]);
+  }, [locationSearch, reconcile]);
 
   // (2) 카탈로그가 준비되면 그때 담는다. 한 번만.
   useEffect(() => {
@@ -5416,7 +5616,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   const intervalBlockKey = active
     ? `${draft.sessionId}:${normalizeIntervalStartIndex(draft.intervalStartIndex)}`
     : null;
-  const overlayOpen = active && !minimized && !intervalPlaying && !intervalTurn;
+  const overlayOpen = active && autoClosed === null && !minimized && !intervalPlaying && !intervalTurn;
   const nextUp = nextUpSet(draft.exercises, active ? setFocus : undefined);
   /*
     인터벌 차례의 시트는 **effect로 열지 않고 렌더에서 도출한다** — 효과 안의 `setState`는
@@ -7066,6 +7266,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
             onLeave={() => {
               setDeferredBlockKey(intervalBlockKey);
               setIntervalPlaying(false);
+              setDraft((d) => ({ ...d, intervalStartedAtMs: null }));
               setTabataOpen(false);
               setTabataPrefill(null);
             }}
@@ -7491,7 +7692,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       )}
 
       {/* 무동작 정지 — 달력 탭을 보고 있어도 떠야 한다 (설계 2026-08-01) */}
-      {paused && (
+      {paused && autoClosed === null && (
         <IdlePauseModal
           pausedSeconds={pausedForSec}
           manual={draft.pauseReason === "manual"}
@@ -7500,6 +7701,30 @@ function WorkoutScreen({ userId }: { userId: string }) {
           onFinish={() => requestFinish(true)}
           onFinishWithoutPhoto={finishWithPhoto ? () => requestFinish(false) : undefined}
           onCancel={() => void handleCancel()}
+        />
+      )}
+
+      {/* 종료를 안 눌러 닫힌 운동 (설계 2027-01-02) */}
+      {autoClosed === "asking" && (
+        <AutoClosedSheet
+          recap={autoClosedRecap(draft)}
+          exercises={draft.exercises}
+          busy={busy}
+          error={autoClosedError}
+          onSave={saveAutoClosed}
+          onEditSet={editAutoClosedSet}
+          onDiscard={() => void discardAutoClosed()}
+          onStillGoing={() => void keepGoing()}
+        />
+      )}
+      {stillGoing && active && autoClosed === null && (
+        <StillGoingSheet
+          busy={busy}
+          onStillGoing={() => void keepGoing()}
+          onFinish={() => {
+            setStillGoing(false);
+            requestFinish(false);
+          }}
         />
       )}
     </div>
