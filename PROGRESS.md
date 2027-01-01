@@ -1,13 +1,13 @@
 # GND 진행 기록 (새 세션 시작용)
 
-## 2027-01-01 — 알림을 누르면 그 화면으로 · 챌린지 "지금 운동 중" (feat/notify-landing, **배포 전 · DB 0182·0183 미적용**)
+## 2027-01-01 — 알림을 누르면 그 화면으로 · 챌린지 "지금 운동 중" (feat/notify-landing, **1/1 배포 승인 · DB 0182·0183 적용됨 · 실제 반영은 `/api/version`으로 확인**)
 
 - 원인 ① Next 16.2는 문서가 처음 열린 주소를 쿼리째 그 경로의 주소로 기억한다 — `/feed?cheer=1`로 앱을 열면 다음 알림도, 피드 탭도 `/feed?cheer=1`로 간다(완성본에서 재현). **쿼리가 붙은 주소로 옮길 때는 `router.push` 말고 `openUrl`(`lib/url-state.ts`)을 쓴다.** `<Link>`는 `catchStuckLinks`가 한 곳에서 막는다.
 - 원인 ② `isAlreadyAt`이 늘 처음 주소와 비교해서, 기록 탭으로 켠 앱은 피드에 있어도 `/record` 알림에 안 움직였다. ③ 땀짝이 아닌 참가자의 운동 알림과 하루 모음은 방의 랭킹 탭에 떨어졌다 → `challengeActivityUrl`로 피드 탭 + "알림에서 온 운동". ④ 쪽지를 한 번만 읽었다 → 0·0.4·1.2·3초에 다시 읽고, 4초 뒤에도 그대로면 새로 연다.
 - "지금 N명 운동 중": 방 위쪽 줄(`challenge-live-strip.tsx`)과 목록 카드. 새 서버 함수 없이 `get_challenge_activity`를 1분마다 읽는다. 6시간 넘은 운동은 뺀다.
-- 도착 기록 `push_landings`(0182)는 표가 없으면 조용히 건너뛴다. **앱 배포 전에 적용할 것.**
+- 도착 기록 `push_landings`(0182)는 표가 없으면 조용히 건너뛴다.
 - 땀짝이 아닌 참가자의 이모지 응원은 운동이 끝나도 좋아요로 안 바뀐다(0153) — 친구 피드에 이름이 안 남는다. 그래서 **챌린지 방 피드 탭**에 응원한 사람의 닉네임을 보여 준다(0183, 사용자 요청): 이 방의 지금 참가자만 이름으로, 방 밖 땀짝은 `외 N명`, 차단 관계는 이름도 수도 뺀다. 댓글만 단 사람은 안 센다.
-- ⚠️ 0183은 `get_challenge_activity`를 통째로 덮는다. 본문은 0180(방장이 운영만 하는 방, `feat/host-manages-only`, 운영 DB 적용됨)을 포함한 현행이다. `docs/db-current-schema.sql`은 그보다 낡았으니 적용 직전에 `pg_get_functiondef`와 다시 대조할 것.
+- ⚠️ 0183은 `get_challenge_activity`를 통째로 덮는다. 본문은 0180(방장이 운영만 하는 방, `feat/host-manages-only`, 운영 DB 적용됨)을 포함한 현행이다. `docs/db-current-schema.sql`은 그보다 낡았다(비밀 설정 파일이 필요한 `pnpm db:snapshot`을 못 돌렸다) — 이 함수를 또 고치려면 `pg_get_functiondef`부터 읽을 것. **`feat/host-manages-only`의 0180을 다시 돌리면 0183이 지워진다.**
 - 합칠 때 겹치는 곳: `feat/host-manages-only`는 PROGRESS.md만, `feat/cheer-sweatmate`는 `challenge-activity.tsx`도.
 - 확인: 전체 시험 6,145 · 0183은 임시 DB(PGlite) 7건 · 타입 · 린트 오류 0 · 빌드. 화면은 완성본(:3941) + 가짜 창고, 375px, 두 사람 시점.
 - [미검증] 실제 폰에서 알림 누르기(서비스워커는 확인용 브라우저에서 등록이 안 돼 쪽지를 직접 넣어 흉내 냈다), 픽스처 A·B, 회귀 스크립트(`challenge-social-check`에 닉네임 확인 1건을 더했으니 기준선 갱신 필요).
