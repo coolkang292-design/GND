@@ -7,6 +7,7 @@ import { CrewCard } from "@/components/crew-card";
 import { ActiveWorkoutCards } from "@/components/feed/active-workout-cards";
 import { NotificationBell } from "@/components/notification-bell";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
+import { YearGoalCard } from "@/components/year-goal/year-goal-card";
 import { PushEnableCard } from "@/components/push-enable-card";
 import { FriendBoardCard } from "@/components/home/friend-board-card";
 import {
@@ -431,6 +432,9 @@ export function HomeClient() {
           이어진다 — 크루 행의 `운동 중` 알약을 보고 바로 아래에서 그 사람의
           진행 중 카드를 만난다. 세션이 없으면 아무것도 그리지 않는다. */}
       <ActiveWorkoutCards sessions={activeSessions} />
+
+      {/* 올해 목표와 진행 (2027-01-01). 내 카드·땀짝 카드 사이에는 끼우지 않는다(위 주석) */}
+      {userId && <YearGoalCard userId={userId} />}
 
       {/* 진행 중 챌린지 요약 — **이름·기한만** 적는다. 달성률·참여율·종합점수는
           챌린지 탭에만 둔다(설계 §4.3). 진행 중인 것이 없으면 함께하기를 권한다. */}

@@ -3,6 +3,7 @@ import { OnboardingGate } from "@/components/onboarding-gate";
 import { CheerBanner } from "@/components/cheer-banner";
 import { TabBackdrop } from "@/components/tab-backdrop";
 import { CrewBanner } from "@/components/feed/crew-banner";
+import { YearGoalPrompt } from "@/components/year-goal/year-goal-prompt";
 
 export default function TabsLayout({
   children,
@@ -43,6 +44,7 @@ export default function TabsLayout({
           ⚠️ 위치·층을 주지 않는 흐름 요소다(위 `main` 주석과 같은 이유). */}
       <CrewBanner />
       <TabBar />
+      <YearGoalPrompt />
     </>
   );
 }

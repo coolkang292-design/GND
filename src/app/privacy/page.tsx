@@ -105,7 +105,7 @@ export default function PrivacyPage() {
             />
             <Item
               what="운동 기록"
-              detail="운동 종목·세트·무게·횟수·시간, 운동 시작과 완료 시각, 루틴과 프로그램 참여 내역."
+              detail="운동 종목·세트·무게·횟수·시간, 운동 시작과 완료 시각, 루틴과 프로그램 참여 내역, 올해 운동 목표."
             />
             <Item
               what="운동 인증사진"

@@ -26,6 +26,7 @@ import { ProtectRecordsCard } from "@/components/record/protect-records-card";
 import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { CalendarView } from "@/components/record/calendar-view";
+import { YearGoalCard } from "@/components/year-goal/year-goal-card";
 import { CoachCard } from "@/components/record/coach-card";
 import { ExerciseCard } from "@/components/record/exercise-card";
 import { IntervalBlockCard } from "@/components/record/interval-block-card";
@@ -6368,6 +6369,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
           todayLine={todayLine}
         />
       )}
+
+      {/* 올해 목표 진행 (사용자 지시 2027-01-01 — "운동을 완료하면 보이는 화면에").
+          운동을 마치면 새로 그려지므로 방금 한 운동까지 들어간 숫자다. */}
+      {showTodayCard && userId && <YearGoalCard userId={userId} />}
 
       {/* 누적 성과 (2026-08-21 사용자 요청 — "누적 운동일수, 누적 중량, 누적 Km,
           누적 운동 시간을 같이").

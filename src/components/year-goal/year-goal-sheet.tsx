@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BottomSheet } from "@/components/challenge/bottom-sheet";
+import { saveYearGoal, getYearRecord } from "@/lib/year-goal";
+import {
+  clampDays,
+  clampKm,
+  daysFromWeekly,
+  formatGoalKm,
+  GOAL_EXAMPLES,
+  kmFromMonthly,
+  MONTHLY_KM_CHOICES,
+  totalsOf,
+  WEEKLY_CHOICES,
+  yearOf,
+  type YearGoal,
+  type YearTotals,
+} from "@/lib/domain/year-goal";
+
+const CHIP = "h-11 flex-1 rounded-card-sm border text-[14px] font-extrabold";
+const ON = "border-accent bg-accent-weak text-accent";
+const OFF = "border-line bg-surface-2 text-text";
+const STEP =
+  "h-11 w-11 flex-none rounded-full border border-line-strong bg-surface-2 text-xl font-bold";
+
+/**
+ * 올해 목표 정하기 (2027-01-01).
+ *
+ * "올해 며칠?"은 어렵고 "일주일에 며칠?"은 쉽다 — 쉬운 쪽을 묻고 올해 숫자로 바꿔 보여 준다.
+ * 숫자를 손으로 고치면 칸의 불이 꺼진다(칸과 숫자가 다른 말을 하지 않게).
+ */
+export function YearGoalSheet({
+  userId,
+  now,
+  done,
+  goal,
+  onClose,
+  onLater,
+}: {
+  userId: string;
+  now: Date;
+  /** 올해 이미 한 것 — 중간에 들어온 사람의 목표는 여기에 남은 기간을 더한다 */
+  done: YearTotals;
+  /** 고치는 중이면 지금 목표 */
+  goal: YearGoal | null;
+  onClose: () => void;
+  /** 저절로 뜬 창에만 있다 — 다시 묻지 않는다 */
+  onLater?: () => void;
+}) {
+  const year = yearOf(now);
+  const editing = goal?.workoutDays != null;
+  const start = GOAL_EXAMPLES[1];
+  const [weekly, setWeekly] = useState<number | null>(editing ? null : start.weekly);
+  const [monthly, setMonthly] = useState<number | null>(
+    editing ? (goal.distanceKm === null ? 0 : null) : start.monthlyKm,
+  );
+  const [days, setDays] = useState(
+    () => goal?.workoutDays ?? daysFromWeekly(start.weekly, done.days, now),
+  );
+  const [km, setKm] = useState<number | null>(() =>
+    editing ? goal.distanceKm : kmFromMonthly(start.monthlyKm, done.km, now),
+  );
+  const [lastYear, setLastYear] = useState<YearTotals | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getYearRecord(userId, year - 1)
+      .then((r) => {
+        if (!cancelled) setLastYear(totalsOf(r));
+      })
+      .catch(() => {
+        // 참고로 보여 주는 한 줄이라 없어도 된다
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, year]);
+
+  function pickWeekly(n: number) {
+    setWeekly(n);
+    setDays(daysFromWeekly(n, done.days, now));
+  }
+  function pickMonthly(n: number) {
+    setMonthly(n);
+    setKm(kmFromMonthly(n, done.km, now));
+  }
+
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await saveYearGoal(userId, year, { workoutDays: days, distanceKm: km });
+      onClose();
+    } catch (error) {
+      console.error("[year-goal] 저장 실패", error);
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <BottomSheet
+      titleId="year-goal-title"
+      onClose={onClose}
+      header={
+        <div>
+          <h2 id="year-goal-title" className="text-[22px] font-black tracking-tight">
+            {year}년, 얼마나 흘릴래?
+          </h2>
+          <p className="mt-1 text-[13px] text-muted">
+            {lastYear && lastYear.days > 0
+              ? `작년엔 ${lastYear.days}일${lastYear.km >= 1 ? `, ${formatGoalKm(lastYear.km)}km` : ""} 했다`
+              : "비슷한 걸 고르면 숫자는 알아서 채워진다"}
+          </p>
+        </div>
+      }
+      footer={
+        <div>
+          {failed && (
+            <p role="alert" className="mb-2 text-center text-[13px] font-bold text-danger">
+              저장하지 못했어요. 다시 눌러 주세요.
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={busy}
+            className="h-[52px] w-full rounded-card-sm bg-accent text-[16px] font-black text-accent-ink disabled:opacity-60"
+          >
+            {busy ? "저장하는 중" : "이걸로 간다"}
+          </button>
+          {onLater && (
+            <button
+              type="button"
+              onClick={onLater}
+              className="mt-1 h-11 w-full text-[13px] font-bold text-muted"
+            >
+              나중에 정할게
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div role="group" aria-label="목표 예시" className="grid grid-cols-3 gap-2">
+        {GOAL_EXAMPLES.map((ex) => {
+          const on = weekly === ex.weekly && monthly === ex.monthlyKm;
+          return (
+            <button
+              key={ex.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                pickWeekly(ex.weekly);
+                pickMonthly(ex.monthlyKm);
+              }}
+              className={`rounded-card-sm border px-1.5 py-2.5 text-center ${on ? ON : OFF}`}
+            >
+              <span className="block text-[15px] font-black">{ex.name}</span>
+              <span className="mt-1 block text-[11px] leading-snug break-keep text-muted">
+                {ex.hint}
+              </span>
+              <span className="mt-1.5 block text-[12px] leading-snug font-bold">
+                주 {ex.weekly}일
+                <br />월 {ex.monthlyKm}km
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <section aria-label="운동 일수" className="mt-5">
+        <h3 className="text-[14px] font-extrabold">일주일에 며칠 할래?</h3>
+        <div className="mt-2 flex gap-1.5">
+          {WEEKLY_CHOICES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={weekly === n}
+              onClick={() => pickWeekly(n)}
+              className={`${CHIP} ${weekly === n ? ON : OFF}`}
+            >
+              {n}일
+            </button>
+          ))}
+        </div>
+        <Amount
+          label="올해 운동"
+          value={`${days}`}
+          unit="일"
+          onMinus={() => {
+            setWeekly(null);
+            setDays(clampDays(days - 5, year));
+          }}
+          onPlus={() => {
+            setWeekly(null);
+            setDays(clampDays(days + 5, year));
+          }}
+        />
+      </section>
+
+      <section aria-label="걷고 달린 거리" className="mt-5">
+        <h3 className="text-[14px] font-extrabold">한 달에 몇 km 걷고 달릴래?</h3>
+        <div className="mt-2 flex gap-1.5">
+          {MONTHLY_KM_CHOICES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={monthly === n}
+              onClick={() => pickMonthly(n)}
+              className={`${CHIP} ${monthly === n ? ON : OFF}`}
+            >
+              {n === 0 ? "안 해" : n}
+            </button>
+          ))}
+        </div>
+        {km === null ? (
+          <p className="mt-3 text-center text-[13px] text-muted">거리 목표 없이 간다</p>
+        ) : (
+          <Amount
+            label="올해 거리"
+            value={km.toLocaleString("ko-KR")}
+            unit="km"
+            onMinus={() => {
+              setMonthly(null);
+              setKm(clampKm(km - 10));
+            }}
+            onPlus={() => {
+              setMonthly(null);
+              setKm(clampKm(km + 10));
+            }}
+          />
+        )}
+      </section>
+    </BottomSheet>
+  );
+}
+
+function Amount({
+  label,
+  value,
+  unit,
+  onMinus,
+  onPlus,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  onMinus: () => void;
+  onPlus: () => void;
+}) {
+  return (
+    <div className="mt-3 flex items-center justify-between">
+      <button type="button" aria-label={`${label} 줄이기`} onClick={onMinus} className={STEP}>
+        −
+      </button>
+      <p aria-live="polite" className="text-center">
+        <span className="text-[13px] text-muted">{label} </span>
+        <strong className="text-[32px] leading-none font-black tracking-tight tabular-nums">
+          {value}
+        </strong>
+        <span className="text-[15px] font-extrabold"> {unit}</span>
+      </p>
+      <button type="button" aria-label={`${label} 늘리기`} onClick={onPlus} className={STEP}>
+        +
+      </button>
+    </div>
+  );
+}
