@@ -227,7 +227,12 @@ describe("cardioAutoStartReady — 유산소 5초 자동 시작을 걸어도 되
     isCardio: true,
     setPending: true,
     alreadyAutoStarted: false,
+    overdue: false,
   };
+
+  it("종료를 잊은 운동을 다시 열었을 때는 걸지 않는다 — 새 시계가 돌면 '아직 운동 중'으로 읽힌다", () => {
+    expect(cardioAutoStartReady({ ...ready, overdue: true })).toBe(false);
+  });
 
   it("유산소 세트 화면이 떠 있으면 건다", () => {
     expect(cardioAutoStartReady(ready)).toBe(true);

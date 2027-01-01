@@ -69,6 +69,23 @@ export function draftBasis({ draft, timer, lastRestEndsAtMs }: {
   });
 }
 
+/**
+ * 앱을 연 순간 이미 닫을 시각이 지난 운동의 표식. 아니면 `null`.
+ * 다른 운동을 시작하거나 "아직 하는 중"이라고 답하면 값이 달라져 저절로 풀린다.
+ */
+export function overdueKey({ draft, timer, nowMs }: {
+  draft: WorkoutDraft;
+  timer: SavedSetTimer | null;
+  nowMs: number;
+}): string | null {
+  const basis = draftBasis({ draft, timer, lastRestEndsAtMs: null });
+  return basis && nowMs >= autoCloseTimes(basis).closeAtMs ? sameWorkoutKey(draft) : null;
+}
+
+export function sameWorkoutKey(draft: WorkoutDraft): string {
+  return `${draft.sessionId}:${draft.autoCloseExtendedAtMs ?? ""}`;
+}
+
 /** 확인받을 것이 이 폰에 남아 있는가 */
 export function hasLocalRecord(draft: WorkoutDraft): boolean {
   const recap = autoClosedRecap(draft);

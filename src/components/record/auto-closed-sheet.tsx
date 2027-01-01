@@ -52,7 +52,7 @@ function Choice({ on, label, name, busy, onClick }: {
       aria-pressed={on}
       disabled={busy}
       onClick={onClick}
-      className={`h-12 flex-1 rounded-[12px] border text-[14px] font-bold disabled:opacity-60 ${
+      className={`h-12 w-full flex-1 rounded-[12px] border text-[14px] font-bold disabled:opacity-60 ${
         on ? "border-accent bg-accent/15 text-accent" : "border-line-strong text-muted"
       }`}
     >
@@ -154,9 +154,10 @@ export function AutoClosedSheet({
         return (
           <fieldset key={item.setKey} className="mt-4">
             <legend className="text-[15px] font-extrabold">{item.name}, 얼마나 했어요?</legend>
-            <div className="mt-2 flex items-center gap-2">
+            {/* 좁은 폰에서 한 줄에 셋을 두면 "안 했어요"가 세로로 찌그러진다 — 버튼은 아랫줄 */}
+            <div className="mt-2 space-y-2">
               {value.did && (
-                <>
+                <div className="flex gap-2">
                   <input
                     type="text" inputMode="numeric" autoComplete="off" placeholder="분"
                     aria-label={`${item.name} 시간 분`} value={value.minutes} disabled={busy}
@@ -171,7 +172,7 @@ export function AutoClosedSheet({
                       className={INPUT}
                     />
                   )}
-                </>
+                </div>
               )}
               <Choice
                 on={!value.did} label="안 했어요" name={`${item.name} 안 했어요`} busy={busy}

@@ -42,7 +42,7 @@ import { IdlePauseModal } from "@/components/record/idle-pause-modal";
 import { AutoClosedSheet, StillGoingSheet } from "@/components/record/auto-closed-sheet";
 import { completeAutoClosedWorkout, isAutoClosed, reopenAutoClosedWorkout, reportWorkoutActivity } from "@/lib/auto-close";
 import { autoClosedRecap, settleAutoClosed, type CardioAnswer } from "@/lib/domain/auto-close";
-import { draftBasis, hasLocalRecord, restoreAction } from "@/lib/domain/auto-close-restore";
+import { draftBasis, hasLocalRecord, overdueKey, restoreAction, sameWorkoutKey } from "@/lib/domain/auto-close-restore";
 import { useAutoCloseReport } from "@/hooks/use-auto-close-report";
 import { RoutineSaveSheet } from "@/components/record/routine-save-sheet";
 import {
@@ -687,6 +687,10 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * 그동안은 무동작 정지창·운동 중 화면을 띄우지 않는다.
    */
   const [autoClosed, setAutoClosed] = useState<"asking" | "saved" | null>(null);
+  /** 열었을 때 이미 닫을 시각이 지난 운동 — 답을 듣기 전에는 시계를 저절로 켜지 않는다 */
+  const [overdueAtOpen] = useState(() =>
+    overdueKey({ draft, timer: loadSetTimer(userId), nowMs: Date.now() }),
+  );
   const [autoClosedError, setAutoClosedError] = useState<string | null>(null);
   const autoClosedRef = useRef(autoClosed);
   useEffect(() => {
@@ -5801,6 +5805,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       isCardio: focusedExercise?.exerciseType === "cardio",
       setPending: focusedSet !== null && !focusedSet.done,
       alreadyAutoStarted: (draft.cardioAutoStartedKeys ?? []).includes(cardioSetKey),
+      overdue: autoClosed !== null || overdueAtOpen === sameWorkoutKey(draft),
     })
       ? `${draft.sessionId}:${cardioSetKey}`
       : null;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { WorkoutSession } from "@/lib/types";
 import { emptyDraft, newSet, type LocalExercise, type WorkoutDraft } from "@/lib/workout";
 import type { AutoCloseBasis } from "./auto-close";
-import { draftBasis, hasLocalRecord, restoreAction } from "./auto-close-restore";
+import { draftBasis, hasLocalRecord, overdueKey, restoreAction } from "./auto-close-restore";
 
 const T0 = Date.parse("2027-01-02T10:00:00Z");
 const MIN = 60_000;
@@ -90,5 +90,18 @@ describe("이 폰에 남은 기록", () => {
     expect(hasLocalRecord(draft([ex("bench", "weight", T0)]))).toBe(true);
     expect(hasLocalRecord(draft([ex("run", "cardio")]))).toBe(true);
     expect(hasLocalRecord(draft([ex("bench", "weight")]))).toBe(false);
+  });
+});
+
+describe("열었을 때 이미 닫을 시각이 지난 운동", () => {
+  const key = (minutes: number, over: Partial<WorkoutDraft> = {}) =>
+    overdueKey({ draft: draft([ex("run", "cardio")], over), timer: null, nowMs: T0 + minutes * MIN });
+  it("지났으면 그 운동을 가리키고, 아니면 null", () => {
+    expect(key(181)).not.toBeNull();
+    expect(key(100)).toBeNull();
+    expect(key(181, { sessionId: null })).toBeNull();
+  });
+  it("아직 하는 중이라고 답하면 더는 지난 운동이 아니다", () => {
+    expect(key(181, { autoCloseExtendedAtMs: T0 + 180 * MIN })).toBeNull();
   });
 });

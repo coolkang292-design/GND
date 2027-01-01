@@ -166,6 +166,11 @@ export function cardioAutoStartReady(input: {
   setPending: boolean;
   /** 이 세트에서 자동 시작을 이미 한 번 걸었거나 사람이 취소했는가 */
   alreadyAutoStarted: boolean;
+  /**
+   * 종료를 안 누른 채 닫을 시각이 지난 운동인가 (2027-01-02). 앱을 연 것만으로 새 시계가 켜지면
+   * 그 시각이 "마지막 동작"이 되어, 확인을 묻지 않고 운동이 이어진다.
+   */
+  overdue: boolean;
 }): boolean {
   return (
     input.active &&
@@ -176,7 +181,8 @@ export function cardioAutoStartReady(input: {
     !input.resting &&
     input.isCardio &&
     input.setPending &&
-    !input.alreadyAutoStarted
+    !input.alreadyAutoStarted &&
+    !input.overdue
   );
 }
 
