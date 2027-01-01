@@ -67,12 +67,30 @@ async function savePendingLanding(target) {
   }
 }
 
-// ⚠️ 옛 구현은 `focus()`만 기다리고 `navigate()`는 결과를 안 봤다. 이미 열린 창이
-//    서비스워커가 제어하지 않는 창이거나(iOS 홈 화면 앱 등) navigate가 거부되면
-//    앱이 직전 화면 그대로 앞으로 올라오기만 했다. 이제 단계별로 확인한다:
+/** 열린 창에 "여기로 가 줘"라고 말하고 **앱이 받았다는 답**을 기다린다. 답이 없으면 false. */
+const ACK_TIMEOUT_MS = 1200;
+function askClient(client, target) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ACK_TIMEOUT_MS);
+    try {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      client.postMessage({ type: "gnd:navigate", url: target }, [channel.port2]);
+    } catch {
+      clearTimeout(timer);
+      resolve(false);
+    }
+  });
+}
+
+// ⚠️ `client.navigate()`가 성공했다고 답해도 화면이 그대로일 수 있다(iOS 홈 화면 앱 신고).
+//    옛 구현은 그 답을 믿고 거기서 끝내서, 앱은 알림이 눌린 줄도 몰랐다. 순서를 바꿨다 (2027-01-01):
 //    ⓪ 목적지를 쪽지로 남긴다(아래가 다 조용히 실패해도 앱이 직접 읽고 옮긴다)
-//    ① focus → navigate 성공 ② 실패 시 창에 메시지를 보내 앱이 router로 이동
-//    ③ 열린 창이 없으면 openWindow.
+//    ① focus → 앱에 메시지. **앱이 받았다고 답하면** 앱이 옮기고 도착까지 확인한다
+//    ② 답이 없으면(얼어 있거나 옛 화면) navigate ③ 열린 창이 없거나 다 실패하면 openWindow.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = resolveTarget(
@@ -86,28 +104,32 @@ self.addEventListener("notificationclick", (event) => {
         type: "window",
         includeUncontrolled: true,
       });
+      // 보고 있던 창을 먼저 쓴다
+      windows.sort(
+        (a, b) =>
+          (b.visibilityState === "visible") - (a.visibilityState === "visible"),
+      );
       for (const client of windows) {
         try {
           if ("focus" in client) await client.focus();
         } catch {
           // focus 거부여도 이동은 시도한다
         }
+        if (await askClient(client, target)) return;
         try {
           if ("navigate" in client) {
             const navigated = await client.navigate(target);
             if (navigated) return;
           }
         } catch {
-          // 아래 메시지 경로로 넘어간다
-        }
-        try {
-          client.postMessage({ type: "gnd:navigate", url: target });
-          return;
-        } catch {
           // 다음 창을 시도한다
         }
       }
-      await self.clients.openWindow(target);
+      try {
+        await self.clients.openWindow(target);
+      } catch {
+        // 쪽지가 남아 있다 — 앱이 다음에 보일 때 읽는다
+      }
     })(),
   );
 });

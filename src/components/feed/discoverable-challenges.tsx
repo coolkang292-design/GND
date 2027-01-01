@@ -11,6 +11,7 @@ import {
   type DiscoverableChallenge,
 } from "@/lib/challenge";
 import { cardArtFor } from "@/lib/domain/challenge-art";
+import { openUrl } from "@/lib/url-state";
 
 /** `2026-09-01` → `9/1` */
 function shortDate(iso: string): string {
@@ -270,7 +271,8 @@ export function DiscoverableChallengeList({
     }
     // 새로 참가했으면 목표 설정을 바로 연다(`goal=joined`, 2026-09-18) —
     // "참여 → 주 몇 번 → 운동"이 한 흐름이어야 한다.
-    router.push(
+    openUrl(
+      router,
       joined === "now"
         ? `/challenge?open=${challengeId}&goal=joined`
         : `/challenge?open=${challengeId}`,

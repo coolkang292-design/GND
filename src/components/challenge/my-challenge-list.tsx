@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import type { MyChallenge } from "@/lib/challenge";
+import type { LiveParticipant } from "@/lib/domain/challenge-live";
 import { cardArtFor } from "@/lib/domain/challenge-art";
 import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import { BattleThumb } from "@/components/challenge/battle/battle-thumb";
@@ -29,6 +30,7 @@ export function MyChallengeList({
   challenges,
   goalChallengeIds,
   todayKey,
+  live,
   onOpen,
   onSetGoal,
 }: {
@@ -36,6 +38,8 @@ export function MyChallengeList({
   /** 내가 목표를 세운 챌린지 id (`getMyGoalChallengeIds`) */
   goalChallengeIds: ReadonlySet<string>;
   todayKey: string;
+  /** 챌린지별 지금 운동 중인 참가자 (`useChallengeLive`) */
+  live?: ReadonlyMap<string, readonly LiveParticipant[]>;
   onOpen: (challengeId: string) => void;
   onSetGoal: (challengeId: string) => void;
 }) {
@@ -58,6 +62,7 @@ export function MyChallengeList({
                 hero={g.section === "active" && i === 0 && c.myStatus !== "dropped"}
                 hasMyGoals={goalChallengeIds.has(c.id)}
                 todayKey={todayKey}
+                liveCount={live?.get(c.id)?.length ?? 0}
                 onOpen={onOpen}
                 onSetGoal={onSetGoal}
               />
@@ -87,6 +92,7 @@ function ChallengeCard({
   hero = false,
   hasMyGoals,
   todayKey,
+  liveCount,
   onOpen,
   onSetGoal,
 }: {
@@ -95,6 +101,7 @@ function ChallengeCard({
   hero?: boolean;
   hasMyGoals: boolean;
   todayKey: string;
+  liveCount: number;
   onOpen: (id: string) => void;
   onSetGoal: (id: string) => void;
 }) {
@@ -162,6 +169,7 @@ function ChallengeCard({
             </p>
             <span className="text-[13px] font-bold text-muted tabular-nums">{pct}%</span>
           </div>
+          <LiveCount count={liveCount} />
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
             <div className="h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
           </div>
@@ -225,6 +233,7 @@ function ChallengeCard({
           {c.name}
         </p>
         <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted">{statusLine}</p>
+        <LiveCount count={liveCount} />
         {section === "active" && c.myStatus !== "dropped" && (
           <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-3">
             <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
@@ -245,6 +254,17 @@ function ChallengeCard({
         }`}
       />
     </article>
+  );
+}
+
+/** 지금 몇 명이 운동 중인지 — 누구인지는 방 안에서 본다. 0명이면 그리지 않는다 */
+function LiveCount({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-[12px] font-extrabold text-accent">
+      <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-accent-fill" />
+      지금 {count}명 운동 중
+    </span>
   );
 }
 

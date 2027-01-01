@@ -42,15 +42,23 @@ export const PENDING_LANDING_KEY = "/__gnd/pending-landing";
 /** 이보다 오래된 쪽지는 버린다 — 어제 누른 알림이 오늘 앱을 열 때 끌고 가면 안 된다 */
 export const PENDING_LANDING_TTL_MS = 2 * 60 * 1000;
 
-/** 쪽지 JSON에서 목적지를 꺼낸다. 형식이 틀리거나 오래됐으면 null. */
-export function parsePendingLanding(raw: unknown, nowMs: number): string | null {
+/** 쪽지의 목적지와 알림을 누른 시각. 형식이 틀리면 null. `fresh`가 아니면 따라가지 않는다. */
+export function readPendingLanding(
+  raw: unknown,
+  nowMs: number,
+): { url: string; at: number; fresh: boolean } | null {
   if (!raw || typeof raw !== "object") return null;
   const { url, at } = raw as { url?: unknown; at?: unknown };
   if (!isAppPath(url) || typeof at !== "number" || !Number.isFinite(at)) return null;
   const age = nowMs - at;
   // 시계가 살짝 어긋난 기기를 위해 미래 쪽은 1분까지 봐준다
-  if (age > PENDING_LANDING_TTL_MS || age < -60 * 1000) return null;
-  return url;
+  return { url, at, fresh: age <= PENDING_LANDING_TTL_MS && age >= -60 * 1000 };
+}
+
+/** 쪽지 JSON에서 목적지를 꺼낸다. 형식이 틀리거나 오래됐으면 null. */
+export function parsePendingLanding(raw: unknown, nowMs: number): string | null {
+  const note = readPendingLanding(raw, nowMs);
+  return note?.fresh ? note.url : null;
 }
 
 /**
@@ -60,6 +68,10 @@ export function parsePendingLanding(raw: unknown, nowMs: number): string | null 
  *    주소에서 지운다. 알림이 창을 `/record?suggest=1`로 새로 열었으면 쪽지를 읽을 때쯤
  *    주소는 이미 `/record`라서, 지금 주소만 보면 "아직 안 갔다"로 오판하고 한 번 더
  *    보낸다 — 제안이 두 번 담긴다.
+ *
+ * ⚠️⚠️ `initial`은 **알림이 이 문서를 열었을 때만** 넘긴다(`openedByNotification`).
+ *    늘 넘기면, 앱을 `/record`(시작 화면)로 켜고 피드로 옮겨 간 사람이 콕 찌르기 알림(`/record`)을
+ *    눌러도 "이미 도착"으로 오판해 아무 데도 안 간다 (2027-01-01에 찾았다).
  */
 export function isAlreadyAt(
   target: string,
@@ -67,4 +79,31 @@ export function isAlreadyAt(
   initial: string | null,
 ): boolean {
   return target === current || target === initial;
+}
+
+/** 이 알림이 이 문서를 연 것인가 — 누른 시각이 문서가 뜬 시각보다 앞이면 그렇다. */
+export function openedByNotification(clickedAt: number, documentLoadedAt: number): boolean {
+  return clickedAt <= documentLoadedAt;
+}
+
+/**
+ * 이 주소로 **어떻게** 옮길까 (2027-01-01).
+ *
+ * ⚠️ Next 16.2는 문서가 처음 열린 주소를 **쿼리째** 그 경로의 주소로 기억한다. `/feed?cheer=1`로
+ *    앱을 열면 그 뒤 `/feed?cheer=2`도 `/feed`도 전부 `/feed?cheer=1`로 간다 — 알림으로 앱을 연
+ *    사람은 다음 알림을 눌러도 처음 알림 화면으로 돌아갔다. 기억을 지우는 공개 기능은 없다.
+ *
+ *  - `url`    같은 화면 — 주소만 바꾼다(화면들이 `url-state`로 듣는다)
+ *  - `load`   처음 주소가 박힌 화면으로 돌아간다 — 문서를 새로 연다(그러면 기억도 새로 시작한다)
+ *  - `router` 나머지 — 평소처럼 라우터
+ */
+export function howToMove(
+  url: string,
+  current: string,
+  initial: string | null,
+): "url" | "load" | "router" {
+  const path = (u: string) => u.split(/[?#]/)[0];
+  if (path(url) === path(current)) return "url";
+  const stuck = initial !== null && initial.includes("?") && path(url) === path(initial);
+  return stuck && url !== initial ? "load" : "router";
 }

@@ -10,6 +10,7 @@ import {
 import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { useHoldSetupGuide } from "@/lib/guide-hold";
+import { useChallengeLive } from "@/lib/hooks/use-challenge-live";
 import { goUrl, useUrlParam } from "@/lib/url-state";
 import { BattleLobbyCard, type LobbyCrewMember } from "@/components/challenge/battle/battle-lobby-card";
 import { ChallengeDetail } from "@/components/challenge/challenge-detail";
@@ -147,6 +148,9 @@ function ChallengeScreen({ userId }: { userId: string }) {
   const openId = useUrlParam("open");
   const goalParam = useUrlParam("goal");
   const rankingParam = useUrlParam("ranking");
+  /** 알림에서 온 주소 `&tab=feed[&workout=<세션>]` — 피드 칸을 열고 그 운동을 강조한다 (2027-01-01) */
+  const tabParam = useUrlParam("tab");
+  const workoutParam = useUrlParam("workout");
   /** 목록에서 상세로 **우리가** 밀어 넣었는가 — 그렇다면 ←는 history.back()이다 */
   const pushedFromList = useRef(false);
 
@@ -223,6 +227,13 @@ function ChallengeScreen({ userId }: { userId: string }) {
   }, []);
 
   const reload = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  /** 목록 카드의 "N명 운동 중" — 목록을 볼 때만 묻는다. 상세는 자기 줄이 따로 묻는다 */
+  const liveByChallenge = useChallengeLive(
+    openId
+      ? []
+      : challenges.filter((c) => c.status === "active" && c.myStatus === "joined").map((c) => c.id),
+  );
 
   const openDetail = useCallback((id: string, goal?: "1" | "joined") => {
     pushedFromList.current = true;
@@ -879,6 +890,8 @@ function ChallengeScreen({ userId }: { userId: string }) {
           <ChallengeDetail
             key={`${challenge.id}:${rankingParam === "overall" ? "overall" : "detail"}`}
             openOverallRanking={rankingParam === "overall"}
+            landing={tabParam === "feed" ? { sessionId: workoutParam } : null}
+            onLandingLeft={() => goUrl(detailUrl(challenge.id), "replace")}
             challenge={challenge}
             userId={userId}
             todayKey={todayKey}
@@ -1038,6 +1051,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
                   challenges={challenges}
                   goalChallengeIds={goalChallengeIds}
                   todayKey={todayKey}
+                  live={liveByChallenge}
                   onOpen={(id) => openDetail(id)}
                   onSetGoal={(id) => openDetail(id, "1")}
                 />

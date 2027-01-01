@@ -11,6 +11,7 @@ import {
   subscribeNotifications,
   type NotificationRow,
 } from "@/lib/social";
+import { openUrl } from "@/lib/url-state";
 import { NotificationItem } from "@/components/notification-item";
 import { Icon } from "@/components/ui/icon";
 
@@ -105,7 +106,8 @@ export function NotificationBell() {
                       // ⚠️ `reference_id`를 넘겨야 **그 게시물**로 간다 (0082).
                       //    빼면 피드 최상단으로 떨어져서, 누가 무엇에 댓글을
                       //    달았는지 사용자가 찾을 수 없다.
-                      router.push(
+                      openUrl(
+                        router,
                         pushPayloadFor({
                           type: n.type,
                           title: n.title,

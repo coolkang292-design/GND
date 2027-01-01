@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BragPanel } from "@/components/feed/brag-panel";
 import { UserAvatar } from "@/components/user-avatar";
 import { UiIcon } from "@/components/ui-icon";
@@ -19,7 +19,12 @@ import {
   visibleActivity,
   type ActivityLeader,
 } from "@/lib/domain/challenge-activity";
+import { isLiveRow } from "@/lib/domain/challenge-live";
+import { pollWhileVisible } from "@/lib/hooks/use-challenge-live";
 import { sendCheer } from "@/lib/social";
+
+/** 알림에서 왔다. `sessionId`가 있으면 그 운동을 맨 위에 강조한다 (2027-01-01) */
+export type ActivityLanding = { sessionId: string | null };
 
 /**
  * 챌린지 활동 — **active 챌린지에서만 열리는 임시 소셜 창** (0095).
@@ -39,10 +44,12 @@ import { sendCheer } from "@/lib/social";
 export function ChallengeActivity({
   challengeId,
   sessionRows = null,
+  landing = null,
 }: {
   challengeId: string;
   /** 순위용으로 이미 받은 기간 기록 — 걷기·달리기의 거리·시간·페이스를 여기서 읽는다 */
   sessionRows?: readonly PeriodSessionRow[] | null;
+  landing?: ActivityLanding | null;
 }) {
   const [items, setItems] = useState<ChallengeActivityItem[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -55,16 +62,32 @@ export function ChallengeActivity({
     setItems(await getChallengeActivity(challengeId));
   }, [challengeId]);
 
+  /** 이 줄을 몇 시 기준으로 "운동 중"이라 부를지 — 목록을 읽은 시각 (렌더 중 Date.now() 금지) */
+  const [readAt, setReadAt] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
+    async function read() {
       const rows = await getChallengeActivity(challengeId);
-      if (!cancelled) setItems(rows);
-    })();
+      if (cancelled) return;
+      setReadAt(Date.now());
+      setItems(rows);
+    }
+    void read();
+    // 위쪽 "지금 N명 운동 중" 줄과 어긋나지 않게 같은 주기로 다시 읽는다
+    const stop = pollWhileVisible(() => void read());
     return () => {
       cancelled = true;
+      stop();
     };
   }, [challengeId]);
+
+  // 알림에서 왔으면 이 카드까지 내려 준다 — 피드 칸은 방 그림·기부 카드 아래라 안 보일 수 있다
+  const sectionRef = useRef<HTMLElement>(null);
+  const landingKey = landing ? (landing.sessionId ?? "feed") : null;
+  const loaded = items !== null;
+  useEffect(() => {
+    if (landingKey && loaded) sectionRef.current?.scrollIntoView?.({ block: "start" });
+  }, [landingKey, loaded]);
 
   async function cheer(item: ChallengeActivityItem) {
     if (busy) return;
@@ -96,9 +119,14 @@ export function ChallengeActivity({
 
   const leaders = activityLeaders(items);
   const runLines = activityRunLines(sessionRows);
+  const focused = landing?.sessionId
+    ? (items.find((it) => it.session_id === landing.sessionId) ?? null)
+    : null;
+  // 강조한 운동은 접힌 목록 밖에 있을 수 있다. 맨 위로 올리고 아래에서는 뺀다
+  const shown = visibleActivity(items, expanded).filter((it) => it !== focused);
 
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-card">
+    <section ref={sectionRef} className="rounded-card border border-line bg-surface p-4 shadow-card">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-sm font-extrabold">챌린지 활동</h3>
         <span className="text-xs text-muted">챌린지 기간 · 진행 중에만</span>
@@ -117,11 +145,18 @@ export function ChallengeActivity({
         </p>
       ) : (
         <ul className="mt-1">
-          {visibleActivity(items, expanded).map((it) => (
+          {(focused ? [focused, ...shown] : shown).map((it) => (
             <li
               key={it.session_id}
-              className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-line/60 py-2 first:border-t-0"
+              className={`flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
+                it === focused
+                  ? "mb-1 rounded-card-sm border border-accent bg-accent-weak p-2.5"
+                  : "border-t border-line/60 py-2 first:border-t-0"
+              }`}
             >
+              {it === focused && (
+                <p className="w-full text-[11.5px] font-extrabold text-accent">알림에서 온 운동</p>
+              )}
               <UserAvatar userId={it.user_id}
                 src={it.avatar_url}
                 className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-base"
@@ -136,7 +171,11 @@ export function ChallengeActivity({
                   )}
                 </p>
                 <p className="truncate text-[12px] text-muted">
-                  {it.status === "active" ? "운동 중" : "운동 완료"}
+                  {it.status !== "active"
+                    ? "운동 완료"
+                    : isLiveRow(it, readAt)
+                      ? "운동 중"
+                      : "끝내기를 안 누른 운동"}
                   {it.title ? ` · ${it.title}` : ""}
                   {it.has_photo && (
                     <>

@@ -34,7 +34,6 @@ const CHALLENGE_DEEP_LINK_TYPES = new Set([
   "challenge_starting_soon",
   "challenge_cancelled", // 0088
   "challenge_joined", // 0088
-  "challenge_daily_digest", // 0177
 ]);
 
 /**
@@ -131,6 +130,11 @@ const PUSH_URL_BY_TYPE: Record<NotificationType, string> = {
   rank_drop: "/record?suggest=overtake",
 };
 
+/** 그 방의 피드 칸. `sessionId`가 있으면 그 운동을 맨 위에 강조한다 (2027-01-01). */
+export function challengeActivityUrl(challengeId: string, sessionId?: string): string {
+  return `/challenge?open=${challengeId}&tab=feed${sessionId ? `&workout=${sessionId}` : ""}`;
+}
+
 /** 앱보다 DB에 먼저 생긴 새 유형(배포 전 마이그레이션) — 표에 없으면 여기로 간다 */
 const DEFAULT_PUSH_URL = "/home";
 
@@ -163,6 +167,9 @@ export function pushPayloadFor(notification: {
       deepLink = `/feed?session=${notification.referenceId}`;
     } else if (CHALLENGE_DEEP_LINK_TYPES.has(notification.type)) {
       deepLink = `/challenge?open=${notification.referenceId}`;
+    } else if (notification.type === "challenge_daily_digest") {
+      // 0177 — "누가 했는지 보러 갈까요?"의 답은 그 방의 피드 칸에 있다. 방만 열면 랭킹 칸이 뜬다.
+      deepLink = challengeActivityUrl(notification.referenceId);
     } else if (notification.type === "cheer_received") {
       // 응원 행 id — 세션 id가 아니다. 피드가 `cheers`에서 세션을 찾는다(받는 사람은 그 행을 읽을 수 있다).
       // 아직 운동 중이면 기록 탭(지금 하는 운동)으로, 끝났으면 내 게시물로 간다.

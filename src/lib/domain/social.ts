@@ -50,7 +50,7 @@ export function firstWorkoutImagePath(
 }
 
 /** 유령 세션 컷오프: 시작 후 6시간 지나면 진행 중으로 안 본다 */
-const ACTIVE_MAX_MS = 6 * 60 * 60 * 1000;
+export const ACTIVE_MAX_MS = 6 * 60 * 60 * 1000;
 
 /**
  * 이벤트 목록 → 진행 중 세션 id (최근 시작 순).

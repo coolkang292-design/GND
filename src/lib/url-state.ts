@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { howToMove } from "@/lib/domain/sw-navigate";
 
 /**
  * 주소(쿼리) = 화면 상태 — 탭 화면들이 **같은 방식으로** 주소를 읽게 하는 한 곳 (2026-12-08).
@@ -58,4 +59,46 @@ export function useUrlParam(name: string): string | null {
     () => new URLSearchParams(window.location.search).get(name),
     () => null,
   );
+}
+
+/**
+ * 이 문서가 **처음 열린 주소** — 모듈이 평가되는 순간(하이드레이션 전, 어떤 화면의 effect보다
+ * 먼저)에 잡는다. 주소의 표식을 읽고 지우는 화면이 있어서 나중에 읽으면 사라진다.
+ */
+export const INITIAL_URL =
+  typeof window === "undefined" ? null : window.location.pathname + window.location.search;
+
+/**
+ * 쿼리가 붙은 주소로 옮길 때는 `router.push` 대신 이것을 쓴다 — 이유는 `howToMove` 주석.
+ * 어떻게 옮겼는지 돌려준다.
+ */
+export function openUrl(
+  router: { push: (url: string) => void; replace: (url: string) => void },
+  url: string,
+  mode: "push" | "replace" = "push",
+): ReturnType<typeof howToMove> {
+  const how = howToMove(url, window.location.pathname + window.location.search, INITIAL_URL);
+  if (how === "url") goUrl(url, mode);
+  else if (how === "router") router[mode](url);
+  else if (mode === "push") window.location.assign(url);
+  else window.location.replace(url);
+  return how;
+}
+
+/**
+ * 하단 탭·카드의 `<Link>`도 같은 함정에 빠진다(`/feed` 탭이 처음 알림으로 되돌아간다). 처음 주소가
+ * 박힌 화면으로 가는 누름만 가로챈다. Next `Link`는 `defaultPrevented`면 스스로 옮기지 않는다.
+ */
+export function catchStuckLinks(router: Parameters<typeof openUrl>[0]): () => void {
+  const onClick = (e: MouseEvent) => {
+    if (!INITIAL_URL?.includes("?")) return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.("a");
+    if (!a || a.origin !== window.location.origin || a.target || a.hasAttribute("download")) return;
+    if (a.pathname !== INITIAL_URL.split("?")[0]) return;
+    e.preventDefault();
+    openUrl(router, a.pathname + a.search + a.hash);
+  };
+  document.addEventListener("click", onClick, true);
+  return () => document.removeEventListener("click", onClick, true);
 }

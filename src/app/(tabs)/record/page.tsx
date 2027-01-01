@@ -50,7 +50,7 @@ import {
   routineLoadSummary,
 } from "@/lib/domain/routine-load";
 import { noteTrail } from "@/lib/domain/bug-trail";
-import { notifyUrlChange, useLocationSearch } from "@/lib/url-state";
+import { notifyUrlChange, openUrl, useLocationSearch } from "@/lib/url-state";
 import { ZeroWeightSheet } from "@/components/record/zero-weight-sheet";
 import { shouldAskBodyweight } from "@/lib/domain/zero-weight";
 import { TabataSheet } from "@/components/record/tabata-sheet";
@@ -6039,7 +6039,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
           onClick={() => {
             const destination = feedPath ?? AFTER_WORKOUT_PATH;
             setResult(null);
-            router.push(destination);
+            openUrl(router, destination);
           }}
           className={`flex h-14 items-center justify-center gap-1.5 rounded-[16px] text-[15px] font-extrabold ${
             // 인증 대기면 사진 인증이 단 하나의 강한 CTA다(이슈 #16 P1) — 이동 버튼은 보조 모양

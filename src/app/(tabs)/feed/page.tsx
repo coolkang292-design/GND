@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useUrlParam } from "@/lib/url-state";
+import { openUrl, useUrlParam } from "@/lib/url-state";
 import { AuthFailureNotice } from "@/components/auth-failure-notice";
 import { useAuth } from "@/components/auth-provider";
 import { MemberProfileSheet } from "@/components/crew/member-profile-sheet";
@@ -21,6 +21,7 @@ import {
 import { FeedTabs, type FeedTab } from "@/components/feed/feed-tabs";
 import { FeedItemCard, FeedPreviewCard } from "@/components/feed/feed-item";
 import { NotificationBell } from "@/components/notification-bell";
+import { challengeActivityUrl } from "@/lib/domain/push";
 import { feedDateLabel, groupByDay } from "@/lib/domain/social";
 import { dayKey, resolveTimeZone } from "@/lib/domain/time";
 import { findActiveChallengeIdForSession } from "@/lib/challenge";
@@ -200,7 +201,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
           // 응원은 **내** 운동에 온다. 아직 운동 중이면 지금 하고 있는 운동 화면으로 보낸다
           const status = await getMySessionStatus(sid, userId!);
           if (status === "active") {
-            if (!cancelled) router.replace("/record");
+            if (!cancelled) openUrl(router, "/record", "replace");
             return;
           }
           return done(sid, "missing");
@@ -213,7 +214,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
         // 크루가 아닌 챌린지 참가자의 운동 (0176) — 피드에는 없고 챌린지 화면에 있다
         const challengeId = await findActiveChallengeIdForSession(sid, userId!);
         if (!challengeId) return done(sid, "missing");
-        if (!cancelled) router.replace(`/challenge?open=${challengeId}`);
+        if (!cancelled) openUrl(router, challengeActivityUrl(challengeId, sid), "replace");
       } catch {
         done(sessionParam, "missing");
       }
