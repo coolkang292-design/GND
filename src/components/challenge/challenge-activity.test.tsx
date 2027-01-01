@@ -285,4 +285,22 @@ describe("ChallengeActivity — 활동 TOP 3", () => {
     await top3();
     expect(screen.queryByText(/안에서 셌어요/)).toBeNull();
   });
+
+  it("응원한 사람의 닉네임을 보여 주고, 셋부터는 눌러서 전부 편다", async () => {
+    mocks.getChallengeActivity.mockResolvedValue([
+      item({ cheer_count: 5, cheerers: ["민수", "지연", "하늘"], cheerer_total: 4 }),
+    ]);
+    render(<ChallengeActivity challengeId="c1" />);
+    const line = await screen.findByRole("button", { name: /민수님, 지연님 외 2명이 응원했어요/ });
+    expect(screen.queryByText(/· 응원 5/)).toBeNull();
+    fireEvent.click(line);
+    expect(line.textContent).toContain("민수님, 지연님, 하늘님 외 1명이 응원했어요");
+  });
+
+  it("이름이 안 온 옛 응답이면 예전처럼 응원 수를 보여 준다", async () => {
+    mocks.getChallengeActivity.mockResolvedValue([item({ cheer_count: 2 })]);
+    render(<ChallengeActivity challengeId="c1" />);
+    expect(await screen.findByText(/· 응원 2/)).toBeTruthy();
+    expect(screen.queryByText(/응원했어요/)).toBeNull();
+  });
 });

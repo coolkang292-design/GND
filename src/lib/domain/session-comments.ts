@@ -217,3 +217,16 @@ export function mergeThreads(threads: SessionThread[]): SessionThread {
     cheerTotal: threads.reduce((sum, t) => sum + t.cheerTotal, 0),
   };
 }
+
+/**
+ * `지훈님, 서연님 외 3명이 응원했어요` — 친구 피드와 챌린지 방이 같은 말을 쓴다.
+ * `total`은 이름을 모르는 사람까지 센 수다. 아무도 없으면 null.
+ */
+export function cheererSentence(names: string[], total: number, show = 2): string | null {
+  const all = Math.max(total, names.length);
+  if (all === 0) return null;
+  const head = names.slice(0, show).map((n) => `${n}님`).join(", ");
+  if (!head) return `${all}명이 응원했어요`;
+  const rest = all - Math.min(names.length, show);
+  return rest > 0 ? `${head} 외 ${rest}명이 응원했어요` : `${head}이 응원했어요`;
+}

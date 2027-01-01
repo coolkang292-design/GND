@@ -229,6 +229,10 @@ try {
 
   const cheer = await rpc(C.token, "send_cheer", { p_session_id: sess.id, p_cheer_type: "fire" });
   check("⚠️ 비크루인데 응원이 된다 (active 챌린지 덕분)", cheer.status === 200, cheer.text);
+  const named = await rpc(C.token, "get_challenge_activity", { p_challenge_id: challengeId });
+  const namedRow = (Array.isArray(named.json) ? named.json : []).find((r) => r.session_id === sess.id);
+  check("응원한 비크루의 닉네임이 방 피드에 온다 (0183)",
+    namedRow?.cheerers?.length === 1 && namedRow?.cheerer_total === 1, named.text.slice(0, 80));
 
   /* ── 시나리오 K — 무관한 사용자는 아무것도 못 한다 ─────────────────────── */
   section("[K] 무관한 사용자 D");

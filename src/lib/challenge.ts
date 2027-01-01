@@ -1931,6 +1931,10 @@ export interface ChallengeActivityItem {
   /** 지난번보다 나아진 점 (0171). 0171 전 응답에는 없다 */
   record_note?: string | null;
   is_mine: boolean;
+  /** 응원한 이 방 참가자의 닉네임, 먼저 응원한 순서 (0183). 0183 전 응답에는 없다 */
+  cheerers?: string[];
+  /** 응원한 사람 수 — 이름을 안 주는 방 밖 사람까지 (0183) */
+  cheerer_total?: number;
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   latestWorkoutCheer,
   totalCommentCount,
   type SessionThread,
+  cheererSentence,
 } from "@/lib/domain/session-comments";
 import { getUncheeredLiveSession, type ActiveCrewSession, type FeedItem, type FeedPreview } from "@/lib/social";
 import { timeAgo } from "@/lib/time-ago";
@@ -33,12 +34,8 @@ import { timeAgo } from "@/lib/time-ago";
 function likersSentence(item: FeedItem): string {
   const names = item.likers
     .map((id) => item.people.get(id)?.nickname)
-    .filter((n): n is string => Boolean(n))
-    .slice(0, 2);
-  if (names.length === 0) return `${item.likers.length}명이 응원했어요`;
-  const rest = item.likers.length - names.length;
-  const head = names.map((n) => `${n}님`).join(", ");
-  return rest > 0 ? `${head} 외 ${rest}명이 응원했어요` : `${head}이 응원했어요`;
+    .filter((n): n is string => Boolean(n));
+  return cheererSentence(names, item.likers.length) ?? "";
 }
 
 /** 접힌 목록에 보이는 운동 수 — 나머지는 `+N종 더 보기` (시안은 3줄) */

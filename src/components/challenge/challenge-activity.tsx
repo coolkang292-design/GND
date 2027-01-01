@@ -19,6 +19,7 @@ import {
   visibleActivity,
   type ActivityLeader,
 } from "@/lib/domain/challenge-activity";
+import { cheererSentence } from "@/lib/domain/session-comments";
 import { isLiveRow } from "@/lib/domain/challenge-live";
 import { pollWhileVisible } from "@/lib/hooks/use-challenge-live";
 import { sendCheer } from "@/lib/social";
@@ -184,7 +185,8 @@ export function ChallengeActivity({
                       <UiIcon name="camera" size={13} alt="사진 인증" className="text-muted" />
                     </>
                   )}
-                  {it.cheer_count > 0 ? ` · 응원 ${it.cheer_count}` : ""}
+                  {/* 이름을 받았으면 아래 줄이 말한다 */}
+                  {it.cheer_count > 0 && !it.cheerer_total ? ` · 응원 ${it.cheer_count}` : ""}
                 </p>
                 {runLines.get(it.session_id)?.map((line, i) => (
                   <p key={i} className="mt-0.5 text-[12.5px] font-bold break-keep text-accent tabular-nums">
@@ -208,6 +210,7 @@ export function ChallengeActivity({
                   {it.my_cheers > 0 ? ` ${it.my_cheers}/3` : ""}
                 </button>
               )}
+              <CheererLine names={it.cheerers ?? []} total={it.cheerer_total ?? 0} />
               {it.record_note && (
                 <div className="w-full">
                   <BragPanel note={it.record_note} />
@@ -240,6 +243,28 @@ export function ChallengeActivity({
         <b>땀짝으로 신청</b>하세요.
       </p>
     </section>
+  );
+}
+
+/**
+ * 누가 응원했나 (2027-01-01 사용자 요청). 땀짝이 아닌 참가자의 이모지 응원은 친구 피드에
+ * 안 남아서 여기서만 이름이 보인다. 이름이 셋 이상이면 눌러서 전부 편다.
+ */
+function CheererLine({ names, total }: { names: string[]; total: number }) {
+  const [open, setOpen] = useState(false);
+  const text = cheererSentence(names, total, open ? names.length : 2);
+  if (!text) return null;
+  const style = "w-full text-left text-[12px] break-keep text-muted";
+  if (names.length <= 2) return <p className={style}>📣 {text}</p>;
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      aria-expanded={open}
+      className={`${style} min-h-8`}
+    >
+      📣 {text} <span aria-hidden>{open ? "▲" : "▼"}</span>
+    </button>
   );
 }
 

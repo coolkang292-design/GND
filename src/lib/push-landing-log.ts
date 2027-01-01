@@ -1,7 +1,7 @@
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 /**
- * 알림을 누른 뒤 **도착했는지** 한 줄 (0180, 2027-01-01).
+ * 알림을 누른 뒤 **도착했는지** 한 줄 (0182, 2027-01-01).
  *
  * 2026-12-08에 고친 뒤에도 "안 간다"는 말이 나왔는데, 몇 번 중 몇 번 실패하는지 알 길이 없었다.
  *  - already: 폰이 제대로 열었다 · moved: 앱이 옮겼다 · forced: 안 옮겨져 새로 열었다
