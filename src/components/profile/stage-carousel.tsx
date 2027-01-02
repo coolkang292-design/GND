@@ -89,7 +89,7 @@ export function StageCarousel({
                 >
                   {g.stageName}
                 </p>
-                <p className="text-[10px] text-faint">
+                <p className="text-[11px] text-faint">
                   Lv.{g.startLevel}~{g.endLevel}
                 </p>
               </button>

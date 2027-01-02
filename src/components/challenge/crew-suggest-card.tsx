@@ -45,7 +45,7 @@ export function CrewSuggestCard({ challengeId }: { challengeId: string }) {
   return (
     <section aria-label="함께한 사람과 땀짝 되기" className="rounded-card border border-accent/40 bg-surface p-4 shadow-card">
       <h3 className="text-[15px] font-extrabold">🤝 함께한 사람과 땀짝이 되어 보세요</h3>
-      <p className="mt-1 text-[12.5px] leading-relaxed break-keep text-muted">
+      <p className="mt-1 text-[13px] leading-relaxed break-keep text-muted">
         챌린지 때 올린 운동은 피드에 그대로 남아요. 이제 새 운동과 알림은 서로에게 안 가요. 땀짝이 되면 계속 볼 수 있어요.
       </p>
       <ul className="mt-2 flex flex-col divide-y divide-line">
@@ -56,19 +56,19 @@ export function CrewSuggestCard({ challengeId }: { challengeId: string }) {
               src={p.avatarUrl}
               className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-3 text-base"
             />
-            <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">{p.nickname}</span>
+            <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{p.nickname}</span>
             {p.state === "none" ? (
               <button
                 type="button"
                 disabled={busyId !== null}
                 onClick={() => void request(p)}
                 aria-label={`${p.nickname}님에게 땀짝 신청`}
-                className="min-h-10 flex-none rounded-full border border-accent px-3.5 text-[12.5px] font-extrabold text-accent disabled:opacity-50"
+                className="min-h-10 flex-none rounded-full border border-accent px-3.5 text-[13px] font-extrabold text-accent disabled:opacity-50"
               >
                 땀짝 신청
               </button>
             ) : (
-              <span className="flex-none px-2 text-[12.5px] font-bold text-muted">
+              <span className="flex-none px-2 text-[13px] font-bold text-muted">
                 {p.state === "crew" ? "땀짝이 됐어요" : "신청했어요"}
               </span>
             )}

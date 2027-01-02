@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { ProgressBar } from "@/components/profile/progress-bar";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { getStageGroups } from "@/lib/domain/progression";
 import {
   evolutionAvatarSrc,
@@ -230,7 +230,7 @@ function CardHead({
         <span className="ml-1 text-[11px] font-bold text-muted">{note}</span>
       </p>
       <span
-        className={`flex-none rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
+        className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
           met ? "bg-accent/15 text-accent" : "bg-surface-2 text-muted"
         }`}
       >
@@ -257,7 +257,7 @@ function MeterRow({
       </div>
       <div className="mt-1 flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <ProgressBar progress={c.progress} state={c.met ? "earned" : "active"} />
+          <ProgressBar percent={c.progress * 100} label={label} />
         </div>
         <span className="w-9 flex-none text-right text-[11px] font-extrabold text-muted tabular-nums">
           {pctOf(c)}%
@@ -298,7 +298,7 @@ export function EvolutionStatusView({
       <section className="rounded-card border border-line-strong bg-surface p-4 shadow-card">
         <h2 className="text-[15px] font-extrabold">진화 현황</h2>
         <p className="mt-2 text-sm font-bold text-accent">마지막 모습까지 진화했어요!</p>
-        <p className="mt-1 text-[11.5px] text-muted">
+        <p className="mt-1 text-[12px] text-muted">
           한번 진화한 모습은 운동을 쉬어도 그대로예요.
         </p>
       </section>
@@ -395,7 +395,7 @@ export function EvolutionStatusView({
         </div>
 
         <h3 className="mt-4 text-[14px] font-extrabold">다음엔 이렇게 진화해요</h3>
-        <p className="mt-0.5 text-[11.5px] text-muted">
+        <p className="mt-0.5 text-[12px] text-muted">
           {status.nextStage <= 3
             ? "각성자까지는 경험치만으로 진화해요."
             : separateGrowth ? "현재 진화는 경험치 기준이에요. 아래에서 성장 목표도 확인해 보세요."
@@ -465,7 +465,7 @@ export function EvolutionStatusView({
           <p className="text-[13px] font-extrabold">한눈에 보기</p>
           <ul className="mt-2 flex flex-col gap-1.5">
             {glance.map((r) => (
-              <li key={r.label} className="flex items-center gap-2 text-[12.5px]">
+              <li key={r.label} className="flex items-center gap-2 text-[13px]">
                 <span
                   aria-hidden
                   className={`grid h-4 w-4 flex-none place-items-center rounded-full ${
@@ -501,12 +501,12 @@ export function EvolutionStatusView({
                 <div className="min-w-0">
                   <p className="font-bold">{it.text}</p>
                   {it.help && (
-                    <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{it.help}</p>
+                    <p className="mt-0.5 text-[12px] leading-snug text-muted">{it.help}</p>
                   )}
                   {it.tips && it.tips.length > 0 && (
                     <ul className="mt-1.5 flex flex-col gap-1 rounded-card-sm bg-surface-2 p-2.5">
                       {it.tips.map((t) => (
-                        <li key={t} className="text-[12.5px] font-bold leading-snug">
+                        <li key={t} className="text-[13px] font-bold leading-snug">
                           {t}
                         </li>
                       ))}
@@ -600,7 +600,7 @@ export function EvolutionStatusCard({
     return (
       <section className="rounded-card border border-line bg-surface p-4 shadow-card">
         <h2 className="text-[15px] font-extrabold">진화 현황</h2>
-        <p className="mt-1 text-[11.5px] text-muted">
+        <p className="mt-1 text-[12px] text-muted">
           진화 현황을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. 운동 기록은 그대로
           안전해요.
         </p>

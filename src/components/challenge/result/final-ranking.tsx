@@ -76,7 +76,7 @@ export function FinalRanking({
           <span className="text-right">주요 기록</span>
         </div>
         {key === "minutes" && !minutesAvailable && (
-          <p className="px-3 py-2 text-[11.5px] text-muted">운동 시간 집계를 준비 중이에요.</p>
+          <p className="px-3 py-2 text-[12px] text-muted">운동 시간 집계를 준비 중이에요.</p>
         )}
         <ol>
           {rows.map((r) => {
@@ -113,12 +113,12 @@ export function FinalRanking({
                 <span className={`text-right font-mono text-[14px] font-extrabold ${mine ? "text-accent" : ""}`}>
                   {r.value}
                   {r.sub && (
-                    <span data-testid="tie-kind" className="block font-sans text-[9.5px] leading-tight font-bold text-muted">
+                    <span data-testid="tie-kind" className="block font-sans text-[11px] leading-tight font-bold text-muted">
                       {r.sub}
                     </span>
                   )}
                 </span>
-                <span className="text-right text-[10.5px] leading-tight text-muted">
+                <span className="text-right text-[11px] leading-tight text-muted">
                   {t ? `${formatMetric("sessions", t.sessions)}` : "-"}
                   <br />
                   {t && minutesAvailable ? formatMetric("minutes", t.minutes) : "-"}

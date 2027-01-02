@@ -31,12 +31,12 @@ export function TodayPlanNotice({
     >
       <Icon name="calendar" size={20} className="flex-none text-accent" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-extrabold">달력에 오늘 계획이 있어요</span>
+        <span className="block text-[15px] font-extrabold">달력에 오늘 계획이 있어요</span>
         {line && (
           <span className="mt-0.5 block truncate text-[13px] text-muted">{line}</span>
         )}
       </span>
-      <span className="flex-none text-[13.5px] font-black text-accent">계획으로 시작 ›</span>
+      <span className="flex-none text-[14px] font-black text-accent">계획으로 시작 ›</span>
     </button>
   );
 }

@@ -489,7 +489,7 @@ function PlanSaveStatus({
       <button
         type="button"
         onClick={onRetry}
-        className="text-[11.5px] font-extrabold text-warn"
+        className="text-[12px] font-extrabold text-warn"
         data-testid="plan-save-status"
       >
         저장하지 못했어요. 다시 시도
@@ -500,7 +500,7 @@ function PlanSaveStatus({
     state === "saving" ? "저장 중..." : state === "offline" ? "변경 사항 저장 대기 중" : "저장 완료";
   return (
     <p
-      className={`text-[11.5px] font-bold ${state === "saved" ? "text-accent" : "text-muted"}`}
+      className={`text-[12px] font-bold ${state === "saved" ? "text-accent" : "text-muted"}`}
       data-testid="plan-save-status"
       aria-live="polite"
     >
@@ -1396,7 +1396,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
         setGroupId(groups[0]?.id ?? null);
         setPrevVolume(prev);
       } catch {
-        if (!cancelled) showToast("데이터를 불러오지 못했어요");
+        if (!cancelled) showToast("기록을 들고 오다 놓쳤어요. 잠시 후 다시 열어 주세요.");
       }
     })();
     return () => {
@@ -1724,7 +1724,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       const offline = isOffline() || isNetworkFailure(error);
       setPlanSaveState(offline ? "offline" : "error");
       if (!offline && before !== "error") {
-        showToast("변경 사항을 저장하지 못했어요. 다시 시도해 주세요.");
+        showToast("저장이 한 세트 실패했어요. 한 번만 더 눌러 주세요.");
       }
       throw error;
     }
@@ -2628,7 +2628,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
     try {
       const recordedSets = await getLastRecordedSets(userId, exercise.name);
       if (!recordedSets) {
-        showToast("아직 불러올 직전 기록이 없어요");
+        showToast("직전 기록이 없어요. 오늘이 전설의 1화예요.");
         return;
       }
 
@@ -3166,7 +3166,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   async function handleSaveRoutine(name: string): Promise<boolean> {
     const exercises = toPlanExercises(draft.exercises);
     if (exercises.length === 0) {
-      showToast("저장할 운동이 없어요");
+      showToast("숨쉬기는 아직 종목에 없어요. 운동을 하나 담아 주세요.");
       return false;
     }
     try {
@@ -3196,7 +3196,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
   async function handleOverwriteRoutine(routineId: string): Promise<boolean> {
     const exercises = toPlanExercises(draft.exercises);
     if (exercises.length === 0) {
-      showToast("저장할 운동이 없어요");
+      showToast("숨쉬기는 아직 종목에 없어요. 운동을 하나 담아 주세요.");
       return false;
     }
     try {
@@ -5009,7 +5009,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
       setAutoClosedError(
         settled.reason === "too_long"
           ? "적은 시간이 너무 길어요. 운동을 시작한 뒤 지난 시간보다 짧게, 모두 합해 6시간보다 짧게 적어 주세요."
-          : "저장할 운동이 없어요.",
+          : "숨쉬기는 아직 종목에 없어요. 운동을 하나 담아 주세요.",
       );
       return;
     }
@@ -6926,7 +6926,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 setQuestListOpen(false);
                 window.scrollTo({ top: 0 });
               }}
-              className="self-start text-[12.5px] font-bold text-accent"
+              className="self-start text-[13px] font-bold text-accent"
             >
               ← 퀘스트로 돌아가기
             </button>
@@ -7063,7 +7063,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 </p>
                 <ul className="mt-1 flex flex-col gap-0.5">
                   {copyReference.map((ref) => (
-                    <li key={ref.exerciseKey} className="text-[12.5px] font-bold">
+                    <li key={ref.exerciseKey} className="text-[13px] font-bold">
                       {ref.name}{" "}
                       <span className="text-muted">
                         {referenceLabel(ref.weights)}
@@ -7090,13 +7090,13 @@ function WorkoutScreen({ userId }: { userId: string }) {
           {/* 팝업이 열려 있으면 카드는 그 안에만 그린다 — 같은 카드를 두 곳에 두지 않는다 */}
           {!overlayOpen && draft.exercises.length > 1 && (
             <div className="flex items-center justify-between gap-2 px-1">
-              <p className="text-[12.5px] font-bold text-muted">
+              <p className="text-[13px] font-bold text-muted">
                 위에서부터 차례로 해요
               </p>
               <button
                 type="button"
                 onClick={openReorder}
-                className="inline-flex h-10 flex-none items-center gap-1 rounded-full border border-line-strong px-3.5 text-[12.5px] font-bold text-text"
+                className="inline-flex h-10 flex-none items-center gap-1 rounded-full border border-line-strong px-3.5 text-[13px] font-bold text-text"
               >
                 순서 바꾸기
                 <Icon name="chevron" size={13} />
@@ -7154,7 +7154,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
                 <Icon name="timer" size={20} className="flex-none text-accent" />
                 <div>
                 <p className="text-sm font-extrabold">세트 사이 휴식</p>
-                <p className="text-[11.5px] text-muted">
+                <p className="text-[12px] text-muted">
                   {active
                     ? "지금 쉬는 중이면 남은 시간도 같이 바뀌어요"
                     : "완료 체크하면 이 시간으로 시작해요"}
@@ -7229,7 +7229,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
               <button
                 onClick={handleStart}
                 disabled={busy || loadingExerciseKey !== null}
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[16px] font-extrabold text-accent-ink shadow-card active:bg-accent-press disabled:opacity-60"
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-card bg-accent text-[16px] font-extrabold text-accent-ink shadow-card active:bg-accent-press disabled:opacity-60"
               >
                 {!busy && <Icon name="play" size={16} filled />}
                 {busy ? "처리 중…" : "운동 시작"}

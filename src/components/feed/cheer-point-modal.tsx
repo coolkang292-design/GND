@@ -50,7 +50,7 @@ export function CheerPointModal({
         <h2 id="cheer-point-title" className="mt-2 text-base font-extrabold">
           응원을 보냈어요!
         </h2>
-        <p className="mt-1 text-[12.5px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           {nickname}님이 힘을 얻었어요
         </p>
 

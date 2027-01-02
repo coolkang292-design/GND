@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { useEffect, useState } from "react";
 import { YearGoalSheet } from "@/components/year-goal/year-goal-sheet";
 import { Icon } from "@/components/ui/icon";
@@ -161,20 +162,7 @@ function Bar({
           {unit}
         </span>
       </div>
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3"
-      >
-        <div
-          className="h-full rounded-full bg-accent-fill"
-          // 조금이라도 했으면 보이게 한다 — 1월의 1%는 안 그려진 것처럼 보인다
-          style={{ width: `${done > 0 ? Math.max(2, percent) : 0}%` }}
-        />
-      </div>
+      <ProgressBar percent={percent} label={label} minFill={done > 0 ? 2 : 0} className="mt-1.5" />
     </div>
   );
 }

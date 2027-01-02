@@ -32,7 +32,7 @@ export default function WhatsNewPage() {
           >
             <p className="text-[11px] font-bold text-faint">{r.date}</p>
             <h2 className="mt-1 text-lg font-extrabold">{r.title}</h2>
-            <p className="mt-1 text-[12.5px] text-muted">{r.summary}</p>
+            <p className="mt-1 text-[13px] text-muted">{r.summary}</p>
             <ul className="mt-3 flex flex-col gap-2">
               {r.highlights.map((h, i) => (
                 <li key={i} className="flex gap-2 text-[13px] leading-snug">

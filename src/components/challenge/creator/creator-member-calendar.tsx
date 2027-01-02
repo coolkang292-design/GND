@@ -49,7 +49,7 @@ function DayDetail({ day }: { day: MemberWorkoutDay }) {
       <ul className="mt-2.5 flex flex-col gap-2.5">
         {day.sessions.map((s) => (
           <li key={s.at}>
-            <p className="text-[11.5px] font-bold text-muted">{s.time} 완료</p>
+            <p className="text-[12px] font-bold text-muted">{s.time} 완료</p>
             {/* 피드 블록의 좌우 여백(px-3.5)을 상쇄해 상자 폭을 다 쓴다 */}
             <div className="-mx-3.5 -mt-2">
               <WorkoutSummary item={s.feed} isMine={false} canCopy={false} />
@@ -93,26 +93,26 @@ export function CreatorMemberCalendar({
 
       {summary.days > 0 ? (
         <div className="mt-2.5 rounded-card-sm bg-surface-2 p-3">
-          <p className="text-[12.5px]">
+          <p className="text-[13px]">
             <strong>{summary.days}일</strong> 동안 <strong>{summary.sessions}번</strong> 운동했어요
             {summary.minutes !== null && <> · 총 {minutesText(summary.minutes)}</>}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {summary.topExercises.map((e) => (
-              <span key={e.name} className="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-bold">
+              <span key={e.name} className="rounded-full border border-line px-2.5 py-1 text-[12px] font-bold">
                 {e.name} <span className="text-accent">{e.days}일</span>
               </span>
             ))}
             {summary.volumeKg > 0 && (
-              <span className="rounded-full border border-line px-2.5 py-1 text-[11.5px] text-muted">볼륨 {num(summary.volumeKg)}kg</span>
+              <span className="rounded-full border border-line px-2.5 py-1 text-[12px] text-muted">볼륨 {num(summary.volumeKg)}kg</span>
             )}
             {summary.distanceKm > 0 && (
-              <span className="rounded-full border border-line px-2.5 py-1 text-[11.5px] text-muted">유산소 {summary.distanceKm}km</span>
+              <span className="rounded-full border border-line px-2.5 py-1 text-[12px] text-muted">유산소 {summary.distanceKm}km</span>
             )}
           </div>
         </div>
       ) : (
-        <p className="mt-2.5 text-[12.5px] text-muted">아직 이 챌린지에 반영된 운동이 없어요.</p>
+        <p className="mt-2.5 text-[13px] text-muted">아직 이 챌린지에 반영된 운동이 없어요.</p>
       )}
     </section>
 

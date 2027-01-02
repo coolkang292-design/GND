@@ -68,7 +68,7 @@ export function SetBreakdown({
 }) {
   if (exercises.length === 0) {
     return (
-      <p className="text-[12.5px] text-muted">저장된 세트 기록이 없어요.</p>
+      <p className="text-[13px] text-muted">저장된 세트 기록이 없어요.</p>
     );
   }
 
@@ -87,7 +87,7 @@ export function SetBreakdown({
           className="overflow-hidden rounded-card-sm border border-line bg-surface-2/60"
         >
           <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
-            <p className="min-w-0 truncate text-[13.5px] font-extrabold">{exercise.name}</p>
+            <p className="min-w-0 truncate text-[14px] font-extrabold">{exercise.name}</p>
             {exercise.sets.length > 0 && (
               <span className="flex-none text-[11px] font-bold text-muted">
                 {isRecord
@@ -97,7 +97,7 @@ export function SetBreakdown({
             )}
           </div>
           {exercise.sets.length === 0 ? (
-            <p className="px-3 py-2 text-[11.5px] text-faint">세트 없음</p>
+            <p className="px-3 py-2 text-[12px] text-faint">세트 없음</p>
           ) : (
             <ul className="divide-y divide-line/60 px-3">
               {exercise.sets.map((set, setIndex) => {

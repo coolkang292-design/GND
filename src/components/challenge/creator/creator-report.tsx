@@ -117,7 +117,7 @@ function DailyRateChart({ days }: { days: readonly DailyProofRate[] }) {
       {h && hover !== null && (
         <div
           role="status"
-          className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-card-sm border border-line bg-surface-3 px-2.5 py-1.5 text-[11.5px] shadow-card"
+          className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-card-sm border border-line bg-surface-3 px-2.5 py-1.5 text-[12px] shadow-card"
           style={{ left: `${Math.min(85, Math.max(15, (x(hover) / W) * 100))}%` }}
         >
           <p className="font-bold">{dayLabel(h.day).md} ({dayLabel(h.day).wd})</p>
@@ -162,7 +162,7 @@ export function CreatorReport({
           <h1 className="text-[24px] font-black leading-tight">
             <span className="text-accent">성과</span> 리포트
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-muted">챌린지의 인증 흐름을 한눈에 확인해 보세요.</p>
+          <p className="mt-0.5 text-[13px] text-muted">챌린지의 인증 흐름을 한눈에 확인해 보세요.</p>
         </div>
       </header>
 
@@ -176,14 +176,14 @@ export function CreatorReport({
               type="button"
               aria-pressed={range === id}
               onClick={() => setRange(id)}
-              className={`min-h-9 rounded-full px-3.5 text-[12.5px] font-bold ${range === id ? "bg-accent text-accent-ink" : "text-muted"}`}
+              className={`min-h-9 rounded-full px-3.5 text-[13px] font-bold ${range === id ? "bg-accent text-accent-ink" : "text-muted"}`}
             >
               {label}
             </button>
           ))}
         </div>
         {days.length > 0 && (
-          <span className="text-[11.5px] text-muted">
+          <span className="text-[12px] text-muted">
             {dayLabel(days[0].day).md} ~ {dayLabel(days.at(-1)!.day).md} 기준
           </span>
         )}
@@ -210,9 +210,9 @@ export function CreatorReport({
           )}
         </div>
         {days.length === 0 ? (
-          <p className="py-6 text-center text-[12.5px] text-muted">챌린지가 시작되면 날마다 인증률이 쌓여요.</p>
+          <p className="py-6 text-center text-[13px] text-muted">챌린지가 시작되면 날마다 인증률이 쌓여요.</p>
         ) : asTable ? (
-          <table className="mt-1 w-full text-[12.5px]">
+          <table className="mt-1 w-full text-[13px]">
             <thead>
               <tr className="text-left text-muted">
                 <th className="py-1 font-bold">날짜</th>

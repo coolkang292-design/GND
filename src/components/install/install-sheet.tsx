@@ -503,10 +503,10 @@ export function InstallSheet({
                   <span className="flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full bg-accent text-[12px] font-black text-accent-ink">
                     {i + 1}
                   </span>
-                  <span className="text-[13.5px] font-bold leading-snug">
+                  <span className="text-[14px] font-bold leading-snug">
                     {s.text}
                     {s.hint && (
-                      <small className="mt-0.5 block text-[11.5px] font-medium text-muted">
+                      <small className="mt-0.5 block text-[12px] font-medium text-muted">
                         {s.hint}
                       </small>
                     )}
@@ -531,13 +531,13 @@ export function InstallSheet({
             사람들은 설치본의 로그인 화면을 보고 **다시 가입**한다 — 계정이 갈리는
             그 사고를 막는 한 줄이라, 단계보다 먼저 보여야 한다. */}
         {c.next && (
-          <p className="mt-2 flex-none rounded-card-sm border border-line bg-surface-2 px-2.5 py-2 text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-2 flex-none rounded-card-sm border border-line bg-surface-2 px-2.5 py-2 text-[12px] leading-relaxed text-muted">
             ➡️ {c.next}
           </p>
         )}
 
         {c.note && (
-          <p className="mt-3 flex-none rounded-card-sm border border-accent-weak bg-accent-weak/40 px-2.5 py-2 text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-3 flex-none rounded-card-sm border border-accent-weak bg-accent-weak/40 px-2.5 py-2 text-[12px] leading-relaxed text-muted">
             💡 {c.note}
           </p>
         )}
@@ -577,7 +577,7 @@ export function InstallSheet({
         </p>
 
         {c.pointDown && (
-          <p className="mt-1.5 flex-none text-right text-[11.5px] font-extrabold text-team-red">
+          <p className="mt-1.5 flex-none text-right text-[12px] font-extrabold text-team-red">
             바로 아래 이 버튼! ↓
           </p>
         )}

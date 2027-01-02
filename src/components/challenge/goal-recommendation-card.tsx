@@ -29,7 +29,7 @@ export function RecommendationCard({
       <p className="text-[13px] font-extrabold">{title}</p>
       <div className="mt-2 flex items-center justify-between gap-3 rounded-card-sm bg-surface px-3 py-2.5">
         <span className="min-w-0">
-          <span className="block text-[11.5px] font-bold text-muted">추천 목표 예시</span>
+          <span className="block text-[12px] font-bold text-muted">추천 목표 예시</span>
           <span className="block text-[14px] font-extrabold">{rec.title}</span>
           <span className="block text-[12px] text-muted">{rec.value}</span>
         </span>

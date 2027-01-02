@@ -43,7 +43,7 @@ export function MyStandingCard({
                 {standing.rank}위
               </span>
             </span>
-            <span className="text-[11.5px] text-muted">{metricMeta(standing.metric).label} 기준</span>
+            <span className="text-[12px] text-muted">{metricMeta(standing.metric).label} 기준</span>
           </>
         ) : (
           <span className="text-[14px] font-extrabold">첫 기록을 남겨 보세요</span>
@@ -52,9 +52,9 @@ export function MyStandingCard({
       <div className="my-3 w-px flex-none bg-line" aria-hidden />
       <div className="flex min-w-0 flex-col justify-center gap-1.5 px-3 py-3">
         {periodOver ? (
-          <span className="text-[12.5px] font-extrabold text-muted">기간 종료 · 결과 발표 대기</span>
+          <span className="text-[13px] font-extrabold text-muted">기간 종료 · 결과 발표 대기</span>
         ) : todayDone ? (
-          <span className="flex items-center gap-1.5 text-[12.5px] font-extrabold">
+          <span className="flex items-center gap-1.5 text-[13px] font-extrabold">
             <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-accent-ink">
               <Icon name="check" size={12} strokeWidth={3} />
             </span>
@@ -63,7 +63,7 @@ export function MyStandingCard({
         ) : (
           <Link
             href="/record"
-            className="flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-extrabold text-accent-ink"
+            className="flex items-center gap-1 rounded-full bg-accent px-3 py-1.5 text-[13px] font-extrabold text-accent-ink"
           >
             <Icon name="play" size={12} filled />
             오늘 운동하기

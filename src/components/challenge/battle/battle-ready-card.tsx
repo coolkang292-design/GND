@@ -193,7 +193,7 @@ export function BattleReadyCard({
             FREE FOR ALL · 개인전 · {lineup.length}명
           </p>
         )}
-        <p className="text-center text-[11.5px] text-muted">
+        <p className="text-center text-[12px] text-muted">
           {formatMonthDay(startDate)} ~ {formatMonthDay(endDate)} · {periodDays}일
         </p>
 
@@ -300,7 +300,7 @@ function TeamLineup({
                 />
               )}
               <span className={`text-[11px] font-extrabold ${color.text}`}>{color.label} 팀{mine ? " · 내 팀" : ""}</span>
-              <span className="w-full truncate text-center text-[13.5px] font-extrabold">{t.name}</span>
+              <span className="w-full truncate text-center text-[14px] font-extrabold">{t.name}</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
                   allReady ? "bg-accent text-accent-ink" : "border border-line text-muted"

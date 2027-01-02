@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { WorkoutCompleteStamp } from "@/components/record/workout-complete-stamp";
 import { cappedLevelCaption } from "@/lib/domain/level-caption";
 import Image from "next/image";
@@ -252,18 +253,8 @@ export function PersonalTodayCard({
           {summary ? (
             <div className="mt-1.5 flex items-center gap-2">
               {/* 진행은 라임이다(사용자 색상 표: Accent = CTA·활성·진행) */}
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-veil/10">
-                <div
-                  className="h-full rounded-full bg-accent-fill"
-                  style={{ width: `${pct}%` }}
-                  role="progressbar"
-                  aria-label="다음 레벨까지 진행"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                />
-              </div>
-              <span className="flex-none text-[10.5px] text-muted">
+              <ProgressBar percent={pct} label="다음 레벨까지 진행" size="sm" className="flex-1" />
+              <span className="flex-none text-[11px] text-muted">
                 {summary.levelCapped
                   ? cappedLevelCaption({ compact: true })
                   : summary.nextLevelRequiredXp === null
@@ -376,7 +367,7 @@ export function PersonalTodayCard({
             </>
           )}
 
-          <p className="mt-3 max-w-[78%] text-[11.5px] leading-snug text-muted">{persistence}</p>
+          <p className="mt-3 max-w-[78%] text-[12px] leading-snug text-muted">{persistence}</p>
 
           {/* 소멸 경고 — 위험할 때만 붙는다(평소 높이 비용 0) */}
           {warning && (

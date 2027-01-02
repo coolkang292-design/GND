@@ -21,7 +21,7 @@ const PREVIEW_COUNT = 5;
 export function PointHistoryList({ rows }: { rows: PointTransactionRow[] }) {
   if (rows.length === 0) {
     return (
-      <p className="mt-2 text-[11.5px] text-muted">
+      <p className="mt-2 text-[12px] text-muted">
         아직 획득한 포인트가 없어요. 운동을 완료하거나 땀짝을 응원하면 받아요.
       </p>
     );
@@ -36,10 +36,10 @@ export function PointHistoryList({ rows }: { rows: PointTransactionRow[] }) {
             className="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-0"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[12.5px] font-bold">
+              <p className="truncate text-[13px] font-bold">
                 {pointReasonLabel(r.reason)}
               </p>
-              <p className="truncate text-[10.5px] text-faint">
+              <p className="truncate text-[11px] text-faint">
                 {dayKst(r.createdAt)}
                 {/* 불꽃 배수는 운동 포인트에만 붙는다 (0032 point_multiplier) */}
                 {r.multiplier !== null && r.multiplier > 1 && (
@@ -48,7 +48,7 @@ export function PointHistoryList({ rows }: { rows: PointTransactionRow[] }) {
               </p>
             </div>
             <span
-              className={`flex-none text-[12.5px] font-extrabold ${
+              className={`flex-none text-[13px] font-extrabold ${
                 spent ? "text-muted" : "text-accent"
               }`}
             >
@@ -84,13 +84,13 @@ export function PointHistory({
           <button
             type="button"
             onClick={onOpenAll}
-            className="flex-none text-[11.5px] font-bold text-accent"
+            className="flex-none text-[12px] font-bold text-accent"
           >
             {rows.length}건 · 전체 보기 ›
           </button>
         )}
       </div>
-      <p className="mt-0.5 text-[10.5px] text-faint">
+      <p className="mt-0.5 text-[11px] text-faint">
         포인트는 아이템을 살 때 써요
       </p>
 

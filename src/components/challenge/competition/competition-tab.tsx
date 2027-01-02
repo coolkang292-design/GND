@@ -102,7 +102,7 @@ export function CompetitionTab({
               onClick={() => setShowHelp((v) => !v)}
               aria-label={`${meta.label} 기준 보기`}
               aria-expanded={showHelp}
-              className="grid h-4 w-4 place-items-center rounded-full border border-faint text-[10px] font-black text-faint"
+              className="grid h-4 w-4 place-items-center rounded-full border border-faint text-[11px] font-black text-faint"
             >
               ?
             </button>
@@ -117,15 +117,15 @@ export function CompetitionTab({
           )}
         </div>
 
-        {showHelp && <p className="mt-1 text-[11.5px] text-faint">{meta.help}</p>}
+        {showHelp && <p className="mt-1 text-[12px] text-faint">{meta.help}</p>}
 
         {minutesPending ? (
-          <p className="mt-3 rounded-card-sm bg-surface-2 px-3 py-4 text-center text-[12.5px] text-muted">
+          <p className="mt-3 rounded-card-sm bg-surface-2 px-3 py-4 text-center text-[13px] text-muted">
             운동 시간 집계를 준비 중이에요. 다른 종목은 지금 볼 수 있어요.
           </p>
         ) : (
           <>
-            <p className="mt-1 text-[12.5px] text-muted" data-testid="gap-message">
+            <p className="mt-1 text-[13px] text-muted" data-testid="gap-message">
               <b className="text-text">{gap.headline}</b> {gap.tip}
             </p>
             <div className="mt-3">
@@ -142,7 +142,7 @@ export function CompetitionTab({
         <button
           type="button"
           onClick={() => onOpenRanking(metric)}
-          className="mt-3 flex h-11 w-full items-center justify-center gap-1 rounded-[12px] border border-accent/60 text-[13.5px] font-extrabold text-accent"
+          className="mt-3 flex h-11 w-full items-center justify-center gap-1 rounded-[12px] border border-accent/60 text-[14px] font-extrabold text-accent"
         >
           전체 랭킹 보기
           <Icon name="chevron" size={15} />

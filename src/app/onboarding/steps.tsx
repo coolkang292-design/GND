@@ -161,7 +161,7 @@ export function NicknameStep({
             <span className="mt-0.5 block font-normal text-muted">{SIGNUP_NOTICE_COPY.under14}</span>
           </p>
         )}
-        <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">
           {SIGNUP_NOTICE_COPY.notice}{" "}
           {/* 새 창 — 같은 창으로 가면 입력하던 닉네임·체크가 사라진다 */}
           <a
@@ -281,7 +281,7 @@ export function EvolutionStep({
   const [choosing, setChoosing] = useState(false);
   return (
     <StepFrame>
-      <p className="mt-5 text-[12.5px] font-semibold tracking-[0.12em] text-accent">{C.kicker}</p>
+      <p className="mt-5 text-[13px] font-semibold tracking-[0.12em] text-accent">{C.kicker}</p>
       <StepTitle lines={C.title} />
 
       {choosing ? (

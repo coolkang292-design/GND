@@ -100,7 +100,7 @@ function SheetBody({
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
         <h3 className="text-base font-extrabold">루틴 불러오기</h3>
-        <p className="mt-1 text-[12.5px] text-muted">&lsquo;{routineName}&rsquo;</p>
+        <p className="mt-1 text-[13px] text-muted">&lsquo;{routineName}&rsquo;</p>
 
         <div role="radiogroup" className="mt-3 flex flex-col gap-2">
           {options.map((option) => {
@@ -123,7 +123,7 @@ function SheetBody({
                 />
                 <span>
                   <span className="block text-sm font-extrabold">{option.title}</span>
-                  <span className="mt-0.5 block text-[12.5px] text-muted">{option.body}</span>
+                  <span className="mt-0.5 block text-[13px] text-muted">{option.body}</span>
                 </span>
               </button>
             );

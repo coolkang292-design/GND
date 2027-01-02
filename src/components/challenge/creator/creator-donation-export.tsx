@@ -64,7 +64,7 @@ export function CreatorDonationExport({
           <h1 className="text-[24px] font-black leading-tight">
             <span className="text-accent">기부</span> 현황
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted">
             참가자별 걷기·달리기 거리를 확인하고 파일로 받아요.
           </p>
         </div>
@@ -92,7 +92,7 @@ export function CreatorDonationExport({
       </button>
 
       {checkCount > 0 && (
-        <p className="flex items-start gap-2 rounded-card-sm bg-gold/10 px-3 py-2.5 text-[12.5px] text-gold">
+        <p className="flex items-start gap-2 rounded-card-sm bg-gold/10 px-3 py-2.5 text-[13px] text-gold">
           <Icon name="warning" size={16} className="mt-0.5 shrink-0" />
           하루 {DONATION_CHECK_DAY_KM}km 이상 적은 참가자가 {checkCount}명 있어요. 오타일 수 있으니
           정산 전에 확인해 주세요.
@@ -102,21 +102,21 @@ export function CreatorDonationExport({
       <section className={`${card} p-3.5`}>
         <SectionTitle icon="users" title={`참가자 ${rows.length}명`} />
         {rows.length === 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted">아직 참가자가 없어요.</p>
+          <p className="mt-3 text-[13px] text-muted">아직 참가자가 없어요.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {rows.map((r) => (
               <li key={r.userId} className="flex items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 text-[13.5px] font-bold">
+                  <p className="flex items-center gap-1.5 text-[14px] font-bold">
                     <span className="truncate">{r.nickname}</span>
                     {r.needsCheck && (
-                      <span className="shrink-0 rounded-full border border-gold/70 bg-gold/10 px-2 text-[10.5px] text-gold">
+                      <span className="shrink-0 rounded-full border border-gold/70 bg-gold/10 px-2 text-[11px] text-gold">
                         확인 필요
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] text-muted">
+                  <p className="mt-0.5 text-[12px] text-muted">
                     인증 {r.proofDays}일 · 하루 최대 {formatKm(r.maxDayKm)}km ·{" "}
                     {r.goalCount === 0
                       ? "목표 없음"

@@ -30,7 +30,7 @@ export function RecordAnalysis({ me, rewards, mode = "ended" }: { me: MyReport; 
       <section className={card}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <h3 className="text-[15px] font-extrabold">목표 달성률</h3>
-          <span className="flex items-center gap-1 text-[11.5px] text-muted">
+          <span className="flex items-center gap-1 text-[12px] text-muted">
             목표 {me.goals.length}개 중 {done}개 달성!
             <Icon name="thumbsup" size={14} className="text-gold" />
           </span>
@@ -45,7 +45,7 @@ export function RecordAnalysis({ me, rewards, mode = "ended" }: { me: MyReport; 
                 </span>
               )}
               <GoalRing rate={g.rate} size={78} />
-              <p className="text-[12.5px] font-bold">{g.label}</p>
+              <p className="text-[13px] font-bold">{g.label}</p>
               <p className="font-mono text-[11px] text-muted">
                 {Math.round(g.actual * 10) / 10} / {g.target.toLocaleString()}
                 {g.unit}

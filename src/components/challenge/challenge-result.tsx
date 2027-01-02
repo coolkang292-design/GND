@@ -223,7 +223,7 @@ export function ResultView({
         const t = totals.get(id);
         if (!t) return null;
         return (
-          <span className="mt-0.5 text-[10.5px] text-muted">
+          <span className="mt-0.5 text-[11px] text-muted">
             {formatMetric("sessions", t.sessions)}
             {minutesOk && ` | ${formatMetric("minutes", t.minutes)}`}
           </span>

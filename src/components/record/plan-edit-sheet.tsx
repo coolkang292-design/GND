@@ -94,7 +94,7 @@ function PlanEditBody({
             />
           ))}
           {exercises.length === 0 && (
-            <p className="py-6 text-center text-[12.5px] text-muted">
+            <p className="py-6 text-center text-[13px] text-muted">
               운동이 하나는 있어야 해요.
               <br />
               통째로 없애려면 예정표의 삭제를 눌러 주세요.

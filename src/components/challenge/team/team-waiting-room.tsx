@@ -79,7 +79,7 @@ export function TeamWaitingRoom({
             src={p?.avatar_url ?? null}
             className="grid h-7 w-7 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-sm"
           />
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-bold">
             {nickname}
             {id === userId && <span className="ml-0.5 text-faint">(나)</span>}
           </span>
@@ -94,7 +94,7 @@ export function TeamWaitingRoom({
             onClick={() => onAssign(id, otherTeam.id)}
             disabled={busy || otherTeam.full}
             aria-label={`${nickname}을(를) ${otherTeam.name} 팀으로 옮기기`}
-            className={`flex-none rounded-full border px-1.5 py-0.5 text-[10.5px] font-extrabold disabled:opacity-35 ${TEAM_COLOR[otherTeam.slot === 1 ? "red" : "blue"].border} ${TEAM_COLOR[otherTeam.slot === 1 ? "red" : "blue"].text}`}
+            className={`flex-none rounded-full border px-1.5 py-0.5 text-[11px] font-extrabold disabled:opacity-35 ${TEAM_COLOR[otherTeam.slot === 1 ? "red" : "blue"].border} ${TEAM_COLOR[otherTeam.slot === 1 ? "red" : "blue"].text}`}
           >
             ⇄
           </button>
@@ -174,7 +174,7 @@ export function TeamWaitingRoom({
                       <button
                         type="button"
                         onClick={() => setRenaming({ teamId: t.id, name: t.name })}
-                        className="flex-none text-[10.5px] font-bold text-muted underline"
+                        className="flex-none text-[11px] font-bold text-muted underline"
                       >
                         이름
                       </button>
@@ -193,7 +193,7 @@ export function TeamWaitingRoom({
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 text-right font-mono text-[10.5px] text-muted">
+              <p className="mt-1 text-right font-mono text-[11px] text-muted">
                 {t.userIds.length}/{teamSize}
               </p>
             </div>
@@ -210,7 +210,7 @@ export function TeamWaitingRoom({
               const nickname = profileOf(id)?.nickname ?? "참가자";
               return (
                 <li key={id} className="flex items-center gap-2 py-1">
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-bold">
                     {nickname}
                     {id === userId && <span className="ml-0.5 text-faint">(나)</span>}
                   </span>
@@ -249,10 +249,10 @@ export function TeamWaitingRoom({
 
       {/* ── 시작하려면 ── */}
       <div className="mt-3 border-t border-line pt-3">
-        <p className="text-[12.5px] font-extrabold">시작하려면</p>
+        <p className="text-[13px] font-extrabold">시작하려면</p>
         <ul className="mt-1.5 flex flex-col gap-1" aria-label="시작 조건">
           {setup.checks.map((c) => (
-            <li key={c.key} className="flex items-center gap-2 text-[12.5px]">
+            <li key={c.key} className="flex items-center gap-2 text-[13px]">
               <span
                 className={`grid h-4.5 w-4.5 flex-none place-items-center rounded-full ${
                   c.ok ? "bg-good text-shade" : "border border-line"
@@ -262,13 +262,13 @@ export function TeamWaitingRoom({
                 {c.ok && <Icon name="check" size={11} strokeWidth={3} />}
               </span>
               <span className={`flex-1 ${c.ok ? "text-muted" : "font-bold"}`}>{c.label}</span>
-              <span className="font-mono text-[11.5px] text-muted">
+              <span className="font-mono text-[12px] text-muted">
                 {c.ok ? "완료" : c.detail}
               </span>
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11.5px] text-muted">
+        <p className="mt-2 text-[12px] text-muted">
           {setup.ready
             ? "준비 끝! 시작일이 되면 자동으로 시작해요."
             : "시작일에 이 조건이 다 채워지지 않으면 시작하지 않고 방장에게 알려 드려요. 누가 목표를 바꾸면 확인을 다시 받아야 해요."}

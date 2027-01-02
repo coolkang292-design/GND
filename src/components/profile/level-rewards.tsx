@@ -89,16 +89,16 @@ export function LevelRewards({
               </span>
               <div className="min-w-0 flex-1">
                 <p
-                  className={`truncate text-[12.5px] font-bold ${
+                  className={`truncate text-[13px] font-bold ${
                     reached && !pending ? "text-text" : "text-muted"
                   }`}
                 >
                   {r.rewardLabel}
                 </p>
-                <p className="text-[10.5px] text-faint">Lv.{r.level}</p>
+                <p className="text-[11px] text-faint">Lv.{r.level}</p>
               </div>
               <span
-                className={`flex-none rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                   pending
                     ? "bg-surface-2 text-faint"
                     : reached
@@ -119,7 +119,7 @@ export function LevelRewards({
         })}
       </ul>
 
-      <p className="mt-2 text-[10.5px] text-faint">
+      <p className="mt-2 text-[11px] text-faint">
         &quot;준비 중&quot; 혜택은 아직 만드는 중이라 레벨을 올려도 바로 쓸 수
         없어요. 운동 기록·피드·통계 같은 핵심 기능은 Lv.1부터 전부 열려 있어요.
       </p>

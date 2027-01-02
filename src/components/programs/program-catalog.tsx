@@ -114,7 +114,7 @@ function ProgramStat({ label, value }: { label: string; value: string }) {
       data-testid="program-stat"
       className="rounded-card-sm border border-line/80 bg-surface-2 px-2.5 py-2.5 text-center"
     >
-      <p className="text-[10px] font-bold text-muted">{label}</p>
+      <p className="text-[11px] font-bold text-muted">{label}</p>
       <p className="mt-0.5 text-sm font-black text-text">{value}</p>
     </div>
   );
@@ -207,7 +207,7 @@ function ProgramCard({
         <span className="mt-1 block text-[11px] leading-[1.125rem] text-muted sm:text-xs">
           {program.title}
         </span>
-        <span className="mt-auto block pt-3 text-[10px] font-extrabold leading-4 text-accent sm:text-[11px]">
+        <span className="mt-auto block pt-3 text-[11px] font-extrabold leading-4 text-accent sm:text-[11px]">
           {/* 회차 수가 프로그램마다 다르다 — 사다리는 24회 (2026-09-04) */}
           총 {isLadderProgram(program) ? LADDER_SESSIONS : 18}회 · 회당{" "}
           {program.durationMinutes[0]}–{program.durationMinutes[1]}분
@@ -341,7 +341,7 @@ export function IntervalProgramDetail({
       </section>
 
       <section className="mt-6 px-1">
-        <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">
+        <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">
           PROGRAM FOCUS
         </p>
         <h2 className="mt-1 text-lg font-black leading-6 text-text">
@@ -352,7 +352,7 @@ export function IntervalProgramDetail({
 
       <section className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
         <div className="border-b border-line px-4 py-4">
-          <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">
+          <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">
             난이도별 구성
           </p>
           <h2 className="mt-1 text-base font-black text-text">
@@ -419,7 +419,7 @@ export function IntervalProgramDetail({
                             aria-expanded={open}
                             aria-label={`${name} 설명 보기`}
                             onClick={() => setOpenKey(open ? null : cellKey)}
-                            className={`flex w-full items-center gap-2 rounded-card-sm px-2.5 py-2 text-left text-[11.5px] font-bold leading-4 ${
+                            className={`flex w-full items-center gap-2 rounded-card-sm px-2.5 py-2 text-left text-[12px] font-bold leading-4 ${
                               open
                                 ? "bg-accent/15 text-accent"
                                 : "bg-surface-2 text-text"
@@ -427,12 +427,12 @@ export function IntervalProgramDetail({
                           >
                             <SeedExerciseThumb name={name} />
                             <span className="min-w-0 flex-1">{name}</span>
-                            <span aria-hidden className="ml-1 text-[10px] text-muted">
+                            <span aria-hidden className="ml-1 text-[11px] text-muted">
                               {open ? "▲" : "▾"}
                             </span>
                           </button>
                         ) : (
-                          <span className="flex items-center gap-2 rounded-card-sm bg-surface-2 px-2.5 py-2 text-[11.5px] font-bold leading-4 text-text">
+                          <span className="flex items-center gap-2 rounded-card-sm bg-surface-2 px-2.5 py-2 text-[12px] font-bold leading-4 text-text">
                             <SeedExerciseThumb name={name} />
                             <span className="min-w-0 flex-1">{name}</span>
                           </span>
@@ -440,7 +440,7 @@ export function IntervalProgramDetail({
                         {open && guide && (
                           <div
                             data-testid="interval-exercise-guide"
-                            className="mt-1 rounded-card-sm border border-line bg-surface px-3 py-2.5 text-[11.5px] leading-5 text-muted"
+                            className="mt-1 rounded-card-sm border border-line bg-surface px-3 py-2.5 text-[12px] leading-5 text-muted"
                           >
                             {/*
                               안내를 통째로 보여 준다 (사용자 지적 2026-08-13).
@@ -479,7 +479,7 @@ export function IntervalProgramDetail({
           </div>
 
           <div className="border-t border-line px-4 py-4">
-            <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">
+            <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">
               주차별 길이
             </p>
             <h3 className="mt-1 text-sm font-black text-text">
@@ -495,7 +495,7 @@ export function IntervalProgramDetail({
                   data-testid="interval-week-minutes"
                   className="rounded-card-sm border border-line/80 bg-surface-2 px-1 py-2 text-center"
                 >
-                  <span className="block text-[10px] font-bold text-muted">
+                  <span className="block text-[11px] font-bold text-muted">
                     {index + 1}주
                   </span>
                   <span className="mt-0.5 block text-xs font-black text-text">
@@ -620,7 +620,7 @@ export function LadderProgramDetail({
       </section>
 
       <section className="mt-6 px-1">
-        <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">
+        <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">
           내 숫자로 미리보기
         </p>
         <h2 className="mt-1 text-lg font-black text-text">
@@ -771,13 +771,13 @@ export function ProgramDetail({
       </section>
 
       <section className="mt-6 px-1">
-        <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">PROGRAM FOCUS</p>
+        <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">PROGRAM FOCUS</p>
         <h2 className="mt-1 text-lg font-black leading-6 text-text">전신은 지키고, 목표 부위는 더 집중해요</h2>
         <p className="mt-2 text-xs leading-5 text-muted">{program.description}</p>
       </section>
 
       <section className="mt-6 rounded-card border border-line bg-surface p-4">
-        <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">6주 전체 구성</p>
+        <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">6주 전체 구성</p>
         <h2 className="mt-1 text-base font-black leading-6 text-text">
           A·B·C 세 회차를 6주 동안 반복해요
         </h2>
@@ -791,7 +791,7 @@ export function ProgramDetail({
               data-testid="program-roadmap-week"
               className="rounded-card-sm border border-line/80 bg-surface-2 px-2 py-2.5 text-center"
             >
-              <span className="block text-[10px] font-bold text-muted">{index + 1}주</span>
+              <span className="block text-[11px] font-bold text-muted">{index + 1}주</span>
               <span className="mt-0.5 block text-xs font-black tracking-wide text-text">
                 A · B · C
               </span>
@@ -802,7 +802,7 @@ export function ProgramDetail({
 
       <section className="mt-4 overflow-hidden rounded-card border border-line bg-surface">
         <div className="border-b border-line px-4 py-4">
-          <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">회차별 운동표</p>
+          <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">회차별 운동표</p>
           <h2 className="mt-1 text-base font-black text-text">회차별 상세</h2>
           <p className="mt-1 text-xs leading-5 text-muted">
             회차를 누르면 운동·세트·반복·휴식을 모두 확인할 수 있어요.
@@ -835,7 +835,7 @@ export function ProgramDetail({
                   }`}
                 >
                   <span className="block text-sm font-black">{session.key}</span>
-                  <span className="mt-0.5 block truncate text-[10px] font-bold">
+                  <span className="mt-0.5 block truncate text-[11px] font-bold">
                     {session.title}
                   </span>
                 </button>
@@ -848,7 +848,7 @@ export function ProgramDetail({
           role="tabpanel"
           aria-labelledby={`program-session-tab-${program.key}-${selectedSession.key}`}
         >
-          <div className="grid grid-cols-[minmax(0,1fr)_52px_76px] gap-2 border-b border-line/70 bg-surface-2 px-4 py-2 text-[10px] font-bold text-muted">
+          <div className="grid grid-cols-[minmax(0,1fr)_52px_76px] gap-2 border-b border-line/70 bg-surface-2 px-4 py-2 text-[11px] font-bold text-muted">
             <span>운동 · 세트</span>
             <span className="text-center">반복</span>
             <span className="text-right">세트 사이 휴식</span>
@@ -890,13 +890,13 @@ export function ProgramDetail({
                     <span className="block font-bold leading-5 text-text">
                       {exercise.exerciseName}
                     </span>
-                    <span className="block text-[10px] font-bold leading-4 text-muted">
+                    <span className="block text-[11px] font-bold leading-4 text-muted">
                       {setLabel}
                     </span>
                   </span>
                   <span
                     aria-hidden
-                    className="flex-none text-[10px] font-extrabold text-accent"
+                    className="flex-none text-[11px] font-extrabold text-accent"
                   >
                     설명 {open ? "−" : "＋"}
                   </span>
@@ -912,7 +912,7 @@ export function ProgramDetail({
                 <p
                   id={descriptionId}
                   data-testid="exercise-preview-description"
-                  className="mt-1 rounded-card-sm bg-surface-2 px-3 py-2.5 text-[11.5px] leading-5 text-muted"
+                  className="mt-1 rounded-card-sm bg-surface-2 px-3 py-2.5 text-[12px] leading-5 text-muted"
                 >
                   {description}
                 </p>
@@ -929,7 +929,7 @@ export function ProgramDetail({
         data-tone="accent"
         className="mt-5 rounded-card border border-accent/45 bg-gradient-to-br from-accent/15 to-surface p-4"
       >
-        <p className="text-[10px] font-extrabold tracking-[0.08em] text-accent">자동 설정</p>
+        <p className="text-[11px] font-extrabold tracking-[0.08em] text-accent">자동 설정</p>
         <h2 className="text-sm font-black text-text">무게와 휴식도 미리 맞춰드려요</h2>
         <p className="mt-2 text-xs leading-5 text-muted">
           최근 기록을 바탕으로 8–10회 수행할 수 있는 무게를 먼저 제안하고, 종목별 휴식 시간을 자동으로 설정합니다. 운동 중에는 언제든 직접 바꿀 수 있어요.

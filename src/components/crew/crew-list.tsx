@@ -48,7 +48,7 @@ export function CrewList({
                   type="button"
                   disabled={pendingIds.has(r.requestId)}
                   onClick={() => onAccept(r)}
-                  className="rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-extrabold text-accent-ink disabled:bg-line disabled:text-muted"
+                  className="rounded-full bg-accent px-3 py-1.5 text-[13px] font-extrabold text-accent-ink disabled:bg-line disabled:text-muted"
                 >
                   수락
                 </button>
@@ -56,7 +56,7 @@ export function CrewList({
                   type="button"
                   disabled={pendingIds.has(r.requestId)}
                   onClick={() => onReject(r)}
-                  className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-bold text-muted"
+                  className="rounded-full border border-line px-3 py-1.5 text-[13px] font-bold text-muted"
                 >
                   거절
                 </button>
@@ -107,7 +107,7 @@ export function CrewList({
                 type="button"
                 disabled={pendingIds.has(m.id)}
                 onClick={() => onRemove(m)}
-                className="shrink-0 rounded-full border border-line px-2.5 py-1.5 text-[12.5px] font-bold text-muted"
+                className="shrink-0 rounded-full border border-line px-2.5 py-1.5 text-[13px] font-bold text-muted"
               >
                 해제
               </button>

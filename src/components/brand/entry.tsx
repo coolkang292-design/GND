@@ -179,7 +179,7 @@ export function LimeCta({
       type={type}
       onClick={onClick}
       disabled={busy}
-      className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[17px] font-black text-accent-ink shadow-[0_0_28px_rgba(200,255,61,0.22)] transition-transform active:scale-[0.99] disabled:opacity-60"
+      className="flex h-14 w-full items-center justify-center gap-2 rounded-card bg-accent text-[17px] font-black text-accent-ink shadow-[0_0_28px_rgba(200,255,61,0.22)] transition-transform active:scale-[0.99] disabled:opacity-60"
     >
       {children}
       {arrow && !busy && <Icon name="arrow" size={20} strokeWidth={2.4} />}

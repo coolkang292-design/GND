@@ -52,7 +52,7 @@ export function FeedTabs({
             aria-selected={on}
             onClick={() => onChange(tab.key)}
             /* 시안의 라임 알약 (2026-10-05) — 선택은 라임 채움 + 검은 글자 */
-            className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-extrabold transition-colors ${
+            className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-full text-[14px] font-extrabold transition-colors ${
               on ? "bg-accent text-accent-ink" : "text-muted"
             }`}
           >

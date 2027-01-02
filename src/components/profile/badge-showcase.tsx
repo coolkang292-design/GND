@@ -29,7 +29,7 @@ export function BadgeShowcase({
           전체 배지 ›
         </button>
       </div>
-      <p className="mt-0.5 mb-3 text-[11.5px] text-muted">
+      <p className="mt-0.5 mb-3 text-[12px] text-muted">
         6개 항목에서 최고 달성 배지만 표시
       </p>
       <ul className="grid grid-cols-2 gap-2">
@@ -52,7 +52,7 @@ export function BadgeShowcase({
                     unoptimized
                   />
                   {badge.count > 1 && (
-                    <span className="absolute -bottom-1 -right-1 rounded-full border border-gold/40 bg-bg px-1 text-[9px] font-bold text-gold">
+                    <span className="absolute -bottom-1 -right-1 rounded-full border border-gold/40 bg-bg px-1 text-[11px] font-bold text-gold">
                       ×{badge.count}
                     </span>
                   )}
@@ -63,13 +63,13 @@ export function BadgeShowcase({
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block text-[10.5px] text-muted">
+                <span className="block text-[11px] text-muted">
                   {PROFILE_METRIC_LABEL[metricKey]}
                 </span>
-                <span className="mt-1 block break-keep text-[12.5px] font-extrabold leading-snug">
+                <span className="mt-1 block break-keep text-[13px] font-extrabold leading-snug">
                   {badge?.name ?? "미획득"}
                 </span>
-                <span className="mt-1.5 block break-keep text-[10.5px] leading-snug text-faint">
+                <span className="mt-1.5 block break-keep text-[11px] leading-snug text-faint">
                   {badge ? featuredBadgeCondition(badge) : "첫 달성을 기다려요"}
                 </span>
               </span>

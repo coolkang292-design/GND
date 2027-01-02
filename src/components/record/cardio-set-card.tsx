@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { PaceGauge } from "@/components/run/pace-gauge";
 import { RunDial, dialClockClass } from "@/components/run/run-dial";
 import { RUN_TILE_GRID, RunTile } from "@/components/run/run-tiles";
@@ -93,20 +94,7 @@ export function CardioSetCard({
             </p>
             {clock && (
               <div className="mt-3 w-[62%]">
-                <div
-                  role="progressbar"
-                  aria-label="유산소 목표 진행"
-                  aria-valuenow={Math.round(clock.progress * 100)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3"
-                >
-                  {/* ⚠️ `transition-[width]`를 붙이지 마라 — 폭이 0px에 머문다(전체 진행률 막대 주석 참조) */}
-                  <div
-                    className={`h-full rounded-full ${clock.reached ? "bg-good" : "bg-accent-fill"}`}
-                    style={{ width: `${Math.round(clock.progress * 100)}%` }}
-                  />
-                </div>
+                <ProgressBar percent={Math.round(clock.progress * 100)} label="유산소 목표 진행" size="sm" tone={clock.reached ? "good" : "accent"} />
                 <p className="mt-1.5 text-[12px] font-bold text-muted tabular-nums">
                   목표 {target} · {formatSetClock(seconds)} 했어요
                 </p>
@@ -118,7 +106,7 @@ export function CardioSetCard({
           type="button"
           onClick={onStop}
           disabled={busy}
-          className="mt-3 h-14 w-full rounded-[16px] bg-accent text-[16px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+          className="mt-3 h-14 w-full rounded-card bg-accent text-[16px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
         >
           {cardioKindOf(exerciseName) === "other" ? "운동 끝 · 기록 적기" : "운동 끝 · 거리 적기"}
         </button>

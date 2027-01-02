@@ -99,7 +99,7 @@ export function ChallengeManageSheet({
           <Icon name="ranking" size={22} className={live ? "text-accent" : "text-muted"} />
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-extrabold">실시간 랭킹 공개</span>
-            <span className="block text-[11.5px] text-muted">
+            <span className="block text-[12px] text-muted">
               {challenge.status === "setup"
                 ? "켜면 진행 중에도 종합점수 TOP 3와 내 순위가 보여요 · 시작 전까지만 바꿀 수 있어요"
                 : "챌린지가 시작돼서 바꿀 수 없어요"}
@@ -118,14 +118,14 @@ export function ChallengeManageSheet({
             />
           </span>
         </button>
-        {liveError && <p className="mt-2 text-[11.5px] font-bold text-danger">{liveError}</p>}
+        {liveError && <p className="mt-2 text-[12px] font-bold text-danger">{liveError}</p>}
       </section>
       )}
 
       {cancellable && (
         <section className="mt-3 rounded-card border border-line bg-surface p-4">
           <h3 className="text-sm font-extrabold">챌린지 취소</h3>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[12px] text-muted">
             취소하면 되돌릴 수 없어요. 참가자 모두에게서 사라져요.
           </p>
           <button

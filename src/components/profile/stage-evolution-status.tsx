@@ -1,3 +1,4 @@
+import { ProgressBar } from "@/components/ui/progress-bar";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { getStageGroups } from "@/lib/domain/progression";
@@ -40,7 +41,7 @@ export function StageEvolutionStatusView({ status }: { status: StageGateStatus }
     {m.bigNote && <p data-testid="evo-big-note" className="mt-2 flex items-center gap-1 text-[12px] font-bold text-good">
       <Icon name="flame" size={13} />{m.bigNote}
     </p>}
-    <p className="mt-2 text-[11.5px] text-muted">{m.sub}</p>
+    <p className="mt-2 text-[12px] text-muted">{m.sub}</p>
 
     {m.tiles.length > 0 && <ul className="mt-4 grid grid-cols-2 gap-2.5">
       {m.tiles.map(t => <li key={t.key} data-tone={t.tone} className={`relative min-w-0 rounded-card-sm border p-3 ${TILE[t.tone]}`}>
@@ -59,10 +60,7 @@ export function StageEvolutionStatusView({ status }: { status: StageGateStatus }
           <span className="text-muted">{r.label}</span>
           <span className="font-extrabold">{r.valueText}</span>
         </div>
-        {r.known && <div role="progressbar" aria-label={r.label} aria-valuenow={r.percent} aria-valuemin={0} aria-valuemax={100}
-          className="mt-2 h-2 overflow-hidden rounded-full bg-line">
-          <div className="h-full rounded-full bg-accent-press transition-[width] duration-300 ease-out" style={{ width: `${r.percent}%` }} />
-        </div>}
+        {r.known && <ProgressBar percent={r.percent} label={r.label} className="mt-2" />}
         {r.hint && <p className="mt-1.5 text-[12px] text-warn">{r.hint}</p>}
       </li>)}
     </ul>}
@@ -75,10 +73,7 @@ export function StageEvolutionStatusView({ status }: { status: StageGateStatus }
         </span>
         <span className={m.alternate.met ? "font-extrabold text-good" : "font-bold text-text"}>{m.alternate.valueText}</span>
       </div>
-      <div role="progressbar" aria-label={m.alternate.text} aria-valuenow={m.alternate.percent} aria-valuemin={0} aria-valuemax={100}
-        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-        <div className={`h-full rounded-full ${m.alternate.met ? "bg-good" : "bg-accent-press"}`} style={{ width: `${m.alternate.percent}%` }} />
-      </div>
+      <ProgressBar percent={m.alternate.percent} label={m.alternate.text} size="sm" tone={m.alternate.met ? "good" : "accent"} className="mt-1.5" />
       {m.alternate.note && <p className="mt-1.5">{m.alternate.note}</p>}
     </div>}
     {m.steadyNote && <p className="mt-2 text-[11px] text-muted">꾸준함은 연속 4주 중 3주에서 주 2일 이상 운동하면 1회로 세요.</p>}

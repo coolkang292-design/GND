@@ -44,7 +44,7 @@ function Section({
   return (
     <section className="rounded-card border border-line bg-surface p-4 shadow-card">
       <h2 className="text-sm font-extrabold">{title}</h2>
-      <div className="mt-2 flex flex-col gap-2 text-[12.5px] leading-relaxed text-muted">
+      <div className="mt-2 flex flex-col gap-2 text-[13px] leading-relaxed text-muted">
         {children}
       </div>
     </section>
@@ -55,7 +55,7 @@ function Section({
 function Item({ what, detail }: { what: string; detail: string }) {
   return (
     <li className="flex flex-col">
-      <b className="text-[12.5px] font-bold text-fg">{what}</b>
+      <b className="text-[13px] font-bold text-fg">{what}</b>
       <span>{detail}</span>
     </li>
   );
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
 
         {/* 시범 운영이라는 사실을 맨 위에 둔다. 뒤에 묻으면 안 읽는다. */}
         <section className="rounded-card border border-line bg-surface-2 p-4">
-          <p className="text-[12.5px] leading-relaxed text-muted">
+          <p className="text-[13px] leading-relaxed text-muted">
             <b className="text-fg">GND는 지금 소규모 시범 운영(파일럿) 중입니다.</b>{" "}
             정식 서비스가 아니며, 아래에 적힌 것보다 더 많은 정보를 모으지 않습니다.
             방침이 바뀌면 앱 안에서 알려드립니다.

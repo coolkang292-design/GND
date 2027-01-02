@@ -890,7 +890,7 @@ export function CalendarView({
     try {
       const recordedSets = await getLastRecordedSets(userId, exercise.name);
       if (!recordedSets) {
-        showPlanToast("아직 불러올 직전 기록이 없어요");
+        showPlanToast("직전 기록이 없어요. 오늘이 전설의 1화예요.");
         return;
       }
       updateEditExercise(exercise.key, (target) => ({
@@ -1262,7 +1262,7 @@ export function CalendarView({
   if (loadError) {
     return (
       <p className="pt-10 text-center text-sm text-warn">
-        달력 데이터를 불러오지 못했어요. 다시 시도해 주세요.
+        달력을 들고 오다 놓쳤어요. 다시 시도해 주세요.
       </p>
     );
   }
@@ -1334,14 +1334,14 @@ export function CalendarView({
               {summary.achievementRate === null ? "일정 없음" : "월간 완료율"}
             </p>
             {summary.achievementRate !== null && (
-              <p className="mt-1 text-[10px] text-faint">
+              <p className="mt-1 text-[11px] text-faint">
                 완료 {summary.workoutDayCount} / 전체 {summary.monthlyTargetDayCount}일
               </p>
             )}
           </div>
         </div>
         {summary.achievementRate !== null && (
-          <p className="mt-2 text-center text-[10px] text-faint">
+          <p className="mt-2 text-center text-[11px] text-faint">
             전체 일정 = 완료일 + 미완료 계획일 · 미래 계획 포함
           </p>
         )}
@@ -1353,7 +1353,7 @@ export function CalendarView({
           {WEEKDAYS.map((d) => (
             <div
               key={d}
-              className="pb-0.5 text-center text-[10.5px] font-bold text-faint"
+              className="pb-0.5 text-center text-[11px] font-bold text-faint"
             >
               {d}
             </div>
@@ -1481,7 +1481,7 @@ export function CalendarView({
             </div>
             <div className="flex flex-col gap-2">
               {selectedPlans.length === 0 && selectedSessions.length === 0 && (
-                <p className="text-[12.5px] text-muted">
+                <p className="text-[13px] text-muted">
                   아직 이 날의 계획이 없어요. 종목을 담아 두면 그날 바로 시작할 수
                   있어요.
                 </p>
@@ -1527,12 +1527,12 @@ export function CalendarView({
                       {selectedPlan.programEnrollmentId && (
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
                           {selectedPlan.title && (
-                            <span className="text-[12.5px] font-extrabold">
+                            <span className="text-[13px] font-extrabold">
                               {selectedPlan.title}
                             </span>
                           )}
                           {programSlotLabel(selectedPlan, isLadderPlan(selectedPlan)) && (
-                            <span className="rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-bold text-muted">
+                            <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-muted">
                               {programSlotLabel(
                                 selectedPlan,
                                 isLadderPlan(selectedPlan),
@@ -1542,7 +1542,7 @@ export function CalendarView({
                           {/* `--warn-weak` 토큰은 없다. 배지 하나 때문에 팔레트를
                               늘리지 않고 기존 --warn을 옅게 깐다 */}
                           {planMissed(selectedPlan) && (
-                            <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[10.5px] font-extrabold text-warn">
+                            <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-extrabold text-warn">
                               놓친 운동
                             </span>
                           )}
@@ -1564,7 +1564,7 @@ export function CalendarView({
                         splitIntervalPlan(selectedPlan.exercises).followUps.length > 0 && (
                           <p
                             data-testid="plan-follow-ups"
-                            className="mt-0.5 break-words break-keep text-[12.5px] font-bold text-muted"
+                            className="mt-0.5 break-words break-keep text-[13px] font-bold text-muted"
                           >
                             {`${INTERVAL_COPY.followUpLead}: ${splitIntervalPlan(
                               selectedPlan.exercises,
@@ -1747,7 +1747,7 @@ export function CalendarView({
                             ? s.exerciseNames.join(" · ")
                             : "운동 기록"}
                         </span>
-                        <span className="mt-0.5 block text-[11.5px] text-muted">
+                        <span className="mt-0.5 block text-[12px] text-muted">
                           {durationLabel(s.durationSeconds)} · {meta.glyph}{" "}
                           {meta.label}
                           {s.tabataMinutes && (
@@ -1830,7 +1830,7 @@ export function CalendarView({
                         {detail ? (
                           <SetBreakdown exercises={detail} />
                         ) : (
-                          <p className="text-[12.5px] text-muted">
+                          <p className="text-[13px] text-muted">
                             세트 기록을 불러오는 중…
                           </p>
                         )}

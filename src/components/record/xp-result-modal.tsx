@@ -124,7 +124,7 @@ function EventBody({ event }: { event: XpEvent }) {
           {event.breakdown.map((line) => (
             <li
               key={line.label}
-              className="flex items-center justify-between border-t border-line py-2 text-[12.5px] first:border-t-0"
+              className="flex items-center justify-between border-t border-line py-2 text-[13px] first:border-t-0"
             >
               <span className="text-muted">{line.label}</span>
               <span className="font-extrabold text-accent">+{line.amount}</span>
@@ -184,7 +184,7 @@ function EventBody({ event }: { event: XpEvent }) {
         <p className="mt-3 text-base font-extrabold text-accent">
           {from.stageName} → {to.stageName}
         </p>
-        <p className="mt-1 text-[11.5px] leading-snug text-muted">
+        <p className="mt-1 text-[12px] leading-snug text-muted">
           {STAGE_DESCRIPTIONS[to.stageIndex].desc}
         </p>
       </div>
@@ -201,7 +201,7 @@ function EventBody({ event }: { event: XpEvent }) {
         >
           +{event.amount.toLocaleString()} P
         </p>
-        <p className="mt-1 text-center text-[12.5px] text-muted">
+        <p className="mt-1 text-center text-[13px] text-muted">
           불꽃 {event.streakDays}일 · 배수 ×{event.multiplier}
         </p>
       </div>
@@ -245,7 +245,7 @@ function EventBody({ event }: { event: XpEvent }) {
         {event.rewards.map((r) => (
           <li
             key={r.key}
-            className="border-t border-line py-2 text-[12.5px] font-bold first:border-t-0"
+            className="border-t border-line py-2 text-[13px] font-bold first:border-t-0"
           >
             {r.label}
           </li>

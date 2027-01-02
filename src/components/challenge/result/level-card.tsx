@@ -1,3 +1,4 @@
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { Icon } from "@/components/ui/icon";
 import type { PeriodRewards } from "@/lib/domain/challenge-report";
 
@@ -30,12 +31,7 @@ export function LevelHex({ level, size = 44 }: { level: number; size?: number })
 export function XpBar({ r }: { r: PeriodRewards }) {
   return (
     <>
-      <div className="h-2 overflow-hidden rounded-full bg-surface-3">
-        <div
-          className="h-full rounded-full bg-accent-fill"
-          style={{ width: `${Math.min(100, Math.max(0, r.percentAtEnd))}%` }}
-        />
-      </div>
+      <ProgressBar percent={Math.min(100, Math.max(0, r.percentAtEnd))} label="다음 레벨까지 진행률" />
       <p className="mt-1 text-right font-mono text-[11px] text-muted">
         <b className="text-text">{r.totalXpAtEnd.toLocaleString()}</b>
         {r.nextLevelXp !== null && ` / ${r.nextLevelXp.toLocaleString()} XP`}
@@ -54,7 +50,7 @@ export function LevelCard({ r, onOpen }: { r: PeriodRewards; onOpen?: () => void
     <>
       <LevelHex level={r.levelAtEnd} />
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] font-extrabold">
+        <p className="text-[14px] font-extrabold">
           {r.stageNameAtEnd} Lv.{r.levelAtEnd}
           {gained > 0 && <span className="ml-1.5 text-accent">+{gained} 레벨 업!</span>}
         </p>

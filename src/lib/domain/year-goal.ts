@@ -134,12 +134,12 @@ export function daysAhead(goal: YearGoal, record: YearRecord, now: Date): number
 /** 카드의 한 줄. 밀렸다고 혼내지 않고 할 만큼만 말한다 */
 export function paceLine(goal: YearGoal, record: YearRecord, now: Date): string {
   if (goal.workoutDays === null) return "";
-  if (record.length >= goal.workoutDays) return "올해 운동 일수, 다 채웠다";
-  if (record.length === 0) return "첫날만 찍으면 시작이다";
+  if (record.length >= goal.workoutDays) return "올해 운동 일수, 다 채웠어요";
+  if (record.length === 0) return "첫날만 찍으면 시작이에요";
   const ahead = daysAhead(goal, record, now);
-  if (ahead > 0) return `계획보다 ${ahead}일 앞서 있다`;
-  if (ahead === 0) return "계획대로 가는 중";
-  return `${-ahead}일만 더 하면 계획대로다`;
+  if (ahead > 0) return `계획보다 ${ahead}일 앞서 있어요. 미래에서 오셨나요?`;
+  if (ahead === 0) return "계획대로 가는 중이에요";
+  return `${-ahead}일만 더 하면 계획대로예요`;
 }
 
 /** 12.34 → "12.3", 300 → "300" */

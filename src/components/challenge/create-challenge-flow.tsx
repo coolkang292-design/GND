@@ -414,7 +414,7 @@ export function CreateChallengeFlow({
                 type="button"
                 onClick={friendsFirst ? () => onSetGoal(ch.id) : () => void doShare()}
                 disabled={!friendsFirst && shareBusy}
-                className="mt-2 h-10 w-full text-[13.5px] font-bold text-accent disabled:opacity-50"
+                className="mt-2 h-10 w-full text-[14px] font-bold text-accent disabled:opacity-50"
               >
                 {friendsFirst ? "내 목표 정하기 ›" : `${shareButtonLabel} ›`}
               </button>
@@ -454,50 +454,50 @@ export function CreateChallengeFlow({
 
         {created.invited.length > 0 && (
           <p
-            className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[12.5px] font-bold text-good"
+            className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[13px] font-bold text-good"
             data-testid="create-invited"
           >
             ✓ {created.invited.length}명에게 초대를 보냈어요 · {inviteeNames(created.invited)}
-            <span className="mt-0.5 block text-[11.5px] font-medium">수락하면 내 챌린지에 함께 보여요</span>
+            <span className="mt-0.5 block text-[12px] font-medium">수락하면 내 챌린지에 함께 보여요</span>
           </p>
         )}
         {created.inviteFailed.length > 0 && (
           <div
             role="alert"
-            className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-warn"
+            className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[13px] font-bold text-warn"
             data-testid="create-invite-failed"
           >
             {created.inviteFailed.length}명에게는 초대를 보내지 못했어요
-            <ul className="mt-1 text-[11.5px] font-medium">
+            <ul className="mt-1 text-[12px] font-medium">
               {created.inviteFailed.map((f) => (
                 <li key={f.nickname}>
                   {f.nickname} — {f.reason}
                 </li>
               ))}
             </ul>
-            <span className="mt-1 block text-[11.5px] font-medium text-muted">
+            <span className="mt-1 block text-[12px] font-medium text-muted">
               아래 친구 초대하기(링크)나 상세 화면의 관리(⋯)에서 다시 부를 수 있어요.
             </span>
           </div>
         )}
         {created.recruit === "open" && (
-          <p className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[12.5px] font-bold text-good">
+          <p className="mt-4 rounded-card-sm border border-good/40 bg-good-weak px-3 py-2 text-center text-[13px] font-bold text-good">
             ✓ 모집 시작됨 · 피드와 둘러보기에 올라갔어요
           </p>
         )}
         {created.recruit === "blocked" && (
-          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-warn">
+          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[13px] font-bold text-warn">
             이미 공개 모집 중인 챌린지가 있어서 이 챌린지는 비공개로 만들었어요.
             상세 화면의 관리(⋯)에서 바꿀 수 있어요.
           </p>
         )}
         {created.imageFailed && (
-          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-warn">
+          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[13px] font-bold text-warn">
             사진은 저장하지 못했어요. 상세 화면의 관리(⋯)에서 다시 넣을 수 있어요.
           </p>
         )}
         {created.recruit === "failed" && (
-          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[12.5px] font-bold text-warn">
+          <p role="alert" className="mt-4 rounded-card-sm border border-warn/40 bg-surface-2 px-3 py-2 text-[13px] font-bold text-warn">
             공개 모집을 켜지 못했어요. 상세 화면의 관리(⋯)에서 다시 켤 수 있어요.
           </p>
         )}
@@ -547,7 +547,7 @@ export function CreateChallengeFlow({
       footer={
         <>
           {notice && (
-            <p role="alert" className="mb-2 text-center text-[12.5px] font-bold text-warn">
+            <p role="alert" className="mb-2 text-center text-[13px] font-bold text-warn">
               {notice}
             </p>
           )}
@@ -580,7 +580,7 @@ export function CreateChallengeFlow({
         ) : (
           <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted">
             <Icon name="camera" size={26} className="text-accent" />
-            <span className="text-[12.5px] font-bold">챌린지 사진 넣기</span>
+            <span className="text-[13px] font-bold">챌린지 사진 넣기</span>
             <span className="text-[11px] text-faint">목록과 상세에 이 사진이 보여요 · 선택</span>
           </span>
         )}
@@ -590,7 +590,7 @@ export function CreateChallengeFlow({
           </span>
         )}
         {imageBusy && !image && (
-          <span className="absolute inset-0 grid place-items-center bg-black/50 text-[12.5px] font-bold text-white">
+          <span className="absolute inset-0 grid place-items-center bg-black/50 text-[13px] font-bold text-white">
             올리는 중…
           </span>
         )}
@@ -600,7 +600,7 @@ export function CreateChallengeFlow({
           type="button"
           onClick={() => setImage(null)}
           disabled={imageBusy}
-          className="mt-1 text-[11.5px] font-bold text-faint underline disabled:opacity-50"
+          className="mt-1 text-[12px] font-bold text-faint underline disabled:opacity-50"
         >
           사진 빼기
         </button>
@@ -657,7 +657,7 @@ export function CreateChallengeFlow({
         })}
       </div>
 
-      <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2 text-[12.5px]">
+      <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2 text-[13px]">
         <div className="flex items-center justify-between gap-2">
           <span className="font-bold">
             {formatMonthDay(period.startDate)} ~ {formatMonthDay(period.endDate)}
@@ -672,7 +672,7 @@ export function CreateChallengeFlow({
             시작일 바꾸기
           </button>
         </div>
-        <p className="mt-0.5 text-[11.5px] text-muted">
+        <p className="mt-0.5 text-[12px] text-muted">
           {isTogether ? "시작한 뒤에도 끝나는 날까지 링크로 들어올 수 있어요" : "시작 전까지 사람을 모으고 각자 목표를 정해요"}
         </p>
         {showStart && (
@@ -690,7 +690,7 @@ export function CreateChallengeFlow({
                       setCustomDates(null);
                       setStartOffset(d);
                     }}
-                    className={`h-9 flex-1 rounded-full border text-[12.5px] font-bold ${
+                    className={`h-9 flex-1 rounded-full border text-[13px] font-bold ${
                       on ? "border-accent bg-accent/15 text-accent" : "border-line bg-surface"
                     }`}
                   >
@@ -767,7 +767,7 @@ export function CreateChallengeFlow({
                 />
               )}
               <span className="text-[16px] font-black italic">{s.title}</span>
-              <span className="text-[11.5px] leading-snug break-keep text-muted">{s.sub}</span>
+              <span className="text-[12px] leading-snug break-keep text-muted">{s.sub}</span>
             </button>
           );
         })}
@@ -782,7 +782,7 @@ export function CreateChallengeFlow({
             <Icon name="target" size={16} />
             모을 거리 설정하기
           </button>
-          <p className="mt-1.5 text-[11.5px] break-keep text-muted">
+          <p className="mt-1.5 text-[12px] break-keep text-muted">
             안 정해도 돼요. 그러면 다 같이 모은 거리만 보여요. 만든 뒤에는 바꿀 수 없어요.
           </p>
         </div>
@@ -790,7 +790,7 @@ export function CreateChallengeFlow({
       {isTogether && goalOn && (
         <div className="mt-2 rounded-card-sm bg-surface-2 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="challenge-goal-km" className="text-[12.5px] font-bold">
+            <label htmlFor="challenge-goal-km" className="text-[13px] font-bold">
               다 같이 모을 거리
             </label>
             <button
@@ -811,7 +811,7 @@ export function CreateChallengeFlow({
             />
             <span className="text-[14px] font-bold">km</span>
           </div>
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <p className="mt-1.5 text-[12px] text-muted">
             5명이 20km씩이면 100km예요. 싸이클은 거리에 넣지 않아요. 만든 뒤에는 바꿀 수 없어요.
           </p>
         </div>
@@ -821,7 +821,7 @@ export function CreateChallengeFlow({
         <>
           <p className="mt-4 flex items-center gap-1.5 text-[13px] font-bold text-muted">
             어떻게 겨룰까요?
-            <span className="rounded-full bg-accent/15 px-1.5 py-px text-[10.5px] font-extrabold text-accent">
+            <span className="rounded-full bg-accent/15 px-1.5 py-px text-[11px] font-extrabold text-accent">
               베타
             </span>
           </p>
@@ -840,8 +840,8 @@ export function CreateChallengeFlow({
                   }`}
                 >
                   <Icon name={m.icon} size={22} className={on ? "text-accent" : "text-muted"} />
-                  <span className="text-[14.5px] font-extrabold">{m.title}</span>
-                  <span className="text-[11.5px] leading-snug text-muted">{m.sub}</span>
+                  <span className="text-[15px] font-extrabold">{m.title}</span>
+                  <span className="text-[12px] leading-snug text-muted">{m.sub}</span>
                 </button>
               );
             })}
@@ -870,7 +870,7 @@ export function CreateChallengeFlow({
             >
               <Icon name={a.icon} size={24} className={on ? "text-accent" : "text-muted"} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[14.5px] font-extrabold">{a.title}</span>
+                <span className="block text-[15px] font-extrabold">{a.title}</span>
                 <span className="block text-[12px] text-muted">{a.sub}</span>
               </span>
               <span
@@ -887,7 +887,7 @@ export function CreateChallengeFlow({
       </div>
       {/* 2026-12-02 — 공개 모집은 크루 밖 둘러보기에 노출된다(0085). 고를 때 말한다 */}
       {isTeam && (
-        <p className="mt-2 text-[11.5px] text-muted">
+        <p className="mt-2 text-[12px] text-muted">
           단체전은 공개 모집 없이 초대 링크로만 모여요 — 정원이 {TEAM_SIZE * 2}명이라서예요.
         </p>
       )}
@@ -909,7 +909,7 @@ export function CreateChallengeFlow({
       >
         <Icon name="ranking" size={24} className={liveRanking ? "text-accent" : "text-muted"} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[14.5px] font-extrabold">실시간 랭킹 공개</span>
+          <span className="block text-[15px] font-extrabold">실시간 랭킹 공개</span>
           <span className="block text-[12px] text-muted">
             {liveRanking
               ? "진행 중에도 종합점수 TOP 3와 내 순위가 보여요"

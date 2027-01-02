@@ -51,9 +51,9 @@ export function MetricSelector({
             } ${on ? "border-accent bg-accent-weak text-accent" : "border-line bg-surface text-muted"}`}
           >
             <Icon name={ICON[it.key]} size={19} />
-            <span className="w-full truncate text-center text-[11.5px] font-extrabold">{it.label}</span>
+            <span className="w-full truncate text-center text-[12px] font-extrabold">{it.label}</span>
             {it.key === "minutes" && !minutesAvailable && (
-              <span className="text-[9.5px] font-bold text-faint">준비 중</span>
+              <span className="text-[11px] font-bold text-faint">준비 중</span>
             )}
           </button>
         );

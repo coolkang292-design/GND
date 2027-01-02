@@ -15,7 +15,7 @@ import type { BadgeMetricKey } from "@/lib/domain/badges";
 //    밀린다. `dayKey`로 KST 날짜를 먼저 정하고 넘긴다.
 import { formatMonthDay } from "@/lib/domain/challenge-time";
 import { dayKey } from "@/lib/domain/time";
-import { ProgressBar } from "./progress-bar";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { RarityPill } from "./rarity-pill";
 import { badgeImageSrc } from "@/lib/domain/badge-art";
 
@@ -55,9 +55,9 @@ function AchievementRow({ a }: { a: Achievement }) {
       </div>
 
       <div className="mt-2.5">
-        <ProgressBar progress={a.progress} state={state} />
+        <ProgressBar percent={a.progress * 100} label={a.title} tone={state === "locked" ? "idle" : "accent"} />
         <div className="mt-1.5 flex items-baseline justify-between">
-          <span className="text-[11.5px] font-bold">
+          <span className="text-[12px] font-bold">
             {cur.amount} / {tgt.amount}{tgt.unit}
           </span>
           {a.unlocked ? (
@@ -111,13 +111,13 @@ export function BadgeSheet({
 
         <div className="flex items-baseline justify-between">
           <h3 id="badge-sheet-title" className="text-lg font-extrabold">업적</h3>
-          <p className="text-[12.5px] font-bold">
+          <p className="text-[13px] font-bold">
             {overall.done} / {overall.total}
             <span className="ml-1.5 text-muted">{overall.pct}%</span>
           </p>
         </div>
         <div className="mt-2">
-          <ProgressBar progress={overall.total ? overall.done / overall.total : 0} state="active" />
+          <ProgressBar percent={overall.total ? (overall.done / overall.total) * 100 : 0} label="모은 배지" />
         </div>
 
         {cats.map((c) => {
@@ -125,7 +125,7 @@ export function BadgeSheet({
           return (
             <section key={c.metricKey} className="mt-5">
               <div className="flex items-baseline justify-between">
-                <h4 className="text-[12.5px] font-extrabold">{METRIC_LABEL[c.metricKey]}</h4>
+                <h4 className="text-[13px] font-extrabold">{METRIC_LABEL[c.metricKey]}</h4>
                 <p className="text-[11px] text-muted">{c.done} / {c.total} · {c.pct}%</p>
               </div>
               <ul className="mt-2 flex flex-col gap-2">

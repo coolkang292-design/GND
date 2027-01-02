@@ -211,7 +211,7 @@ export function LaunchMotivationSplash() {
                 {line}
               </span>
             ))}
-            <span className="mt-5 block text-[16.5px] leading-[1.55] font-medium text-text/90">
+            <span className="mt-5 block text-[17px] leading-[1.55] font-medium text-text/90">
               {COPY.subcopy.map((line) => (
                 <span key={line} className="block">
                   {line}

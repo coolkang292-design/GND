@@ -53,7 +53,7 @@ export function ExerciseEntryHub({
               className="absolute inset-0 bg-gradient-to-r from-bg via-bg/90 to-bg/10"
             />
             <span className="relative z-10 flex min-w-0 max-w-[68%] flex-1 flex-col items-start">
-              <span className="rounded-full border border-accent/55 bg-bg/75 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-accent backdrop-blur-sm">
+              <span className="rounded-full border border-accent/55 bg-bg/75 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-accent backdrop-blur-sm">
                 GND 추천
               </span>
               <span className="mt-4 block text-lg font-black leading-6 text-text">

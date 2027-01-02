@@ -54,7 +54,7 @@ export function CreatorChallengeCard({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 text-[11px] text-muted">
           <span
-            className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-extrabold ${
+            className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold ${
               live ? "bg-accent text-accent-ink" : "bg-surface-3 text-muted"
             }`}
           >
@@ -95,7 +95,7 @@ export function KpiCard({
   return (
     <div className={`${card} flex min-w-0 flex-col gap-1 p-2.5`}>
       <Icon name={icon} size={20} className={tone === "warn" ? "text-gold" : "text-accent"} />
-      <p className="mt-1 truncate text-[11.5px] font-bold text-muted">{label}</p>
+      <p className="mt-1 truncate text-[12px] font-bold text-muted">{label}</p>
       <p className="text-[20px] font-black leading-tight tabular-nums">
         {value ?? "–"}
         {value !== null && value !== "–" && unit && <span className="ml-0.5 text-[13px] font-extrabold">{unit}</span>}
@@ -128,7 +128,7 @@ export function SectionTitle({
         {title}
       </h2>
       {moreHref && (
-        <Link href={moreHref} className="flex min-h-9 items-center text-[12.5px] font-bold text-muted">
+        <Link href={moreHref} className="flex min-h-9 items-center text-[13px] font-bold text-muted">
           {moreLabel}
         </Link>
       )}

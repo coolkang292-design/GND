@@ -180,7 +180,7 @@ describe("ChallengeSummaryCard — 진행률·종합점수", () => {
     renderCard([challengeOf()], SCORE);
     expect(screen.getByText("40%")).toBeTruthy();
     expect(screen.queryByText("10.7")).toBeNull();
-    expect(screen.getByText("종료일 공개")).toBeTruthy();
+    expect(screen.getByText(/종합점수는 마지막 날 공개/)).toBeTruthy();
   });
 
   it("무엇을 센 숫자인지 글자로 적는다", () => {
@@ -304,7 +304,7 @@ describe("함께 모으는 방 (0169)", () => {
   it("목표 진행률·점수 대신 며칠째인지와 달리러 가기를 보여 준다", () => {
     renderCard([challengeOf({ goal_style: "together" })], SCORE);
     expect(screen.getByText("달리러 가기")).toBeTruthy();
-    expect(screen.getByText(/DAY 13 \/ 28/)).toBeTruthy();
+    expect(document.body.textContent).toMatch(/DAY 13 \/ 28/);
     expect(document.body.textContent).not.toMatch(/목표 진행률|종합점수|연속 시 성과 공개|40%/);
     cleanup();
     renderCard([challengeOf()], SCORE);

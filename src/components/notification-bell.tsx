@@ -70,7 +70,7 @@ export function NotificationBell() {
         {/* 이모지 🔔 → SVG 벨 (2026-10-05 기획안 17-A). 이름은 위 aria-label이 말한다 */}
         <Icon name="bell" size={24} />
         {unread > 0 && (
-          <span className="absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-extrabold text-accent-ink">
+          <span className="absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-extrabold text-accent-ink">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -94,7 +94,7 @@ export function NotificationBell() {
                 </p>
               ) : rows.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted">
-                  아직 알림이 없어요
+                  알림이 조용해요. 다들 운동 중인가 봐요.
                 </p>
               ) : (
                 rows.map((n) => (

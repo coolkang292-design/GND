@@ -1,3 +1,4 @@
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { isTogetherChallenge } from "@/lib/domain/challenge-donation";
 import Image from "next/image";
 import Link from "next/link";
@@ -92,7 +93,7 @@ export function ChallengeSummaryCard({
 
   return (
     /* 2026-10-05 Performance Social — 시안의 `ACTIVE CHALLENGE` 카드.
-       왼쪽은 사진 위 챌린지 이름·진행 바, 오른쪽은 **내** 진행률·종합점수.
+       이름·D-day, **내** 진행률과 막대, 종합점수 안내가 위에서 아래로 놓인다.
 
        ⚠️⚠️ **진행 중에는 순위를 그리지 않는다** (사용자 확정 2026-10-05 "진행 중
        챌린지는 내 목표·활동을 표시하고, TOP 3는 종료 후"). 시안의 `#3 · 12명 중 ·
@@ -108,74 +109,64 @@ export function ChallengeSummaryCard({
         </h3>
         <Link
           href={href}
-          className="flex min-h-[32px] flex-none items-center gap-0.5 text-[12px] font-bold text-muted"
+          className="tap-44 flex min-h-[32px] flex-none items-center gap-0.5 text-[12px] font-bold text-muted"
         >
           {others > 0 ? `외 ${others}개 · 전체 보기` : "전체 보기"}
           <Icon name="chevron" size={14} />
         </Link>
       </div>
 
+      {/* 한 칸으로 합쳤다 (2027-01-02) — 오른쪽 118px 칸에서 "종합점수 / 종료일 공개"가 두 줄로
+          깨졌고, 밝은 화면은 사진이 빠져 왼쪽 가운데가 비어 보였다. */}
       <Link
         href={href}
-        className="mt-2.5 grid grid-cols-[1fr_118px] overflow-hidden rounded-card border border-line-strong bg-surface shadow-card"
+        className="relative mt-2.5 block overflow-hidden rounded-card border border-line-strong bg-surface p-4 shadow-card"
       >
-        <div className="relative min-h-[132px] overflow-hidden">
-          <Image
-            src="/gnd/photos/challenge-860.webp"
-            alt=""
-            fill
-            sizes="280px"
-            className="photo-deco object-cover object-right"
-          />
-          <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/75 to-surface/20" />
-          <div className="relative flex h-full flex-col justify-between p-3.5">
-            <div>
-              <p className="line-clamp-2 text-[20px] font-black italic leading-tight tracking-tight">
-                {challenge.name}
-              </p>
-              <div className="mt-2 h-1.5 w-[82%] overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-            <div className="mt-2 flex items-center gap-3 text-[11px] text-muted">
-              <span className="flex flex-none items-center gap-1 font-bold text-text">
-                <Icon name="calendar" size={13} className="text-muted" />
-                {dday < 0 ? "종료" : `D-${dday}`}
+        <Image
+          src="/gnd/photos/challenge-860.webp"
+          alt=""
+          fill
+          sizes="430px"
+          className="photo-deco object-cover object-right"
+        />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/90 to-surface/65" />
+        <div className="relative">
+          <div className="flex items-start justify-between gap-3">
+            <p className="line-clamp-2 min-w-0 text-[20px] font-black italic leading-tight tracking-tight">
+              {challenge.name}
+            </p>
+            <span className="flex flex-none items-center gap-1 pt-1 text-[13px] font-extrabold">
+              <Icon name="calendar" size={15} className="text-muted" />
+              {dday < 0 ? "종료" : `D-${dday}`}
+            </span>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between gap-2">
+            <span className="text-[13px] text-muted">{together ? "지난 날짜" : "내 목표 진행률"}</span>
+            {together ? (
+              <span className="text-[13px] font-bold text-muted tabular-nums">
+                DAY <b className="text-[20px] font-black text-text">{progress.day}</b> / {progress.total}
               </span>
-            </div>
+            ) : (
+              <b className="font-mono text-[26px] font-black leading-none">
+                {score ? `${Math.round(score.achievement)}%` : "—"}
+              </b>
+            )}
           </div>
+          <ProgressBar percent={pct} label={together ? "지난 날짜" : "목표 진행률"} className="mt-2" />
+          {together ? (
+            <p className="mt-3 flex items-center gap-1.5 text-[13px] font-extrabold text-accent">
+              <Icon name="shoe" size={18} />
+              달리러 가기
+              <Icon name="chevron" size={14} />
+            </p>
+          ) : (
+            /* 진행 중 종합 점수는 내 것도 종료일 공개 (사용자 결정 2026-10-08) */
+            <p className="mt-3 flex items-center gap-1.5 text-[13px] text-muted">
+              <Icon name="lock" size={15} className="flex-none" />
+              종합점수는 마지막 날 공개. 스포일러 금지!
+            </p>
+          )}
         </div>
-
-        {together ? (
-          <div className="flex flex-col items-center justify-center gap-1.5 border-l border-line bg-surface-2 px-3 py-3 text-center">
-            <Icon name="shoe" size={24} className="text-accent" />
-            <p className="text-[13.5px] font-extrabold text-accent">달리러 가기</p>
-            <p className="text-[11px] text-muted tabular-nums">
-              DAY {progress.day} / {progress.total}
-            </p>
-          </div>
-        ) : (
-        <div className="flex flex-col justify-between border-l border-line bg-surface-2 px-3 py-3">
-          <div>
-            <p className="flex items-center gap-1 text-[11px] font-extrabold text-accent">
-              <Icon name="target" size={14} />
-              MY
-            </p>
-            <p className="mt-1 text-[11px] text-muted">목표 진행률</p>
-            <p className="font-mono text-[26px] font-black leading-none text-accent">
-              {score ? `${Math.round(score.achievement)}%` : "—"}
-            </p>
-          </div>
-          <p className="mt-2 flex items-baseline justify-between gap-1 border-t border-line pt-2 text-[11px] text-muted">
-            종합점수
-            {/* 진행 중 종합 점수는 내 것도 종료일 공개 (사용자 결정 2026-10-08) */}
-            <b className="flex items-center gap-0.5 text-[11px] font-extrabold text-muted">
-              <Icon name="lock" size={12} />
-              종료일 공개
-            </b>
-          </p>
-        </div>
-        )}
       </Link>
     </section>
   );

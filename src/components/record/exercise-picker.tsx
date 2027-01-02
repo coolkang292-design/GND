@@ -554,7 +554,7 @@ function PickerSheet({
                 탭이 넷이라 '운동 직접 고르기'는 375px에서 옆 칸을 덮었다 — 줄 전체가 운동 고르기라 '직접 고르기'로 줄인다. */}
             {([['search', '직접 고르기'], ['recommend', '운동 추천'], ...(routinesEnabled ? [['routine', '내 루틴']] : []), ...(!replaceMode ? [['past', '지난 운동']] : [])] as const).map(([key, label]) => key === 'recommend' ? (
               <details key={key} className="relative min-w-0 flex-1">
-                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center whitespace-nowrap rounded-card-sm px-1 text-xs font-bold text-muted [&::-webkit-details-marker]:hidden">{label}<span aria-hidden className="ml-0.5 text-[9px]">▾</span></summary>
+                <summary className="flex min-h-10 cursor-pointer list-none items-center justify-center whitespace-nowrap rounded-card-sm px-1 text-xs font-bold text-muted [&::-webkit-details-marker]:hidden">{label}<span aria-hidden className="ml-0.5 text-[11px]">▾</span></summary>
                 <div className="absolute left-0 top-full z-30 mt-1 w-44 rounded-card border border-line bg-surface p-2 shadow-card">
                   <button type="button" onClick={() => openRecommendation("situation")} className="min-h-11 w-full rounded-card-sm px-3 text-left text-sm font-bold">상황별 추천</button>
                   <button type="button" onClick={() => openRecommendation("part")} className="min-h-11 w-full rounded-card-sm px-3 text-left text-sm font-bold">부위별 추천</button>
@@ -683,7 +683,7 @@ function PickerSheet({
                     <span className="block text-sm font-bold">
                       {e.name}
                       {e.is_custom && (
-                        <span className="ml-1.5 rounded bg-accent-weak px-1.5 py-0.5 text-[10px] font-bold text-accent">
+                        <span className="ml-1.5 rounded bg-accent-weak px-1.5 py-0.5 text-[11px] font-bold text-accent">
                           직접
                         </span>
                       )}
@@ -693,7 +693,7 @@ function PickerSheet({
                       {/* 유형은 회색 본문에 묻히면 안 된다 — 웨이트/맨몸을
                           잘못 고르면 챌린지 실적이 통째로 다른 칸에 쌓인다 */}
                       <span
-                        className={`rounded px-1 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1 py-0.5 text-[11px] font-bold ${
                           e.exercise_type === "bodyweight"
                             ? "bg-good/15 text-good"
                             : "bg-surface-2 text-muted"
@@ -704,7 +704,7 @@ function PickerSheet({
                       {/* 고르는 자리에서 말해 준다 — 신고 0783ca35는 100회를
                           기록하고 나서야 안 잡힌다는 걸 알았다 */}
                       {missesChallenge(e.exercise_type) && (
-                        <span className="ml-1 rounded bg-warn/15 px-1 py-0.5 text-[10px] font-bold text-warn">
+                        <span className="ml-1 rounded bg-warn/15 px-1 py-0.5 text-[11px] font-bold text-warn">
                           챌린지 미반영
                         </span>
                       )}
@@ -843,7 +843,7 @@ function PickerSheet({
                   >
                     <p className="text-sm font-extrabold">{preset.name}</p>
                     <p className="mt-0.5 text-[11px] text-faint">{preset.sub}</p>
-                    <p className="mt-2 text-[12.5px] font-bold text-text">
+                    <p className="mt-2 text-[13px] font-bold text-text">
                       {preset.summary}
                     </p>
                     {/* 앱이 매일 자동으로 올려 주지 않는다는 사실을 여기서 밝힌다 —
@@ -913,7 +913,7 @@ function PickerSheet({
                         {intervalMinutes ? (
                           <span
                             data-testid="past-interval-badge"
-                            className="ml-2 rounded-full bg-accent-weak px-2 py-0.5 text-[10px] font-extrabold text-accent"
+                            className="ml-2 rounded-full bg-accent-weak px-2 py-0.5 text-[11px] font-extrabold text-accent"
                           >
                             🔥 인터벌 {intervalMinutes}분
                           </span>

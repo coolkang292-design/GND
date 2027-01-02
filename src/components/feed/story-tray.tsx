@@ -70,7 +70,7 @@ export function StoryTray({
                   <span className="w-full truncate text-center text-[11px] font-bold">
                     {isMine ? "나" : s.nickname}
                   </span>
-                  <span className="text-[10px] font-bold text-accent">
+                  <span className="text-[11px] font-bold text-accent">
                     {minutesSince(s.startedAt)}분째
                   </span>
                 </button>
@@ -151,7 +151,7 @@ export function StoryCheerSheet({
           {/* 내 운동에는 응원 버튼이 없다 — 카드와 같은 규칙이다. 대신 자리를
               비워 두면 "왜 아무것도 없지?"가 되므로 이유를 적는다. */}
           {isMine ? (
-            <p className="mt-3 text-[12.5px] text-muted">
+            <p className="mt-3 text-[13px] text-muted">
               지금 운동 중이에요. 땀짝이 응원을 보낼 수 있어요.
             </p>
           ) : (

@@ -599,6 +599,6 @@ describe("pokeErrorMessage — 서버만 아는 실패를 문구로 옮긴다", 
   });
 
   it("모르는 오류는 뭉뚱그린다", () => {
-    expect(pokeErrorMessage(new Error("boom"))).toBe("찌르기를 보내지 못했어요");
+    expect(pokeErrorMessage(new Error("boom"))).toBe("콕 찌르려다 허공을 찔렀어요. 다시 눌러 주세요.");
   });
 });

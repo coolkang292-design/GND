@@ -38,7 +38,7 @@ export function MetricDailyChart({
           style={{ left: `${left}%` }}
         >
           <p className="text-muted">{formatShortDay(picked.dayKey)}</p>
-          <p className="font-mono text-[12.5px] font-extrabold">{formatMetric(metric, picked.value)}</p>
+          <p className="font-mono text-[13px] font-extrabold">{formatMetric(metric, picked.value)}</p>
         </div>
       )}
       <svg viewBox={`0 0 300 ${H + 16}`} className="w-full" role="img" aria-label="내 진행 현황">

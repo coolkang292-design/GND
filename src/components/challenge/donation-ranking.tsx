@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { useState } from "react";
 import { UserAvatar } from "@/components/user-avatar";
 import { Icon } from "@/components/ui/icon";
@@ -56,7 +57,7 @@ export function DonationRankingCard({
       )}
 
       {entries.length === 0 ? (
-        <p className="mt-3 text-[12.5px] text-muted">
+        <p className="mt-3 text-[13px] text-muted">
           {ended ? "보탠 거리가 없어요." : "첫 거리를 보탤 사람을 기다리고 있어요."}
         </p>
       ) : (
@@ -84,20 +85,15 @@ export function DonationRankingCard({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-[13.5px] font-bold">
+                      <span className="min-w-0 truncate text-[14px] font-bold">
                         {p?.nickname ?? "참가자"}
                         {mine && <span className="ml-1 text-muted">(나)</span>}
                       </span>
-                      <span className="shrink-0 text-[13.5px] font-black text-accent tabular-nums">
+                      <span className="shrink-0 text-[14px] font-black text-accent tabular-nums">
                         {e.won !== null ? formatWon(e.won) : `${formatKm(e.km)}km`}
                       </span>
                     </span>
-                    <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3">
-                      <span
-                        className="block h-full rounded-full bg-accent-fill"
-                        style={{ width: `${Math.min(100, e.sharePct)}%` }}
-                      />
-                    </span>
+                    <ProgressBar percent={Math.min(100, e.sharePct)} label="전체 거리 중 비중" size="sm" className="mt-1" />
                     <span className="mt-1 block text-[11px] text-muted tabular-nums">
                       달린 날 {e.runDays}일 · {e.won !== null && `${formatKm(e.km)}km · `}전체의{" "}
                       {formatKm(e.sharePct)}%
@@ -115,13 +111,13 @@ export function DonationRankingCard({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="mt-2 h-10 w-full rounded-card-sm border border-line-strong text-[12.5px] font-bold"
+          className="mt-2 h-10 w-full rounded-card-sm border border-line-strong text-[13px] font-bold"
         >
           {open ? "접기" : `${entries.length}명 모두 보기`}
         </button>
       )}
       {idleCount > 0 && (
-        <p className="mt-2 text-[11.5px] text-muted">
+        <p className="mt-2 text-[12px] text-muted">
           {ended ? `거리를 보태지 않은 사람 ${idleCount}명` : `아직 시작 전 ${idleCount}명`}
         </p>
       )}

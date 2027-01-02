@@ -202,7 +202,7 @@ export function RecommendedPicker({
       <h3 className="flex-none text-[22px] font-extrabold tracking-tight">
         {byPart ? "부위별 추천" : "상황별 추천"}
       </h3></>}
-      <p className="mt-1 flex-none text-[12.5px] leading-4 text-muted">
+      <p className="mt-1 flex-none text-[13px] leading-4 text-muted">
         운동 이름을 몰라도 괜찮아요.
         <br />
         {byPart ? "운동할 부위를" : "오늘 상황을"} 먼저 골라보세요
@@ -287,12 +287,12 @@ export function RecommendedPicker({
                   >
                     {choice.label}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10.5px] text-muted">
+                  <span className="mt-0.5 block truncate text-[11px] text-muted">
                     {choice.sub}
                   </span>
                 </span>
                 {isActive && (
-                  <span className="absolute top-1.5 right-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent text-[10px] font-bold text-accent-ink">
+                  <span className="absolute top-1.5 right-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-ink">
                     ✓
                   </span>
                 )}
@@ -361,10 +361,10 @@ export function RecommendedPicker({
                   <span className="block text-sm font-extrabold">
                     {item.name}
                   </span>
-                  <span className="mt-1 inline-block rounded bg-surface px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                  <span className="mt-1 inline-block rounded bg-surface px-1.5 py-0.5 text-[11px] font-bold text-muted">
                     {item.body_part}
                   </span>
-                  <span className="mt-1 block text-[11.5px] leading-4 text-muted">
+                  <span className="mt-1 block text-[12px] leading-4 text-muted">
                     {note}
                   </span>
                 </span>
@@ -398,7 +398,7 @@ export function RecommendedPicker({
           <UiIcon name="hub-search" size={22} />
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-bold">운동 이름 검색</span>
-            <span className="mt-0.5 block text-[10.5px] text-muted">
+            <span className="mt-0.5 block text-[11px] text-muted">
               추천 운동 없으면 검색해서 직접 찾을 수 있어요
             </span>
           </span>

@@ -105,7 +105,7 @@ export function CrewCalendarMonthView({
 
         <div className="grid grid-cols-7 gap-1">
           {WEEKDAYS.map((weekday) => (
-            <span key={weekday} className="pb-1 text-center text-[10px] font-bold text-faint">
+            <span key={weekday} className="pb-1 text-center text-[11px] font-bold text-faint">
               {weekday}
             </span>
           ))}
@@ -117,7 +117,7 @@ export function CrewCalendarMonthView({
             const key = dateKey(view.year, view.month, day);
             const stamp = stamps.get(key);
             const isSelected = selected === key;
-            const style = `relative flex aspect-square min-w-0 flex-col items-center justify-start overflow-hidden rounded-[9px] border pt-1 text-[10px] ${
+            const style = `relative flex aspect-square min-w-0 flex-col items-center justify-start overflow-hidden rounded-[9px] border pt-1 text-[11px] ${
               isSelected
                 ? "border-2 border-accent bg-accent/10"
                 : "border-line bg-surface-2"
@@ -157,7 +157,7 @@ export function CrewCalendarMonthView({
           </div>
         )}
         {data.workoutDays === 0 && (
-          <p className="mt-3 text-center text-[11.5px] text-muted">
+          <p className="mt-3 text-center text-[12px] text-muted">
             {labels?.empty ?? (includePrivate ? "이 달에 완료한 운동이 없어요" : "이 달에 땀짝에게 공개된 완료 운동이 없어요")}
           </p>
         )}
@@ -166,7 +166,7 @@ export function CrewCalendarMonthView({
           <span>{labels?.legend ?? (includePrivate ? "내 운동 완료일 (비공개 포함)" : "땀짝에게 공개된 운동 완료일")}</span>
         </div>
       </div>
-      <p className="mt-2 text-[10.5px] leading-relaxed text-faint">
+      <p className="mt-2 text-[11px] leading-relaxed text-faint">
         {labels?.footnote ?? (includePrivate
           ? "본인에게는 공개·비공개 완료 운동이 모두 표시됩니다."
           : "공개한 완료 운동만 표시됩니다. 누적 성과에는 비공개 운동이 포함될 수 있어요.")}

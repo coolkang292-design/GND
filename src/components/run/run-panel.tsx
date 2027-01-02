@@ -347,7 +347,7 @@ export function RunPanel({
               type="button"
               onClick={() => void start()}
               disabled={busy || !loaded}
-              className="mt-3 first:mt-0 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent text-[17px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+              className="mt-3 first:mt-0 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-card bg-accent text-[17px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
             >
               <Icon name="play" size={18} filled />
               {busy && open === null ? "준비 중…" : `${RUN_KIND[kind].label} 시작`}
@@ -361,7 +361,7 @@ export function RunPanel({
               <Icon name="shoe" size={18} /> 뛰고 왔어요 · 기록하기
             </button>
             {paceLimit !== null && (
-              <p className="mt-3 text-center text-[13.5px] font-bold break-keep">
+              <p className="mt-3 text-center text-[14px] font-bold break-keep">
                 <span className="text-accent">1km {paceLimitLabel(paceLimit)} 이하</span> 달리기만 챌린지에 더해져요
               </p>
             )}
@@ -688,7 +688,7 @@ function ClockScreen({
       {asking ? (
         <div role="alert" className="rounded-card border border-line bg-surface p-4 text-center">
           <p className="text-[14px] font-extrabold">이 기록을 지울까요?</p>
-          <p className="mt-1 text-[12.5px] text-muted">잰 시간이 사라지고 거리도 안 남아요.</p>
+          <p className="mt-1 text-[13px] text-muted">잰 시간이 사라지고 거리도 안 남아요.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setAsking(false)} className="h-12 rounded-card border border-line-strong text-[14px] font-bold">
               계속하기
@@ -713,7 +713,7 @@ function ClockScreen({
           <button
             type="button"
             onClick={() => setAsking(true)}
-            className="mt-1 h-11 text-[12.5px] font-bold text-faint"
+            className="mt-1 h-11 text-[13px] font-bold text-faint"
           >
             기록하지 않고 그만두기
           </button>
@@ -875,7 +875,7 @@ function RunForm({
           {asking === "distance" && (
             <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
               <p className="text-[14px] font-extrabold break-keep">{odd?.title}</p>
-              <p className="mt-1 text-[12.5px] break-keep text-muted">{odd?.body}</p>
+              <p className="mt-1 text-[13px] break-keep text-muted">{odd?.body}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-card bg-accent text-[14px] font-extrabold text-accent-ink">
                   고칠게요
@@ -889,7 +889,7 @@ function RunForm({
           {asking === "pace" && paceLimit !== null && (
             <div ref={askRef} role="alert" className="rounded-card border border-accent/50 bg-surface-2 p-3 text-center">
               <p className="text-[14px] font-extrabold break-keep">{skipReason(kind, paceLimit)}</p>
-              <p className="mt-1 text-[12.5px] break-keep text-muted">운동 기록과 피드에는 그대로 남아요.</p>
+              <p className="mt-1 text-[13px] break-keep text-muted">운동 기록과 피드에는 그대로 남아요.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => setAsking(null)} className="h-12 rounded-card border border-line-strong text-[14px] font-bold">
                   고칠게요
@@ -927,7 +927,7 @@ function RunForm({
       {closedRun && (
         <div className="mb-3 rounded-card-sm border border-line-strong bg-surface-2 px-3 py-2.5">
           <p className="text-[14px] font-extrabold break-keep">종료를 안 눌러서 운동을 닫아 뒀어요</p>
-          <p className="mt-0.5 text-[12.5px] break-keep text-muted">
+          <p className="mt-0.5 text-[13px] break-keep text-muted">
             실제로 뛴 거리와 시간을 적으면 운동한 날의 기록이 돼요.
           </p>
         </div>
@@ -1040,7 +1040,7 @@ function RunForm({
               type="button"
               onClick={() => onPhoto(null)}
               disabled={busy}
-              className="absolute top-2 right-2 h-10 rounded-full bg-black/60 px-3 text-[12.5px] font-bold text-white"
+              className="absolute top-2 right-2 h-10 rounded-full bg-black/60 px-3 text-[13px] font-bold text-white"
             >
               바꾸기
             </button>
@@ -1183,7 +1183,7 @@ function RunResultSheet({
           />
         </div>
       )}
-      {note && <p role="status" className="mt-2 text-center text-[12.5px] font-bold text-accent">{note}</p>}
+      {note && <p role="status" className="mt-2 text-center text-[13px] font-bold text-accent">{note}</p>}
     </BottomSheet>
   );
 }

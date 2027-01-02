@@ -132,7 +132,7 @@ export function CreatorHome({
           <h1 className="text-[24px] font-black leading-tight">
             <span className="text-accent">GND</span> Creator Studio
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-muted">회원 한 명 한 명의 꾸준함을 챙겨 보세요.</p>
+          <p className="mt-0.5 text-[13px] text-muted">회원 한 명 한 명의 꾸준함을 챙겨 보세요.</p>
         </div>
       </header>
 
@@ -148,7 +148,7 @@ export function CreatorHome({
         <KpiCard icon="flame" label="첫 인증률" value={firstProofRate} unit="%" />
       </section>
       {tracked && (
-        <p className="-mt-2 text-[10.5px] text-muted">▲ 참여자는 최근 7일 합류 수, 오늘 인증은 어제 대비예요.</p>
+        <p className="-mt-2 text-[11px] text-muted">▲ 참여자는 최근 7일 합류 수, 오늘 인증은 어제 대비예요.</p>
       )}
 
       <div className="grid grid-cols-2 gap-2">
@@ -187,7 +187,7 @@ export function CreatorHome({
       {challenge.status !== "setup" && (
         <Link
           href={`${base}/report`}
-          className={`${card} flex min-h-12 items-center justify-center gap-2 px-3 text-[14.5px] font-bold`}
+          className={`${card} flex min-h-12 items-center justify-center gap-2 px-3 text-[15px] font-bold`}
         >
           <Icon name="ranking" size={18} className="text-accent" /> 성과 리포트 보기
           <Icon name="chevron" size={16} className="ml-auto text-muted" />
@@ -207,7 +207,7 @@ export function CreatorHome({
         <section className={`${card} p-3.5`}>
           <SectionTitle icon="check" title="오늘 할 일" moreHref={members} />
           {todos.length === 0 ? (
-            <p className="mt-3 text-[12.5px] text-muted">지금 챙길 회원이 없어요.</p>
+            <p className="mt-3 text-[13px] text-muted">지금 챙길 회원이 없어요.</p>
           ) : (
             <div className="mt-2.5 flex flex-col gap-2">
               {todos.map((t) => (
@@ -223,7 +223,7 @@ export function CreatorHome({
                   </span>
                   <span className="min-w-0 flex-1">
                     <strong className="block text-[14px]">{t.title}</strong>
-                    <span className="block text-[11.5px] text-muted">{t.hint}</span>
+                    <span className="block text-[12px] text-muted">{t.hint}</span>
                   </span>
                   <Icon name="chevron" size={16} className="shrink-0 text-muted" />
                 </Link>
@@ -236,7 +236,7 @@ export function CreatorHome({
       <section className={`${card} p-3.5`}>
         <SectionTitle icon="bell" title="최근 활동" />
         {recent.length === 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted">
+          <p className="mt-3 text-[13px] text-muted">
             {challenge.status === "active" ? "아직 활동이 없어요." : "합류 소식이 여기에 쌓여요."}
           </p>
         ) : (

@@ -45,7 +45,7 @@ const PREVIEW_COUNT = 5;
 export function XpHistoryList({ rows }: { rows: XpTransactionRow[] }) {
   if (rows.length === 0) {
     return (
-      <p className="mt-2 text-[11.5px] text-muted">
+      <p className="mt-2 text-[12px] text-muted">
         아직 획득한 XP가 없어요. 오늘 운동을 완료하면 첫 XP를 받아요.
       </p>
     );
@@ -60,20 +60,20 @@ export function XpHistoryList({ rows }: { rows: XpTransactionRow[] }) {
                 className="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-0"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12.5px] font-bold">
+                  <p className="truncate text-[13px] font-bold">
                     {REASON_LABEL[r.reason] ?? r.reason}
                     {r.metadata.is_tabata === true && (
-                      <span className="ml-1.5 text-[10.5px] text-muted">
+                      <span className="ml-1.5 text-[11px] text-muted">
                         전신 인터벌
                       </span>
                     )}
                   </p>
-                  <p className="truncate text-[10.5px] text-faint">
+                  <p className="truncate text-[11px] text-faint">
                     {dayKst(r.createdAt)}
                     {detail && ` · ${detail}`}
                   </p>
                 </div>
-                <span className="flex-none text-[12.5px] font-extrabold text-accent">
+                <span className="flex-none text-[13px] font-extrabold text-accent">
                   +{r.amount} XP
                 </span>
               </li>
@@ -104,13 +104,13 @@ export function XpHistory({
           <button
             type="button"
             onClick={onOpenAll}
-            className="flex-none text-[11.5px] font-bold text-accent"
+            className="flex-none text-[12px] font-bold text-accent"
           >
             {rows.length}건 · 전체 보기 ›
           </button>
         )}
       </div>
-      <p className="mt-0.5 text-[10.5px] text-faint">
+      <p className="mt-0.5 text-[11px] text-faint">
         XP는 레벨과 캐릭터 단계를 올려요
       </p>
 

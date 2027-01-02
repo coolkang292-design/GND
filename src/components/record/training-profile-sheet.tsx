@@ -135,7 +135,7 @@ export function TrainingProfileSheet({
           <h3 id="training-profile-title" className="text-center text-base font-extrabold">
             내게 맞는 리포트를 위해 목표를 알려주세요
           </h3>
-          <p className="mt-1 text-center text-[11.5px] text-muted">
+          <p className="mt-1 text-center text-[12px] text-muted">
             같은 기록도 목표에 따라 다르게 읽어요. 한 번만 정하면 돼요.
           </p>
         </div>
@@ -222,7 +222,7 @@ export function TrainingProfileSheet({
             type="button"
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={moreOpen}
-            className="mt-5 text-[12.5px] font-bold text-muted"
+            className="mt-5 text-[13px] font-bold text-muted"
           >
             {moreOpen ? "▾" : "▸"} 더 알려주기 (선택)
           </button>
@@ -246,7 +246,7 @@ export function TrainingProfileSheet({
                 ))}
               </Group>
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <label className="text-[12.5px] font-extrabold">
+                <label className="text-[13px] font-extrabold">
                   지금 체중 (kg)
                   <input
                     inputMode="decimal"
@@ -255,7 +255,7 @@ export function TrainingProfileSheet({
                     className="mt-1.5 h-11 w-full rounded-card border border-line bg-surface-2 px-3 text-sm font-bold"
                   />
                 </label>
-                <label className="text-[12.5px] font-extrabold">
+                <label className="text-[13px] font-extrabold">
                   목표 체중 (kg)
                   <input
                     inputMode="decimal"
@@ -282,7 +282,7 @@ export function TrainingProfileSheet({
           <button
             type="button"
             onClick={onClose}
-            className="mt-1 h-10 w-full text-[11.5px] font-bold text-faint"
+            className="mt-1 h-10 w-full text-[12px] font-bold text-faint"
           >
             다음에 할게요
           </button>

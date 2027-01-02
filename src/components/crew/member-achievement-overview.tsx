@@ -46,7 +46,7 @@ export function MemberAchievementOverview({
                   <div className="relative h-11 w-11 flex-none">
                     <Image src={badgeImageSrc(badge.key)} alt="" width={44} height={44} sizes="44px" unoptimized />
                     {badge.count > 1 && (
-                      <span className="absolute -bottom-1 -right-1 rounded-full border border-gold/50 bg-bg px-1 text-[9px] font-bold text-gold">
+                      <span className="absolute -bottom-1 -right-1 rounded-full border border-gold/50 bg-bg px-1 text-[11px] font-bold text-gold">
                         ×{badge.count}
                       </span>
                     )}
@@ -57,9 +57,9 @@ export function MemberAchievementOverview({
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] leading-tight text-muted">{PROFILE_METRIC_LABEL[metricKey]}</p>
+                  <p className="text-[11px] leading-tight text-muted">{PROFILE_METRIC_LABEL[metricKey]}</p>
                   <p className="mt-1 break-keep text-[12px] font-extrabold leading-snug">{badge?.name ?? "미획득"}</p>
-                  <p className="mt-1 break-keep text-[10px] leading-snug text-faint">
+                  <p className="mt-1 break-keep text-[11px] leading-snug text-faint">
                     {badge ? featuredBadgeCondition(badge) : "첫 달성을 기다려요"}
                   </p>
                 </div>

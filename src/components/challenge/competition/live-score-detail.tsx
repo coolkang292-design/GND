@@ -37,11 +37,11 @@ export function LiveScoreDetail({ v2 }: { v2: RankedParticipantV2 }) {
         <p className="text-[11px] text-muted">목표 달성 + 운동 참여 + 목표 완료 보너스</p>
         <dl className="mt-2 flex flex-col gap-2">
           <div>
-            <dt className="flex justify-between text-[12.5px] font-extrabold">
+            <dt className="flex justify-between text-[13px] font-extrabold">
               <span>목표 달성</span>
               <span className="font-mono">+{pt(b.achievementPoints)}점</span>
             </dt>
-            <dd className="text-[11.5px] text-muted">평균 달성률 {num(b.achievementRate)}% × 0.8</dd>
+            <dd className="text-[12px] text-muted">평균 달성률 {num(b.achievementRate)}% × 0.8</dd>
             <dd>
               <ul className="mt-1 flex flex-col gap-0.5">
                 {b.goals.map((g) => {
@@ -62,24 +62,24 @@ export function LiveScoreDetail({ v2 }: { v2: RankedParticipantV2 }) {
             </dd>
           </div>
           <div>
-            <dt className="flex justify-between text-[12.5px] font-extrabold">
+            <dt className="flex justify-between text-[13px] font-extrabold">
               <span>운동 참여</span>
               <span className="font-mono">+{pt(b.participationPoints)}점</span>
             </dt>
-            <dd className="text-[11.5px] text-muted">
+            <dd className="text-[12px] text-muted">
               실제 {num(b.workoutDays)}일 / 계획 {b.plannedDays}일 · 참여점수 {num(b.participationPoints)}점
               {b.workoutDays > b.plannedDays && " (계획을 넘겨도 참여점수는 만점에서 멈춰요)"}
             </dd>
           </div>
           <div>
-            <dt className="flex justify-between text-[12.5px] font-extrabold">
+            <dt className="flex justify-between text-[13px] font-extrabold">
               <span>목표 완료 보너스</span>
               <span className="font-mono">+{pt(b.completionBonus)}점</span>
             </dt>
-            <dd className="text-[11.5px] text-muted">100% 완료한 목표 {b.completedGoalCount}개</dd>
+            <dd className="text-[12px] text-muted">100% 완료한 목표 {b.completedGoalCount}개</dd>
           </div>
         </dl>
-        <p className="mt-2 flex justify-between border-t border-line pt-2 text-[12.5px] font-extrabold">
+        <p className="mt-2 flex justify-between border-t border-line pt-2 text-[13px] font-extrabold">
           <span>목표 점수 합계 {pt(v2.baseScore)}점</span>
         </p>
       </section>
@@ -108,7 +108,7 @@ export function LiveScoreDetail({ v2 }: { v2: RankedParticipantV2 }) {
         {!b.minutesComplete && (
           <p className="mt-1 text-[11px] text-muted">시간 기록이 없는 운동이 있어 시간 점수는 실제보다 적을 수 있어요</p>
         )}
-        <p className="mt-2 flex justify-between border-t border-line pt-2 text-[12.5px] font-extrabold">
+        <p className="mt-2 flex justify-between border-t border-line pt-2 text-[13px] font-extrabold">
           <span>활동 점수 합계 +{pt(a.total)}점</span>
         </p>
         <p className="mt-1 text-[11px] text-muted">활동 점수는 목표를 다 채운 뒤에도 운동할수록 계속 올라요.</p>
@@ -120,7 +120,7 @@ export function LiveScoreDetail({ v2 }: { v2: RankedParticipantV2 }) {
         <p className="flex justify-between text-[13px] font-extrabold">
           <span>최종 합산 점수 {pt(v2.totalScore)}점</span>
         </p>
-        <p className="mt-0.5 text-[11.5px] text-muted">
+        <p className="mt-0.5 text-[12px] text-muted">
           목표 점수 {pt(v2.baseScore)} + 활동 점수 {pt(a.total)}
         </p>
         <p className="mt-0.5 text-[11px] text-muted">순위는 이 점수로 정해져요.</p>

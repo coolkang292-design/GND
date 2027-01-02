@@ -55,7 +55,7 @@ export function QuestTodayCard({
               {item.name}
             </span>
             {item.detail && (
-              <span className="rounded-full bg-surface px-2.5 py-0.5 text-[12.5px] font-bold text-muted">
+              <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-bold text-muted">
                 {item.detail}
               </span>
             )}

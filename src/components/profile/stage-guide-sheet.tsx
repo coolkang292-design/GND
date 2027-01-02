@@ -57,7 +57,7 @@ export function StageGuideSheet({
         >
           7단계 캐릭터 진화
         </h3>
-        <p className="mt-1 flex-none text-center text-[11.5px] text-muted">
+        <p className="mt-1 flex-none text-center text-[12px] text-muted">
           {gated ? "각성자까지는 경험치로, 개척자부터는 경험치와 운동 습관에 더해 성장 기록(또는 대체 경로)을 채우면 진화해요."
             : "레벨 5개마다 한 단계씩 진화해요. 운동을 완료해 XP를 쌓으면 캐릭터가 단계별로 바뀝니다."}
         </p>
@@ -104,15 +104,15 @@ export function StageGuideSheet({
                       {g.stageIndex}. {g.stageName}
                     </span>
                     {current && (
-                      <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-extrabold text-accent-ink">
+                      <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-accent-ink">
                         현재
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] leading-snug text-muted">
+                  <p className="mt-0.5 text-[12px] leading-snug text-muted">
                     {g.description}
                   </p>
-                  <p className="mt-1 text-[10.5px] text-faint">
+                  <p className="mt-1 text-[11px] text-faint">
                     Lv.{g.startLevel}~{g.endLevel} · 누적{" "}
                     {g.requiredTotalXp.toLocaleString()} XP부터
                     {gated && g.stageIndex >= 4 && " · 진화 조건 충족 필요"}

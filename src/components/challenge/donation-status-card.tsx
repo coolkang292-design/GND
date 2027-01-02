@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { RunStampCalendar } from "@/components/challenge/run-stamp-calendar";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -58,13 +59,13 @@ export function DonationStatusCard({
     </p>
   );
   const rule = paceLimit !== null ? (
-    <p className="text-[12.5px] leading-relaxed break-keep text-muted">
+    <p className="text-[13px] leading-relaxed break-keep text-muted">
       {photoRequired && "사진을 올린 기록 중에서 "}
       <b className="text-text">1km {paceLimitLabel(paceLimit)} 이하 달리기만</b> 더해요. 더 느린 기록과 걷기는 여기에
       더하지 않아요.
     </p>
   ) : (
-    <p className="text-[11.5px] leading-relaxed text-muted">
+    <p className="text-[12px] leading-relaxed text-muted">
       {photoRequired ? "사진을 올린 걷기·달리기만 세요." : "걷기·달리기만 세요."} 싸이클은 거리에 넣지
       않아요.
     </p>
@@ -109,20 +110,20 @@ export function DonationStatusCard({
             <Fact wide={goalKm === null} label="기간" value={formatPeriod(startDate, endDate)} />
           </dl>
           {goalKm === null && (
-            <p className="text-[12.5px] break-keep">
+            <p className="text-[13px] break-keep">
               정해진 목표 거리는 없어요. 시작하면 다 같이 모은 거리가 여기에 쌓여요.
             </p>
           )}
           {rule}
         </>
       ) : !summary ? (
-        <div role="status" className="flex items-center justify-between gap-2 text-[12.5px] text-muted">
+        <div role="status" className="flex items-center justify-between gap-2 text-[13px] text-muted">
           <span>{failed ? `${topicObject} 불러오지 못했어요` : `${topicObject} 불러오는 중…`}</span>
           {failed && onRefresh && (
             <button
               type="button"
               onClick={onRefresh}
-              className="min-h-10 rounded-card-sm border border-line-strong px-3 text-[12.5px] font-bold text-text"
+              className="min-h-10 rounded-card-sm border border-line-strong px-3 text-[13px] font-bold text-text"
             >
               다시 시도
             </button>
@@ -170,19 +171,7 @@ export function DonationStatusCard({
 
           {goalKm !== null && summary.goalRatePct !== null && (
             <div>
-              <div
-                role="progressbar"
-                aria-label="공동 목표 달성률"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, summary.goalRatePct)}
-                className="h-2.5 overflow-hidden rounded-full bg-surface-3"
-              >
-                <div
-                  className="h-full rounded-full bg-accent-fill"
-                  style={{ width: `${Math.min(100, summary.goalRatePct)}%` }}
-                />
-              </div>
+              <ProgressBar percent={Math.min(100, summary.goalRatePct)} label="공동 목표 달성률" />
               <p className="mt-1.5 text-[12px] text-muted">
                 공동 목표 {goalKm.toLocaleString("ko-KR")}km ·{" "}
                 <strong className="text-text">{summary.goalRatePct}% 달성</strong>
@@ -266,7 +255,7 @@ function Fact({
 }) {
   return (
     <div className={`min-w-0 rounded-card-sm bg-surface-2 px-3 py-2.5 ${wide ? "col-span-2" : ""}`}>
-      <dt className="text-[11.5px] font-bold text-muted">{label}</dt>
+      <dt className="text-[12px] font-bold text-muted">{label}</dt>
       <dd
         className={`mt-0.5 font-black break-words break-keep tabular-nums ${big ? "text-[20px] leading-tight" : "text-[14px]"} ${
           accent ? "text-accent" : ""

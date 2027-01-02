@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { intervalCheer } from "@/lib/domain/interval-cheer";
 import { intervalCueAt } from "@/lib/domain/interval-cue";
 import type { TabataMinutes } from "@/lib/domain/tabata";
@@ -125,19 +126,7 @@ export function IntervalSessionOverlay({
              막대가 아예 안 보였다(2026-08-07). 단위 테스트는 `aria-valuenow`만
              보므로 화면을 봐야 잡힌다.
         */}
-        <div
-          role="progressbar"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="인터벌 진행률"
-          className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface-2"
-        >
-          <div
-            className="h-full rounded-full bg-accent-fill"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+        <ProgressBar percent={percent} label="인터벌 진행률" className="mt-2.5" />
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-3">

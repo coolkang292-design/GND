@@ -1340,7 +1340,7 @@ describe("CalendarView — 계획한 운동 수정 (2026-08-28)", () => {
       screen.getByRole("button", { name: "벤치프레스 직전 기록 불러오기" }),
     );
 
-    await screen.findByText("아직 불러올 직전 기록이 없어요");
+    await screen.findByText("직전 기록이 없어요. 오늘이 전설의 1화예요.");
     // 위 주석 참조 — 픽스처 세트가 10·10·8이라 전부 보여준다 (2026-09-04)
     expect(screen.getByText("3세트 · 10·10·8회 · 60kg")).toBeTruthy();
   });

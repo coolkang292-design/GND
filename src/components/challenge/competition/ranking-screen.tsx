@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { useMemo, useState } from "react";
 import { UserAvatar } from "@/components/user-avatar";
 import { Icon } from "@/components/ui/icon";
@@ -130,12 +131,12 @@ export function RankingScreen({
               )}
             </div>
             {minutesPending ? (
-              <p className="mt-3 rounded-card-sm bg-surface-2 px-3 py-4 text-center text-[12.5px] text-muted">
+              <p className="mt-3 rounded-card-sm bg-surface-2 px-3 py-4 text-center text-[13px] text-muted">
                 운동 시간 집계를 준비 중이에요. 다른 종목은 지금 볼 수 있어요.
               </p>
             ) : (
               <>
-                <p className="mt-1 text-[12.5px] text-muted" data-testid="gap-message">
+                <p className="mt-1 text-[13px] text-muted" data-testid="gap-message">
                   <b className="text-text">{gap!.headline}</b> 이번 주도 한판 붙어 볼까요?
                 </p>
                 <div className="mt-3">
@@ -181,7 +182,7 @@ export function RankingScreen({
           )}
 
           {gap && (
-            <p className="flex items-start gap-2 rounded-card-sm border border-gold/40 bg-gold-weak px-3 py-2.5 text-[12.5px] font-bold text-gold">
+            <p className="flex items-start gap-2 rounded-card-sm border border-gold/40 bg-gold-weak px-3 py-2.5 text-[13px] font-bold text-gold">
               <Icon name="spark" size={15} className="mt-0.5 flex-none" />
               {gap.tip}
             </p>
@@ -227,9 +228,7 @@ function ComparisonCard({
           <UserAvatar userId={rival.profile?.id} src={rival.profile?.avatar_url} className="grid h-9 w-9 flex-none place-items-center overflow-hidden rounded-full bg-surface-2" />
         </div>
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-3">
-        <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
-      </div>
+      <ProgressBar percent={Math.round(ratio * 100)} label="나와 상대의 기록 비교" className="mt-3" />
     </section>
   );
 }

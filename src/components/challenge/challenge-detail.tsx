@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ManageLink } from "@/components/challenge/creator/manage-link";
@@ -109,13 +110,11 @@ function MilestoneCard({ m }: { m: ChallengeMilestone }) {
       <span className="mt-1.5 w-full truncate text-[12px] font-extrabold">{m.title}</span>
       {m.state === "done" && <span className="text-[11px] font-bold text-gold">달성 완료</span>}
       {m.state === "progress" && (
-        <span className="mt-1 block h-1 w-[80%] overflow-hidden rounded-full bg-surface-3">
-          <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(m.ratio * 100)}%` }} />
-        </span>
+        <ProgressBar percent={Math.round(m.ratio * 100)} label={m.title} size="sm" className="mt-1 w-[80%]" />
       )}
-      {m.state === "progress" && <span className="mt-0.5 text-[10.5px] text-muted">진행 중</span>}
+      {m.state === "progress" && <span className="mt-0.5 text-[11px] text-muted">진행 중</span>}
       {m.state === "locked" && (
-        <span className="flex items-center gap-0.5 text-[10.5px] text-muted">
+        <span className="flex items-center gap-0.5 text-[11px] text-muted">
           <Icon name="lock" size={11} /> 잠금 중
         </span>
       )}
@@ -139,7 +138,7 @@ function InfoCell({
     <div className="flex min-w-0 flex-col items-center gap-1 px-1 text-center">
       <Icon name={icon} size={20} className="text-accent" />
       <strong className={`truncate text-[14px] font-black ${accent ? "text-accent" : ""}`}>{value}</strong>
-      <span className="truncate text-[10.5px] text-muted">{label}</span>
+      <span className="truncate text-[11px] text-muted">{label}</span>
     </div>
   );
 }
@@ -494,7 +493,7 @@ export function ChallengeDetail({
                   : undefined
         }
         disabled={busy}
-        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-accent text-[16px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-card bg-accent text-[16px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
       >
         {action.kind === "finalize" && <Icon name="trophy" size={18} />}
         {action.label}
@@ -653,8 +652,8 @@ export function ChallengeDetail({
             >
               <Icon name="feed" size={18} className="flex-none text-accent" />
               <span className="min-w-0 flex-1 break-keep">
-                <span className="block text-[13.5px] font-extrabold">참가자 운동은 피드에서 봐요</span>
-                <span className="mt-0.5 block text-[11.5px] text-muted">
+                <span className="block text-[14px] font-extrabold">참가자 운동은 피드에서 봐요</span>
+                <span className="mt-0.5 block text-[12px] text-muted">
                   끝나면 새 운동과 알림은 서로에게 안 가요
                 </span>
               </span>
@@ -755,7 +754,7 @@ export function ChallengeDetail({
                 <h1 className="line-clamp-2 max-w-[86%] text-[28px] leading-[1.1] font-black italic tracking-tight">
                   {challenge.name}
                 </h1>
-                <p className="mt-1 text-[12.5px] text-muted">
+                <p className="mt-1 text-[13px] text-muted">
                   {formatMonthDay(challenge.start_date)} ~ {formatMonthDay(challenge.end_date)} ·{" "}
                   {days}일간
                 </p>
@@ -871,7 +870,7 @@ export function ChallengeDetail({
           {!together && myGoals.length > 0 && (
             <div className="mt-3 rounded-card-sm bg-surface-2 px-3 py-2.5">
               <div className="flex items-center justify-between">
-                <p className="flex items-center gap-1.5 text-[12.5px] font-extrabold">
+                <p className="flex items-center gap-1.5 text-[13px] font-extrabold">
                   <Icon name="target" size={15} className="text-accent" /> 내 목표
                 </p>
                 <button
@@ -884,7 +883,7 @@ export function ChallengeDetail({
               </div>
               <ul className="mt-1.5 flex flex-col gap-1">
                 {myGoals.map((g) => (
-                  <li key={g.id} className="flex justify-between text-[12.5px]">
+                  <li key={g.id} className="flex justify-between text-[13px]">
                     <span>{goalLabel(g.goal_type, g.qualifier)}</span>
                     <span className="font-mono font-bold">
                       {Number(g.target_value).toLocaleString()}
@@ -916,7 +915,7 @@ export function ChallengeDetail({
                         src={m.avatar_url}
                         className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-base"
                       />
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                         {m.nickname}
                         {m.id === userId && <span className="ml-1 text-faint">(나)</span>}
                       </span>
@@ -968,7 +967,7 @@ export function ChallengeDetail({
           <summary className="cursor-pointer text-[13px] font-bold text-muted">
             팀 구성 보기{isHost ? " · 바꾸기" : ""}
           </summary>
-          <p className="mt-2 text-[11.5px] text-muted">
+          <p className="mt-2 text-[12px] text-muted">
             팀을 바꾸면 모두의 동의가 처음부터 다시 시작돼요.
           </p>
           <div className="mt-2">
@@ -1032,7 +1031,7 @@ export function ChallengeDetail({
           <summary className="cursor-pointer text-[13px] font-bold text-muted">
             시작일 전에 일찍 시작하기
           </summary>
-          <p className="mt-2 text-[11.5px] text-muted">
+          <p className="mt-2 text-[12px] text-muted">
             모두 목표를 정하고 서로의 목표를 확인하면 날짜 전에 시작할 수 있어요.
           </p>
           {/* 단체전은 확인 버튼이 팀 구성 카드에 있다(시작 조건이라서) */}
@@ -1070,7 +1069,7 @@ export function ChallengeDetail({
           type="button"
           onClick={onCancelChallenge}
           disabled={busy}
-          className="h-10 text-[12.5px] font-bold text-warn underline underline-offset-2 disabled:opacity-50"
+          className="h-10 text-[13px] font-bold text-warn underline underline-offset-2 disabled:opacity-50"
         >
           챌린지 취소하기
         </button>
@@ -1082,7 +1081,7 @@ export function ChallengeDetail({
           type="button"
           onClick={onLeave}
           disabled={busy}
-          className="h-10 text-[12.5px] font-bold text-faint underline underline-offset-2 disabled:opacity-50"
+          className="h-10 text-[13px] font-bold text-faint underline underline-offset-2 disabled:opacity-50"
         >
           이 챌린지에서 나가기
         </button>
@@ -1139,7 +1138,7 @@ export function ChallengeDetail({
                           src={m.avatar_url}
                           className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-base"
                         />
-                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">
+                        <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                           {m.nickname}
                           {m.id === userId && <span className="ml-1 text-faint">(나)</span>}
                         </span>
@@ -1155,7 +1154,7 @@ export function ChallengeDetail({
                 <button
                   type="button"
                   onClick={onShare}
-                  className="mt-2 h-11 w-full rounded-card-sm border border-accent/50 text-[13.5px] font-extrabold text-accent"
+                  className="mt-2 h-11 w-full rounded-card-sm border border-accent/50 text-[14px] font-extrabold text-accent"
                 >
                   친구 초대하기
                 </button>
@@ -1180,27 +1179,22 @@ export function ChallengeDetail({
             </div>
             <div className="mt-2 flex items-end justify-between gap-3">
               <p className="leading-none">
-                <span className="block text-[11.5px] font-bold text-muted">평균 달성</span>
+                <span className="block text-[12px] font-bold text-muted">평균 달성</span>
                 <strong className="mt-1 block text-[40px] font-black text-accent tabular-nums">
                   {Math.round(myScore.achievement)}%
                 </strong>
               </p>
               {/* 종합 점수는 **내 것도** 종료일 공개 (사용자 결정 2026-10-08) — 랭킹 탭 잠금 카드와 같은 말 */}
               <p className="text-right leading-none">
-                <span className="block text-[11.5px] font-bold text-muted">종합점수</span>
-                <span className="mt-1.5 flex items-center justify-end gap-1 text-[12.5px] font-extrabold text-muted">
+                <span className="block text-[12px] font-bold text-muted">종합점수</span>
+                <span className="mt-1.5 flex items-center justify-end gap-1 text-[13px] font-extrabold text-muted">
                   <Icon name="lock" size={14} />
                   종료일 공개
                 </span>
               </p>
             </div>
-            <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-3">
-              <div
-                className="h-full rounded-full bg-accent-fill"
-                style={{ width: `${Math.min(100, Math.round(myScore.achievement))}%` }}
-              />
-            </div>
-            <p className="mt-2 text-[11.5px] text-muted">
+            <ProgressBar percent={Math.min(100, Math.round(myScore.achievement))} label="내 목표 진행률" className="mt-2.5" />
+            <p className="mt-2 text-[12px] text-muted">
               목표 {me?.goals.length ?? 0}개 · 참여율 {Math.round(myScore.participation)}% · 결과 발표{" "}
               <b className="text-text">{endedByDate ? "종료!" : `D-${Math.max(0, dday)}`}</b>
             </p>
@@ -1248,7 +1242,7 @@ export function ChallengeDetail({
                   const rate = goalRate(g.target, g.actual);
                   return (
                     <div key={i}>
-                      <div className="flex justify-between text-[12.5px]">
+                      <div className="flex justify-between text-[13px]">
                         <span className="font-bold">
                           {goalLabel(g.type, myQualifier(g.type))} {g.target.toLocaleString()}
                           {GOAL_TYPE_META[g.type].unit}
@@ -1257,12 +1251,7 @@ export function ChallengeDetail({
                           {Math.round(g.actual * 10) / 10} · {Math.round(rate * 100)}%
                         </span>
                       </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
-                        <div
-                          className={`h-full rounded-full ${rate >= 1 ? "bg-good" : "bg-accent-fill"}`}
-                          style={{ width: `${Math.min(100, rate * 100)}%` }}
-                        />
-                      </div>
+                      <ProgressBar percent={Math.min(100, rate * 100)} label={goalLabel(g.type, myQualifier(g.type))} size="sm" tone={rate >= 1 ? "good" : "accent"} className="mt-1" />
                     </div>
                   );
                 })}
@@ -1275,7 +1264,7 @@ export function ChallengeDetail({
                 <button
                   type="button"
                   onClick={() => setRaisingGoals(true)}
-                  className="mt-2.5 h-10 w-full rounded-card-sm border border-accent/50 text-[12.5px] font-bold text-accent"
+                  className="mt-2.5 h-10 w-full rounded-card-sm border border-accent/50 text-[13px] font-bold text-accent"
                 >
                   목표 올리기
                 </button>
@@ -1307,7 +1296,7 @@ export function ChallengeDetail({
               >
                 <span>
                   <strong className="block text-[15px] font-extrabold">운동 패턴 보기</strong>
-                  <span className="block text-[11.5px] text-muted">일별 운동·주간 달성 · 오늘까지의 내 기록</span>
+                  <span className="block text-[12px] text-muted">일별 운동·주간 달성 · 오늘까지의 내 기록</span>
                 </span>
                 <span className="text-[12px] font-bold text-accent">{showMyRecords ? "접기" : "펼치기"}</span>
               </button>
@@ -1316,7 +1305,7 @@ export function ChallengeDetail({
                   {liveRecordReport ? (
                     <RecordAnalysis me={liveRecordReport} rewards={null} mode="live" />
                   ) : (
-                    <p className="text-[12.5px] text-muted">목표를 설정하고 운동을 인증하면 활동 분석을 볼 수 있어요.</p>
+                    <p className="text-[13px] text-muted">목표를 설정하고 운동을 인증하면 활동 분석을 볼 수 있어요.</p>
                   )}
                 </div>
               )}
@@ -1344,13 +1333,14 @@ export function ChallengeDetail({
                 type="button"
                 onClick={() => setShowFairness((v) => !v)}
                 aria-expanded={showFairness}
-                className="flex-none text-[11px] font-bold text-accent"
+                className="tap-44 flex flex-none items-center gap-0.5 text-[11px] font-bold text-accent"
               >
                 자세히
+                <Icon name="chevron" size={13} className={showFairness ? "-rotate-90" : "rotate-90"} />
               </button>
             </div>
             {showFairness && (
-              <div className="mt-2 flex flex-col gap-1 border-t border-line pt-2 text-left text-[11.5px] leading-relaxed font-normal">
+              <div className="mt-2 flex flex-col gap-1 border-t border-line pt-2 text-left text-[12px] leading-relaxed font-normal">
                 <p>
                   다른 참가자의 <b>목표 점수</b>와 종합 순위는 <b>종료일에 한꺼번에</b> 공개돼요.
                   사람마다 목표가 달라서, 중간 점수는 앞선 사람은 느슨하게 뒤처진 사람은 포기하게 만들기 쉬워서예요.
@@ -1388,7 +1378,7 @@ export function ChallengeDetail({
                     src={m.avatar_url}
                     className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-base"
                   />
-                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
                     {m.nickname}
                     {m.id === userId && <span className="ml-1 text-faint">(나)</span>}
                   </span>

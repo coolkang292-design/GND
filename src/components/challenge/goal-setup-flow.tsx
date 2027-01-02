@@ -174,7 +174,7 @@ function JoinedBanner({ challengeName }: { challengeName: string }) {
         ✓
       </span>
       <p className="relative mt-2 text-[19px] font-extrabold text-accent">참여 완료!</p>
-      <p className="relative mt-0.5 text-[12.5px] text-muted">
+      <p className="relative mt-0.5 text-[13px] text-muted">
         좋은 선택이에요! 함께라면 더 꾸준히 할 수 있어요
       </p>
       <p className="relative mt-0.5 truncate text-[12px] font-bold text-faint">
@@ -536,7 +536,7 @@ export function GoalSetupFlow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-extrabold">세부 목표 추가</span>
-        <span className="block text-[11.5px] text-muted">
+        <span className="block text-[12px] text-muted">
           {atMax
             ? `세부 목표는 ${MAX_DETAIL_GOALS}개까지예요`
             : "운동량·거리·횟수 목표를 더할 수 있어요 · 선택"}
@@ -585,9 +585,9 @@ export function GoalSetupFlow({
             >
               ✓
             </span>
-            <span className="text-[10.5px] text-faint">{slot.index}회차</span>
+            <span className="text-[11px] text-faint">{slot.index}회차</span>
             {slot.tags.length > 0 && (
-              <span className="break-keep text-center text-[10px] font-bold leading-3 text-muted">
+              <span className="break-keep text-center text-[11px] font-bold leading-3 text-muted">
                 {slot.tags.join(" · ")}
               </span>
             )}
@@ -607,7 +607,7 @@ export function GoalSetupFlow({
           </div>
         </div>
       )}
-      <p className="mt-2 text-center text-[11.5px] font-bold text-accent">
+      <p className="mt-2 text-center text-[12px] font-bold text-accent">
         {preview.caption}
       </p>
     </section>
@@ -623,14 +623,14 @@ export function GoalSetupFlow({
   ) => (
     <>
       {notice && (
-        <p role="alert" className="mb-2 text-center text-[12.5px] font-bold text-warn">
+        <p role="alert" className="mb-2 text-center text-[13px] font-bold text-warn">
           {notice}
         </p>
       )}
       <PrimaryButton onClick={onClick} disabled={disabled || busy}>
         {busy ? "저장 중…" : label}
       </PrimaryButton>
-      {sub && <p className="mt-1.5 text-center text-[11.5px] text-muted">{sub}</p>}
+      {sub && <p className="mt-1.5 text-center text-[12px] text-muted">{sub}</p>}
       {withCancel && onCancelChallenge && (
         <button
           type="button"
@@ -697,7 +697,7 @@ export function GoalSetupFlow({
                 주 {n}회{on && " ✓"}
                 {n === 3 && (
                   <span
-                    className={`absolute top-1 right-2 text-[10px] font-bold ${
+                    className={`absolute top-1 right-2 text-[11px] font-bold ${
                       on ? "text-accent-ink/70" : "text-accent"
                     }`}
                   >
@@ -746,7 +746,7 @@ export function GoalSetupFlow({
           </div>
         )}
 
-        <p className="mt-2 text-center text-[11.5px] text-muted">
+        <p className="mt-2 text-center text-[12px] text-muted">
           웨이트·러닝·맨몸 무엇이든 운동한 날을 세요
         </p>
 
@@ -790,7 +790,7 @@ export function GoalSetupFlow({
         footer={footer("다음", goMetric, !category)}
       >
         <p className="text-[18px] font-extrabold">어떤 운동을 목표로 할까요?</p>
-        <p className="mt-0.5 text-[12.5px] text-muted">원하는 목표만 추가하면 돼요</p>
+        <p className="mt-0.5 text-[13px] text-muted">원하는 목표만 추가하면 돼요</p>
         <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="운동 분류">
           {DETAIL_CATEGORIES.map((c) => {
             const allUsed = DETAIL_METRICS[c.key].every((m) => usedTypes.has(m.type));
@@ -946,7 +946,7 @@ export function GoalSetupFlow({
                     <span className={`text-[14px] font-extrabold ${on ? "text-accent" : ""}`}>
                       {k.label}
                     </span>
-                    <span className="mt-0.5 text-[11.5px] text-muted">{k.sub}</span>
+                    <span className="mt-0.5 text-[12px] text-muted">{k.sub}</span>
                   </button>
                 );
               })}
@@ -986,7 +986,7 @@ export function GoalSetupFlow({
                     })}
                 </div>
                 {startDate >= CARDIO_RULES_V2_FROM && (
-                  <p className="mt-2 text-[11.5px] leading-4 text-muted">
+                  <p className="mt-2 text-[12px] leading-4 text-muted">
                     거리는 걷기·달리기만, 시간은 싸이클을 뺀 모든 유산소가 들어가요.
                   </p>
                 )}
@@ -1053,7 +1053,7 @@ export function GoalSetupFlow({
                     role="radio"
                     aria-checked={basis === b}
                     onClick={() => switchBasis(b)}
-                    className={`rounded-full px-2.5 py-1 text-[11.5px] font-bold ${
+                    className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${
                       basis === b ? "bg-accent text-accent-ink" : "text-muted"
                     }`}
                   >
@@ -1113,7 +1113,7 @@ export function GoalSetupFlow({
               이 값은 총량의 곱수이면서 `cardio_days` 목표 한 줄로도 저장된다. */}
           {hasWeeklyCount(g.type) && (
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-              <span className="text-[12.5px] font-bold text-muted">주 몇 회 할까요?</span>
+              <span className="text-[13px] font-bold text-muted">주 몇 회 할까요?</span>
               <span className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1154,7 +1154,7 @@ export function GoalSetupFlow({
 
           {days && (
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-              <span className="text-[12.5px] font-bold text-muted">하루 최소 종목 수</span>
+              <span className="text-[13px] font-bold text-muted">하루 최소 종목 수</span>
               <span className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1180,7 +1180,7 @@ export function GoalSetupFlow({
           )}
 
           {hint && (
-            <p className="mt-3 rounded-card-sm bg-surface px-3 py-2 text-[12.5px] font-bold">
+            <p className="mt-3 rounded-card-sm bg-surface px-3 py-2 text-[13px] font-bold">
               💡 {hint}
             </p>
           )}
@@ -1252,7 +1252,7 @@ export function GoalSetupFlow({
       >
         <UiIcon name="goal" size={20} className="self-start" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[11.5px] font-bold text-muted">기본 목표</span>
+          <span className="block text-[12px] font-bold text-muted">기본 목표</span>
           <span className="block text-[20px] font-extrabold">주 {weeklyDays}회 운동</span>
         </span>
         <span className="flex-none text-muted">›</span>

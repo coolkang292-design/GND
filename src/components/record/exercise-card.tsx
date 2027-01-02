@@ -150,15 +150,15 @@ export function ExerciseCard({
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[15.5px] font-extrabold">{exercise.name}</span>
+            <span className="truncate text-[16px] font-extrabold">{exercise.name}</span>
             {exercise.isCustom && (
-              <span className="flex-none rounded-full border border-accent/50 px-1.5 text-[10px] font-bold text-accent">
+              <span className="flex-none rounded-full border border-accent/50 px-1.5 text-[11px] font-bold text-accent">
                 직접
               </span>
             )}
             {turn && (
               <span
-                className={`flex-none rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
+                className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                   turn === "now" ? "bg-accent text-accent-ink" : "bg-surface-3 text-muted"
                 }`}
               >
@@ -166,7 +166,7 @@ export function ExerciseCard({
               </span>
             )}
           </span>
-          <span className="mt-0.5 block text-[11.5px] text-muted">
+          <span className="mt-0.5 block text-[12px] text-muted">
             {/* 부위가 종류와 같으면(유산소·유산소) 한 번만 적는다 */}
             {exercise.bodyPart && exercise.bodyPart !== TYPE_LABEL[exercise.exerciseType]
               ? `${exercise.bodyPart} · `
@@ -177,7 +177,7 @@ export function ExerciseCard({
         <button
           onClick={onRemoveExercise}
           aria-label={`${exercise.name} 삭제`}
-          className="grid h-8 w-8 flex-none place-items-center rounded-full text-faint"
+          className="tap-44 grid h-8 w-8 flex-none place-items-center rounded-full text-faint"
         >
           <Icon name="close" size={16} />
         </button>
@@ -192,7 +192,7 @@ export function ExerciseCard({
           type="button"
           onClick={() => onOpenGuide?.(exercise.name)}
           aria-label={`${exercise.name} 자세 안내`}
-          className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-accent"
+          className="tap-44 mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-accent"
         >
           <Icon name="book" size={14} />
           자세 안내
@@ -207,7 +207,7 @@ export function ExerciseCard({
       */}
       {exercise.prescription && (
         <div className="mt-2 rounded-card-sm border border-line bg-surface-2/60 p-2.5">
-          <p className="text-[11.5px] font-extrabold text-accent">
+          <p className="text-[12px] font-extrabold text-accent">
             목표 {repRangeLabel(exercise.prescription)} · 휴식{" "}
             {restClock(exercise.prescription.restSeconds)}
           </p>
@@ -224,7 +224,7 @@ export function ExerciseCard({
         예정값을 같이 두면 어느 쪽을 보는지 헷갈린다.
       */}
       {!active && (
-        <p className="mt-2 text-[12.5px] font-extrabold text-accent">
+        <p className="mt-2 text-[13px] font-extrabold text-accent">
           {summarizePlan(
             exercise.exerciseType,
             exercise.measure,
@@ -302,14 +302,14 @@ export function ExerciseCard({
                 <button
                   onClick={() => onToggleDone?.(si)}
                   aria-label="완료 체크"
-                  className={`h-10 w-10 flex-none ${doneClass(s.done)}`}
+                  className={`tap-44 h-10 w-10 flex-none ${doneClass(s.done)}`}
                 >
                   <Icon name="check" size={16} strokeWidth={2.6} />
                 </button>
               )}
             </div>
             {pace && (
-              <p className="mt-1.5 text-[12.5px] font-extrabold text-accent tabular-nums">페이스 {pace}</p>
+              <p className="mt-1.5 text-[13px] font-extrabold text-accent tabular-nums">페이스 {pace}</p>
             )}
             </div>
             );
@@ -335,7 +335,7 @@ export function ExerciseCard({
                 <button
                   onClick={() => onToggleDone?.(si)}
                   aria-label={`${si + 1}세트 완료`}
-                  className={`h-10 w-10 flex-none ${doneClass(s.done)} ${active ? "" : "opacity-60"}`}
+                  className={`tap-44 h-10 w-10 flex-none ${doneClass(s.done)} ${active ? "" : "opacity-60"}`}
                 >
                   <Icon name="check" size={16} strokeWidth={2.6} />
                 </button>
@@ -354,7 +354,7 @@ export function ExerciseCard({
             <button
               onClick={onAddSet}
               aria-label="+ 세트"
-              className="flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong text-[12.5px] font-bold text-text"
+              className="flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong text-[13px] font-bold text-text"
             >
               <Icon name="plus" size={15} />
               세트 추가
@@ -365,7 +365,7 @@ export function ExerciseCard({
         <>
           <table className="mt-2 w-full">
             <thead>
-              <tr className="text-[10.5px] tracking-wider text-faint">
+              <tr className="text-[11px] tracking-wider text-faint">
                 <th className="w-10 pb-1 font-bold">SET</th>
                 {isWeight && <th className="pb-1 font-bold">KG</th>}
                 <th className="pb-1 font-bold">REPS</th>
@@ -391,7 +391,7 @@ export function ExerciseCard({
                       <button
                         onClick={() => onToggleDone?.(si)}
                         aria-label={`${si + 1}세트 완료`}
-                        className={`mx-auto h-9 w-9 ${doneClass(s.done)} ${active ? "" : "opacity-60"}`}
+                        className={`tap-44 mx-auto h-9 w-9 ${doneClass(s.done)} ${active ? "" : "opacity-60"}`}
                       >
                         <Icon name="check" size={15} strokeWidth={2.6} />
                       </button>
@@ -413,7 +413,7 @@ export function ExerciseCard({
             <button
               onClick={onAddSet}
               aria-label="+ 세트"
-              className="flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong text-[12.5px] font-bold text-text"
+              className="flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong text-[13px] font-bold text-text"
             >
               <Icon name="plus" size={15} />
               세트 추가

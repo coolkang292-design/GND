@@ -34,7 +34,7 @@ export function WorkoutStampReveal({ dateKey, variant }: {
       {/* Keep the orange/gold good-omen copy without weakening the shared achievement. */}
       {specialLine && (
         <p data-testid="stamp-special-line"
-          className="gnd-stamp-reveal-submessage mt-1 text-[12.5px] font-bold text-muted"
+          className="gnd-stamp-reveal-submessage mt-1 text-[13px] font-bold text-muted"
           style={{ animationDelay: `${STAMP_SPECIAL_LINE_DELAY_MS}ms` }}>
           {specialLine}
         </p>

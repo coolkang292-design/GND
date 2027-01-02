@@ -50,10 +50,10 @@ export default function GlobalError({
         <div className="w-full max-w-[430px] min-h-dvh flex flex-col gap-3 bg-bg p-4">
           <header className="pt-2">
             <h1 className="text-[19px] font-extrabold tracking-tight">
-              앱을 여는 데 실패했어요
+              앱이 스쿼트하다 못 일어났어요
             </h1>
-            <p className="mt-1 text-[12.5px] text-muted">
-              잠시 후 다시 시도해보세요. 계속 그러면 아래로 알려주세요.
+            <p className="mt-1 text-[13px] text-muted">
+              다시 시도를 눌러 주세요. 계속 그러면 아래로 알려 주세요.
             </p>
           </header>
 

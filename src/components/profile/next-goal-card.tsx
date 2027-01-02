@@ -4,7 +4,7 @@ import {
   toRemainingDisplay,
   type Achievement,
 } from "@/lib/domain/achievements";
-import { ProgressBar } from "./progress-bar";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { badgeImageSrc } from "@/lib/domain/badge-art";
 
 /** 최상단 "다음 목표" 카드 — 열자마자 한 번 더 하게 만드는 핵심. */
@@ -27,16 +27,16 @@ export function NextGoalCard({ goal }: { goal: Achievement | null }) {
         <Image src={badgeImageSrc(goal.key)} alt="" width={48} height={48} sizes="48px" className="flex-none opacity-40 grayscale" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-extrabold">{goal.title}</p>
-          <p className="text-[11.5px] text-muted">{goal.description}</p>
+          <p className="text-[12px] text-muted">{goal.description}</p>
         </div>
       </div>
       <div className="mt-3">
-        <ProgressBar progress={goal.progress} state="active" />
+        <ProgressBar percent={goal.progress * 100} label={goal.title} />
         <div className="mt-1.5 flex items-baseline justify-between">
-          <span className="text-[12.5px] font-bold">
+          <span className="text-[13px] font-bold">
             {cur.amount} / {tgt.amount}{tgt.unit}
           </span>
-          <span className="text-[11.5px] text-muted">
+          <span className="text-[12px] text-muted">
             앞으로 {rem.amount}{rem.unit}
           </span>
         </div>

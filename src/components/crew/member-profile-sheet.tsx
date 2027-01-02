@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import Image from "next/image";
 import { cappedLevelCaption } from "@/lib/domain/level-caption";
 import { CharacterImage } from "@/components/character-image";
@@ -136,18 +137,8 @@ export function MemberProfileBody({
           <p className="mt-1.5 text-[11px] text-faint">
             누적 {profile.totalXp.toLocaleString()} XP
           </p>
-          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full rounded-full bg-accent-fill"
-              style={{ width: `${pct}%` }}
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="현재 레벨 구간 진행률"
-            />
-          </div>
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <ProgressBar percent={pct} label="현재 레벨 구간 진행률" className="mt-2" />
+          <p className="mt-1.5 text-[12px] text-muted">
             {profile.levelCapped
               ? cappedLevelCaption({ compact: true })
               : maxed
@@ -183,7 +174,7 @@ export function MemberProfileBody({
       {(profile.bio || profile.instagramUrl || profile.youtubeUrl) && (
         <div className="mt-3.5 flex flex-col gap-2">
           {profile.bio && (
-            <p className="text-[13.5px] leading-snug break-words">
+            <p className="text-[14px] leading-snug break-words">
               {profile.bio}
             </p>
           )}
@@ -235,7 +226,7 @@ export function MemberProfileBody({
           )}
         </div>
         {(streak !== undefined && streak > 0) || (distance && stats) ? (
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <p className="mt-1.5 text-[12px] text-muted">
             {streak !== undefined && streak > 0 && <>🔥 연속 {streak}일</>}
             {streak !== undefined && streak > 0 && distance && stats && " · "}
             {distance && stats && <>이번 주 {stats.weekDays}일</>}
@@ -272,7 +263,7 @@ export function MemberProfileBody({
           </p>
         </div>
         {earned.length === 0 ? (
-          <p className="mt-1.5 text-[11.5px] text-muted">
+          <p className="mt-1.5 text-[12px] text-muted">
             아직 획득한 배지가 없어요
           </p>
         ) : (
@@ -299,7 +290,7 @@ export function MemberProfileBody({
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-[11.5px] leading-snug text-muted">
+                  <p className="mt-0.5 text-[12px] leading-snug text-muted">
                     {badge.description}
                   </p>
                 </div>
@@ -585,10 +576,10 @@ export function MemberProfileSheet({
       onClick={() => setEditOpen(true)}
       className="flex w-full flex-col items-center gap-0.5 rounded-card border border-accent/40 bg-accent-weak px-4 py-3"
     >
-      <span className="text-[13.5px] font-extrabold text-accent">
+      <span className="text-[14px] font-extrabold text-accent">
         ✨ 나를 한 줄로 소개해요
       </span>
-      <span className="text-[11.5px] font-bold text-muted">
+      <span className="text-[12px] font-bold text-muted">
         땀짝이 나를 알아야 같이 운동하자고 말을 걸어요
       </span>
     </button>
@@ -722,7 +713,7 @@ export function MemberProfileSheet({
         {/* ⚠️ 성공은 **사진이 바뀌는 것 자체**가 알린다 — "저장했어요"를 따로 적지
             않는다. 실패만 말한다. */}
         {avatarError && (
-          <p role="alert" className="mt-2 text-[12.5px] text-warn">
+          <p role="alert" className="mt-2 text-[13px] text-warn">
             {avatarError}
           </p>
         )}
@@ -778,7 +769,7 @@ export function MemberProfileSheet({
             )}
 
             {requestError && (
-              <p role="alert" className="text-[12.5px] font-bold text-warn">
+              <p role="alert" className="text-[13px] font-bold text-warn">
                 {requestError}
               </p>
             )}
@@ -813,7 +804,7 @@ export function MemberProfileSheet({
         )}
 
         {!failure && (!profile || !catalog) && (
-          <p aria-busy="true" className="mt-4 text-[12.5px] text-muted">
+          <p aria-busy="true" className="mt-4 text-[13px] text-muted">
             불러오는 중…
           </p>
         )}
@@ -860,7 +851,7 @@ export function MemberProfileSheet({
             onClick={() => setModerating(true)}
             /* ⚠️ 시트 컨테이너가 flex가 아니라 block이다 — `self-center`는 안 먹는다.
                `mx-auto`가 통하려면 block 요소여야 해서 `block`을 같이 준다. */
-            className="mx-auto mt-4 block text-[11.5px] font-bold text-faint underline underline-offset-2"
+            className="mx-auto mt-4 block text-[12px] font-bold text-faint underline underline-offset-2"
           >
             차단하기
           </button>

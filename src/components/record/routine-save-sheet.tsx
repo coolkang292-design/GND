@@ -191,7 +191,7 @@ function SaveSheet({
         ) : (
           <>
             {full ? (
-              <p className="mt-4 flex-none rounded-card-sm border border-warn/40 bg-surface-2 p-3 text-[12.5px] font-bold text-warn">
+              <p className="mt-4 flex-none rounded-card-sm border border-warn/40 bg-surface-2 p-3 text-[13px] font-bold text-warn">
                 {`루틴 슬롯 ${slotLimit}개를 모두 썼어요. ${
                   nextSlotLevel !== null
                     ? `Lv.${nextSlotLevel}을 달성하면 슬롯이 하나 늘어나요.`

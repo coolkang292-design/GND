@@ -55,7 +55,7 @@ export function RecordNumberInput({
         }
       />
       {tile && <span className={RUN_UNIT_CLASS}>{unit}</span>}
-      {error && <span role="alert" className="mt-1 block basis-full text-[10px] text-warn">{error}</span>}
+      {error && <span role="alert" className="mt-1 block basis-full text-[11px] text-warn">{error}</span>}
     </label>
   );
 }

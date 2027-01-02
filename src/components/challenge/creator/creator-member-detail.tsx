@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import Link from "next/link";
 import { UserAvatar } from "@/components/user-avatar";
 import { CheerActions } from "@/components/feed/cheer-actions";
@@ -54,7 +55,7 @@ export function CreatorMemberDetailScreen({
         <UserAvatar userId={member.id} src={member.avatarUrl} label={member.nickname} className="grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2 text-[34px]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[20px] font-black">{member.nickname}</p>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted">
             {detail.week ? `챌린지 ${detail.week}주차` : "시작 전"}
             {member.joinedAt && ` · ${formatMonthDay(member.joinedAt)} 합류`}
           </p>
@@ -74,7 +75,7 @@ export function CreatorMemberDetailScreen({
           // 아이콘을 위로 — 375px 3칸에서 "현재 스트릭"이 "스트/릭"으로 갈렸다(2026-10-25 미리보기 확인)
           <div key={s.label} className={`${card} p-3`}>
             <Icon name={s.icon} size={18} className={s.tone} />
-            <p className="mt-1 whitespace-nowrap text-[11.5px] font-bold text-muted">{s.label}</p>
+            <p className="mt-1 whitespace-nowrap text-[12px] font-bold text-muted">{s.label}</p>
             <p className="mt-0.5 text-[22px] font-black tabular-nums">{s.value}</p>
           </div>
         ))}
@@ -84,21 +85,19 @@ export function CreatorMemberDetailScreen({
       <section className={`${card} p-3.5`}>
         <SectionTitle icon="target" title="개인 목표" />
         {detail.goals.length === 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted">아직 목표를 정하지 않았어요.</p>
+          <p className="mt-3 text-[13px] text-muted">아직 목표를 정하지 않았어요.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {detail.goals.map((g) => (
               // 이름이 길다("웨이트 운동일(하루 1종목+)") — 한 줄을 다 쓰고 막대는 아래에 둔다
               <li key={g.key} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-[13.5px] font-bold">{g.label}</span>
+                  <span className="min-w-0 text-[14px] font-bold">{g.label}</span>
                   <span className="shrink-0 text-[13px] font-bold tabular-nums">
                     {g.actual}<span className="text-muted"> / {g.target}{g.unit}</span>
                   </span>
                 </div>
-                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface-3" aria-hidden>
-                  <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.min(100, Math.round(g.rate * 100))}%` }} />
-                </span>
+                <ProgressBar percent={Math.min(100, Math.round(g.rate * 100))} label={g.label} className="mt-1.5" />
               </li>
             ))}
           </ul>
@@ -118,9 +117,9 @@ export function CreatorMemberDetailScreen({
       <section className={`${card} p-3.5`}>
         <SectionTitle icon="bell" title="최근 활동" />
         {challenge.status !== "active" ? (
-          <p className="mt-3 text-[12.5px] text-muted">진행 중인 챌린지에서만 활동 기록을 보여 드려요.</p>
+          <p className="mt-3 text-[13px] text-muted">진행 중인 챌린지에서만 활동 기록을 보여 드려요.</p>
         ) : detail.recent.length === 0 ? (
-          <p className="mt-3 text-[12.5px] text-muted">아직 이 챌린지에서 인증한 운동이 없어요.</p>
+          <p className="mt-3 text-[13px] text-muted">아직 이 챌린지에서 인증한 운동이 없어요.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {detail.recent.map((r) => (
@@ -129,8 +128,8 @@ export function CreatorMemberDetailScreen({
                   <Icon name={r.hasPhoto ? "camera" : "dumbbell"} size={18} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <strong className="block truncate text-[13.5px]">{r.title ?? "운동"} 인증을 완료했어요.</strong>
-                  {r.cheerCount > 0 && <span className="text-[11.5px] text-muted">응원 {r.cheerCount}개</span>}
+                  <strong className="block truncate text-[14px]">{r.title ?? "운동"} 인증을 완료했어요.</strong>
+                  {r.cheerCount > 0 && <span className="text-[12px] text-muted">응원 {r.cheerCount}개</span>}
                 </span>
                 <span className="shrink-0 text-[11px] text-muted">{r.when}</span>
               </li>
@@ -154,7 +153,7 @@ export function CreatorMemberDetailScreen({
         </section>
       ) : (
         challenge.status === "active" && (
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[12px] text-muted">
             응원은 회원이 운동하고 있을 때 보낼 수 있어요. 쉬고 있는 회원에게 보내는 안부 메시지는 다음 단계에서 준비해요.
           </p>
         )

@@ -357,7 +357,7 @@ function FeedContent({ auth }: { auth: ReturnType<typeof useAuth> }) {
           <NotificationBell />
         </div>
         <div className="mt-2 flex items-baseline gap-2.5">
-          <h1 className="text-[26px] font-black tracking-tight">피드</h1>
+          <h1 className="text-[28px] font-black tracking-tight">피드</h1>
           <p className="text-[13px] text-muted">오늘도, 더 강한 우리가.</p>
         </div>
       </header>

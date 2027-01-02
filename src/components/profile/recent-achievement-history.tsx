@@ -94,7 +94,7 @@ export function AchievementHistoryTimeline({ events }: { events: AchievementEven
                         <EventSymbol type={event.type} />
                         <div className="min-w-0 flex-1">
                           <p className="break-keep text-[15px] font-extrabold">{event.title}</p>
-                          <p className="mt-1 text-[11.5px] leading-snug text-muted">{event.detail}</p>
+                          <p className="mt-1 text-[12px] leading-snug text-muted">{event.detail}</p>
                         </div>
                       </div>
                       <time dateTime={day} className="mt-1 block text-right text-[11px] tabular-nums text-muted">

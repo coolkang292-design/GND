@@ -93,7 +93,7 @@ function Performance({ metrics }: { metrics: WorkoutAnalysis }) {
       )}
       <ul className="mt-1.5 flex flex-col gap-1">
         {highlights.map((h) => (
-          <li key={h.name} className="text-[12.5px] leading-snug">
+          <li key={h.name} className="text-[13px] leading-snug">
             <span className="font-extrabold">{h.name}</span>{" "}
             <span className={`font-bold ${toneClass(h.tone)}`}>{h.detail}</span>
           </li>
@@ -144,7 +144,7 @@ function FeedbackView({ feedback }: { feedback: CoachFeedback }) {
       <ItemList title="주의할 점" mark="!" items={feedback.cautions} />
       <ItemList title="다음 운동에서" mark="→" items={feedback.next_actions} />
       <p className="mt-3 text-[13px] leading-relaxed text-muted">{feedback.coach_message}</p>
-      <p className="mt-2 text-[10.5px] text-faint">
+      <p className="mt-2 text-[11px] text-faint">
         내 지난 기록을 같은 기준으로 비교하고, AI가 문장으로 정리한 참고용 분석이에요.
         계획은 자동으로 바뀌지 않아요.
       </p>
@@ -340,7 +340,7 @@ export function CoachCard({
           <button
             type="button"
             onClick={() => setPhase("dismissed")}
-            className="mt-1 h-9 w-full text-[11.5px] font-bold text-faint"
+            className="mt-1 h-9 w-full text-[12px] font-bold text-faint"
           >
             다음에
           </button>
@@ -384,7 +384,7 @@ export function CoachCard({
                 className="flex h-16 flex-col items-center justify-center gap-0.5 rounded-card border border-line bg-surface-2 disabled:opacity-50"
               >
                 <span aria-hidden className="text-2xl leading-none">{choice.emoji}</span>
-                <span className="text-[10.5px] font-bold">{choice.label}</span>
+                <span className="text-[11px] font-bold">{choice.label}</span>
               </button>
             ))}
           </div>
@@ -392,7 +392,7 @@ export function CoachCard({
             type="button"
             disabled={submitting}
             onClick={() => void submitEffort(null)}
-            className="mt-1.5 h-9 w-full text-[11.5px] font-bold text-faint"
+            className="mt-1.5 h-9 w-full text-[12px] font-bold text-faint"
           >
             체감 없이 기록만으로 분석
           </button>

@@ -32,10 +32,10 @@ export default function Error({
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
       <header className="pt-2">
         <h1 className="text-[19px] font-extrabold tracking-tight">
-          화면을 여는 데 실패했어요
+          화면이 스쿼트하다 못 일어났어요
         </h1>
-        <p className="mt-1 text-[12.5px] text-muted">
-          잠시 후 다시 시도해보세요. 계속 그러면 아래로 알려주세요.
+        <p className="mt-1 text-[13px] text-muted">
+          다시 시도를 눌러 주세요. 계속 그러면 아래로 알려 주세요.
         </p>
       </header>
 

@@ -105,7 +105,7 @@ function LandingWordmark() {
       <div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/gnd/brand/logo.png" alt="GND" width={240} height={80} className="h-[40px] w-auto" />
-        <span className="mt-2 block text-[10.5px] font-semibold tracking-[0.42em] text-text/90">
+        <span className="mt-2 block text-[11px] font-semibold tracking-[0.42em] text-text/90">
           PERFORMANCE SOCIAL
         </span>
       </div>

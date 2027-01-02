@@ -104,7 +104,7 @@ export function ExerciseReorderSheet({
                   <span className={`block truncate text-sm font-bold ${finished ? "text-muted" : ""}`}>
                     {exercise.name}
                   </span>
-                  <span className={`block text-[11.5px] font-bold ${current ? "text-accent" : "text-muted"}`}>
+                  <span className={`block text-[12px] font-bold ${current ? "text-accent" : "text-muted"}`}>
                     {statusOf(exercise)}
                   </span>
                 </span>

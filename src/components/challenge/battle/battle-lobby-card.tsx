@@ -75,7 +75,7 @@ export function BattleLobbyCard({
       <div className="relative">
         <p className="text-center text-[10.5px] font-extrabold tracking-[0.2em] text-muted">GND CHALLENGE</p>
         <h2 className="text-center font-mono text-[24px] font-black italic tracking-wide text-accent">NEXT BATTLE</h2>
-        <p className="text-center text-[11.5px] text-muted">다음 상대, 누구로 할까요?</p>
+        <p className="text-center text-[12px] text-muted">다음 상대, 누구로 할까요?</p>
 
         <div className="mt-2 flex items-stretch gap-1">
           <LobbyMe userId={userId} nickname={myNickname} avatarUrl={myAvatarUrl} />
@@ -99,7 +99,7 @@ export function BattleLobbyCard({
         {crewList.length > 0 && (
           <div className="mt-3 rounded-card-sm bg-surface/60 px-3 pt-2 pb-1.5" data-testid="lobby-crew">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[12.5px] font-extrabold text-text">내 땀짝 {crewList.length}명</span>
+              <span className="text-[13px] font-extrabold text-text">내 땀짝 {crewList.length}명</span>
               <span className="truncate text-[11px] text-muted" aria-live="polite">
                 {picked.length > 0 ? `${picked.length}명 골랐어요` : "눌러서 같이 할 사람 고르기"}
               </span>
@@ -167,7 +167,7 @@ export function BattleLobbyCard({
         )}
 
         {endedCount > 0 && (
-          <p className="mt-2 text-center text-[11.5px] text-muted">지난 챌린지 {endedCount}개 · 아래에서 결과 보기</p>
+          <p className="mt-2 text-center text-[12px] text-muted">지난 챌린지 {endedCount}개 · 아래에서 결과 보기</p>
         )}
       </div>
     </section>

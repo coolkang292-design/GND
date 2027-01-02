@@ -81,23 +81,23 @@ export function GrowthTimeline({
 
               <div className="min-w-0 flex-1 pb-3.5">
                 <p
-                  className={`text-[12.5px] font-bold ${
+                  className={`text-[13px] font-bold ${
                     current ? "text-accent" : done ? "text-text" : "text-muted"
                   }`}
                 >
                   Lv.{d.level}
                   {evolves && (
-                    <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[10px] font-extrabold text-muted">
+                    <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 py-0.5 text-[11px] font-extrabold text-muted">
                       {currentStage === undefined ? `${d.stageName} 진화` : d.stageIndex <= currentStage ? `${d.stageName} 진화 완료` : `${d.stageName} 진화 목표`}
                     </span>
                   )}
                   {current && (
-                    <span className="ml-1.5 text-[10.5px] font-extrabold">
+                    <span className="ml-1.5 text-[11px] font-extrabold">
                       현재
                     </span>
                   )}
                 </p>
-                <p className="mt-0.5 text-[10.5px] text-faint">
+                <p className="mt-0.5 text-[11px] text-faint">
                   누적 {d.requiredTotalXp.toLocaleString()} XP
                   {!done && !current &&
                     ` · ${Math.max(0, d.requiredTotalXp - totalXp).toLocaleString()} XP 남음`}

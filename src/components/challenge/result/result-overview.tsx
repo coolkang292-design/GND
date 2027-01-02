@@ -68,7 +68,7 @@ export function ResultOverview({
                 <span className="ml-0.5 text-[14px]">점</span>
               </p>
               {mine.tieLine && (
-                <p data-testid="tie-line" className="text-[10.5px] leading-tight text-muted">
+                <p data-testid="tie-line" className="text-[11px] leading-tight text-muted">
                   {mine.tieLine}
                 </p>
               )}
@@ -86,7 +86,7 @@ export function ResultOverview({
               data-testid="metric-cell"
               className={`flex flex-col items-center gap-0.5 px-1 py-3 text-center ${i > 0 ? "border-l border-line" : ""}`}
             >
-              <span className="text-[10.5px] text-muted">{c.label}</span>
+              <span className="text-[11px] text-muted">{c.label}</span>
               <span className="font-mono text-[14px] font-extrabold">{c.value}</span>
               <span className={`text-[11px] font-bold ${c.rank === 1 ? "text-gold" : "text-muted"}`}>
                 {c.rank === null ? "-" : `(${c.rank}위)`}
@@ -104,7 +104,7 @@ export function ResultOverview({
         <button
           type="button"
           onClick={onOpenFinal}
-          className="mx-2 mt-3 flex h-11 w-[calc(100%-1rem)] items-center justify-center gap-1 rounded-[12px] border border-accent/60 text-[13.5px] font-extrabold text-accent"
+          className="mx-2 mt-3 flex h-11 w-[calc(100%-1rem)] items-center justify-center gap-1 rounded-[12px] border border-accent/60 text-[14px] font-extrabold text-accent"
         >
           전체 랭킹 보기
           <Icon name="chevron" size={15} />

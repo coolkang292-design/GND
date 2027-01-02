@@ -41,7 +41,7 @@ export function HistorySheet({
           <h3 id="history-sheet-title" className="text-lg font-extrabold">
             {title}
           </h3>
-          <p className="text-[12.5px] font-bold text-muted">{count}건</p>
+          <p className="text-[13px] font-bold text-muted">{count}건</p>
         </div>
 
         <div className="mt-3">{children}</div>

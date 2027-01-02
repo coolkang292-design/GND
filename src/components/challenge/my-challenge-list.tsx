@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import type { MyChallenge } from "@/lib/challenge";
@@ -162,9 +163,7 @@ function ChallengeCard({
             </p>
             <span className="text-[13px] font-bold text-muted tabular-nums">{pct}%</span>
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3">
-            <div className="h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
-          </div>
+          <ProgressBar percent={pct} label="지난 날짜" className="mt-1.5" />
           <CardAction
             action={action}
             id={c.id}
@@ -216,19 +215,17 @@ function ChallengeCard({
         onClick={() => onOpen(c.id)}
         className="min-w-0 flex-1 text-left"
       >
-        <p className="truncate text-[14.5px] font-extrabold">
+        <p className="truncate text-[15px] font-extrabold">
           {c.competition_mode === "team" && (
-            <span className="mr-1.5 rounded bg-accent/15 px-1 py-px align-middle text-[10.5px] font-extrabold text-accent">
+            <span className="mr-1.5 rounded bg-accent/15 px-1 py-px align-middle text-[11px] font-extrabold text-accent">
               단체전
             </span>
           )}
           {c.name}
         </p>
-        <p className="mt-0.5 truncate text-[11.5px] font-bold text-muted">{statusLine}</p>
+        <p className="mt-0.5 truncate text-[12px] font-bold text-muted">{statusLine}</p>
         {section === "active" && c.myStatus !== "dropped" && (
-          <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-3">
-            <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${pct}%` }} />
-          </span>
+          <ProgressBar percent={pct} label="지난 날짜" size="sm" className="mt-1.5" />
         )}
       </button>
       <CardAction

@@ -55,10 +55,10 @@ export function ChallengeHero({
             {status === "active" ? "진행 중" : "종료"}
           </span>
           <h1 className="line-clamp-2 max-w-[88%] text-[22px] leading-tight font-black">{name}</h1>
-          <p className="flex items-center gap-2 text-[12.5px] text-muted">
+          <p className="flex items-center gap-2 text-[13px] text-muted">
             {formatPeriod(startDate, endDate)}
             {status === "active" && dday !== undefined && (
-              <span className="rounded-md border border-accent/60 px-1.5 text-[11.5px] font-extrabold text-accent">
+              <span className="rounded-md border border-accent/60 px-1.5 text-[12px] font-extrabold text-accent">
                 {dday <= 0 ? "D-DAY" : `D-${dday}`}
               </span>
             )}
@@ -73,7 +73,7 @@ export function ChallengeHero({
                 />
               ))}
               {more > 0 && (
-                <span className="grid h-7 min-w-7 place-items-center rounded-full border-2 border-bg bg-surface-3 px-1 text-[10.5px] font-extrabold">
+                <span className="grid h-7 min-w-7 place-items-center rounded-full border-2 border-bg bg-surface-3 px-1 text-[11px] font-extrabold">
                   +{more}
                 </span>
               )}

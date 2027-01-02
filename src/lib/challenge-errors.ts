@@ -66,7 +66,7 @@ export function teamErrorMessage(msg: string): string | null {
   if (msg.includes("invalid_team_size")) return "팀 인원은 2~5명 사이로 정해 주세요";
   if (msg.includes("team_full")) {
     const n = codeValue(msg, "team_full");
-    return n ? `자리가 다 찼어요 (정원 ${n}명)` : "자리가 다 찼어요";
+    return n ? `자리가 다 찼어요 (정원 ${n}명). 월요일 벤치만큼 인기네요.` : "자리가 다 찼어요. 월요일 벤치만큼 인기네요.";
   }
   if (msg.includes("team_not_found")) return "팀을 찾을 수 없어요. 새로고침해 주세요";
   if (msg.includes("team_roster_incomplete")) {

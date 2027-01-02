@@ -62,7 +62,7 @@ export function ProtectRecordsCard() {
   return (
     <section className="rounded-card border border-accent/40 bg-surface p-4 shadow-card">
       <h2 className="text-[15px] font-extrabold">방금 기록, 지켜 둘까요?</h2>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+      <p className="mt-1 text-[13px] leading-relaxed text-muted">
         지금은 <b className="text-text">이 브라우저에만</b> 저장돼 있어요. 카카오·구글을
         연결하면 폰을 바꾸거나 앱을 깔아도 기록이 그대로예요.
       </p>
@@ -81,7 +81,7 @@ export function ProtectRecordsCard() {
         {googleBlocked && <GoogleBlockedNote />}
       </div>
       {error && (
-        <p className="mt-2 text-[12.5px] text-danger" role="alert">
+        <p className="mt-2 text-[13px] text-danger" role="alert">
           {error}
         </p>
       )}

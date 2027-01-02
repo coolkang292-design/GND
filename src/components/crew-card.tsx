@@ -87,7 +87,7 @@ export function CrewCard() {
           다 단언한다 — 접힌 상태의 부재와 펼친 상태의 존재. */}
       <div className="flex items-center justify-between gap-2">
         {/* 옛 표기는 `👥`였다 (2026-08-07 2차 시안으로 교체) */}
-        <h3 className="flex items-center gap-1.5 text-sm font-extrabold">
+        <h3 className="flex items-center gap-1.5 text-[16px] font-extrabold">
           <Icon name="users" size={20} className="text-accent" />
           친구 초대하기
         </h3>
@@ -95,9 +95,10 @@ export function CrewCard() {
           type="button"
           onClick={() => setShowDetail((v) => !v)}
           aria-expanded={showDetail}
-          className="flex-none text-xs font-bold text-accent"
+          className="tap-44 flex flex-none items-center gap-0.5 text-xs font-bold text-accent"
         >
           자세히
+          <Icon name="chevron" size={14} className={showDetail ? "-rotate-90" : "rotate-90"} />
         </button>
       </div>
       <p className="mt-1 text-xs text-muted">
@@ -112,7 +113,7 @@ export function CrewCard() {
 
            ⚠️ 가입 방법이 바뀌면 이 문구도 같이 바꾼다. 옛 문구("닉네임만 정하면 바로
            시작해요")를 남겨 두면 친구가 로그인 화면을 보고 잘못 온 줄 안다. */
-        <div className="mt-2 flex flex-col gap-1.5 rounded-card-sm border border-line bg-surface-2 p-3 text-[11.5px] leading-relaxed text-muted">
+        <div className="mt-2 flex flex-col gap-1.5 rounded-card-sm border border-line bg-surface-2 p-3 text-[12px] leading-relaxed text-muted">
           {/* ⚠️ 2026-08-08에 "이 크루에 바로 들어와요" → "바로 친구가 돼요"로
               고쳤다. 0061 전에는 링크가 실제로 그룹에 넣었고, 지금은 친구를 맺는다.
               문구를 안 고치면 화면이 거짓말을 한다. */}
@@ -127,12 +128,12 @@ export function CrewCard() {
 
       <button
         onClick={copyInvite}
-        className="mt-3 flex w-full items-center justify-between rounded-card-sm border border-line bg-surface-2 px-3 py-2.5"
+        className="mt-3 flex w-full items-center justify-between rounded-card-sm border border-line bg-surface-2 py-1.5 pr-1.5 pl-3"
       >
         <span className="font-mono text-sm font-extrabold tracking-wider">
           {inviteCode}
         </span>
-        <span className="text-xs font-bold text-accent">
+        <span className="flex h-9 items-center gap-1 rounded-full bg-accent px-3 text-xs font-extrabold text-accent-ink">
           {copied ? "복사됨 ✓" : "초대 링크 복사"}
         </span>
       </button>

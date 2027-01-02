@@ -59,7 +59,7 @@ export function HeaderStreak({
     /* ⚠️ 옛 구호(`오늘도 GND 탈출하자 🔥`)는 `12.5px text-muted`였다. 그건 읽지 않아도
        되는 장식이라 흐려도 됐지만, 이 줄은 **오늘 운동할지 말지를 가르는 정보**다
        (2026-08-13 사용자 지시로 키웠다). 흐린 회색으로 두면 맨 위에 올린 의미가 없다. */
-    <p className="mt-0.5 flex items-center gap-1.5 text-[14.5px] font-extrabold text-text">
+    <p className="mt-0.5 flex items-center gap-1.5 text-[15px] font-extrabold text-text">
       <UiIcon name={streak > 0 ? "streak-on" : "streak-off"} size={17} />
       {headerStreakText(streak, todayDone)}
     </p>

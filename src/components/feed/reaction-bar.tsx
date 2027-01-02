@@ -107,7 +107,7 @@ export function ReactionBar({
       aria-pressed={liked}
       aria-label={`좋아요 ${total}`}
       /* 아이콘이 작아도 손가락이 닿아야 한다 — 세로 패딩으로 높이를 만든다 */
-      className={`flex items-center gap-1.5 py-1.5 leading-none ${
+      className={`tap-44 flex items-center gap-1.5 py-1.5 leading-none ${
         liked ? "text-accent" : "text-muted"
       }`}
     >

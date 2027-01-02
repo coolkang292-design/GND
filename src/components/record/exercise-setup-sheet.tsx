@@ -71,7 +71,7 @@ export function ExerciseSetupSheet({
         </button>
         <div className="min-w-0">
           <p className="text-sm font-extrabold">세트와 횟수 설정</p>
-          <p className="text-[11.5px] text-muted">
+          <p className="text-[12px] text-muted">
             그대로 두고 바로 추가해도 괜찮아요
           </p>
         </div>

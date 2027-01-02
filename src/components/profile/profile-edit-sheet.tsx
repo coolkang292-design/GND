@@ -313,7 +313,7 @@ export function ProfileEditSheet({
                     setAvatar(DEFAULT_AVATAR);
                     setDone(false);
                   }}
-                  className="h-9 rounded-card-sm border border-line text-[12.5px] font-bold text-muted"
+                  className="h-9 rounded-card-sm border border-line text-[13px] font-bold text-muted"
                 >
                   사진 빼고 캐릭터로
                 </button>

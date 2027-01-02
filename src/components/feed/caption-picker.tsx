@@ -107,7 +107,7 @@ export function CaptionPicker({
           {current === null ? "오늘 기분 남기기" : "기분 바꾸기"}
         </button>
         {error && (
-          <p className="text-[11.5px] font-bold text-accent">{error}</p>
+          <p className="text-[12px] font-bold text-accent">{error}</p>
         )}
       </div>
     );
@@ -126,7 +126,7 @@ export function CaptionPicker({
               onClick={() => void save(toggleChip(current, chip))}
               disabled={saving}
               aria-pressed={on}
-              className={`min-h-11 flex-none rounded-full border px-3 text-[12.5px] font-bold whitespace-nowrap transition-colors disabled:opacity-60 ${
+              className={`min-h-11 flex-none rounded-full border px-3 text-[13px] font-bold whitespace-nowrap transition-colors disabled:opacity-60 ${
                 on
                   ? "border-accent bg-accent-weak text-accent"
                   : "border-line bg-surface-2 text-muted"
@@ -141,7 +141,7 @@ export function CaptionPicker({
           onClick={() => setWriting((open) => !open)}
           disabled={saving}
           aria-expanded={writing}
-          className="min-h-11 flex-none rounded-full border border-line bg-surface-2 px-3 text-[12.5px] font-bold whitespace-nowrap text-muted disabled:opacity-60"
+          className="min-h-11 flex-none rounded-full border border-line bg-surface-2 px-3 text-[13px] font-bold whitespace-nowrap text-muted disabled:opacity-60"
         >
           직접 쓰기
         </button>
@@ -178,7 +178,7 @@ export function CaptionPicker({
             type="button"
             onClick={() => void save(null)}
             disabled={saving}
-            className="inline-flex min-h-11 items-center text-[11.5px] font-bold text-faint underline disabled:opacity-60"
+            className="inline-flex min-h-11 items-center text-[12px] font-bold text-faint underline disabled:opacity-60"
           >
             한마디 지우기
           </button>
@@ -186,13 +186,13 @@ export function CaptionPicker({
         <button
           type="button"
           onClick={() => setPicking(false)}
-          className="inline-flex min-h-11 items-center text-[11.5px] font-bold text-faint"
+          className="inline-flex min-h-11 items-center text-[12px] font-bold text-faint"
         >
           접기 ▲
         </button>
       </div>
 
-      {error && <p className="text-[11.5px] font-bold text-accent">{error}</p>}
+      {error && <p className="text-[12px] font-bold text-accent">{error}</p>}
     </div>
   );
 }

@@ -178,13 +178,13 @@ export default function CrewPage() {
       >
         <div>
           <h1 className="text-[19px] font-extrabold tracking-tight">땀짝</h1>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted">
             서로 수락한 사람끼리 운동 소식을 주고받아요
           </p>
         </div>
         <Link
           href="/profile"
-          className="tap-44 shrink-0 rounded-full border border-line px-3 py-1.5 text-[12.5px] font-bold text-muted"
+          className="tap-44 shrink-0 rounded-full border border-line px-3 py-1.5 text-[13px] font-bold text-muted"
         >
           닫기
         </Link>
@@ -220,9 +220,8 @@ export default function CrewPage() {
           />
         )}
         {searched && !result && (
-          <p className="px-1 text-[12.5px] text-muted">
-            그 닉네임을 쓰는 사람이 없어요. 닉네임은 정확히 일치해야 찾을 수
-            있어요.
+          <p className="px-1 text-[13px] text-muted">
+            그 닉네임은 아직 헬스장에 안 왔어요. 글자가 똑같은지 봐 주세요.
           </p>
         )}
       </section>

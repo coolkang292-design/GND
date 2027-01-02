@@ -74,11 +74,11 @@ export function TeamScoreboard({
               <div key={t.id} className={`rounded-card-sm border ${c.border} ${c.weak} p-2.5`}>
                 <p className={`text-[13px] font-extrabold ${c.text}`}>
                   {t.name}
-                  {t.id === myTeamId && <span className="ml-1 text-[10.5px] text-text">· 내 팀</span>}
+                  {t.id === myTeamId && <span className="ml-1 text-[11px] text-text">· 내 팀</span>}
                 </p>
                 <ul className="mt-1">
                   {t.userIds.map((id) => (
-                    <li key={id} className="truncate py-0.5 text-[12.5px] font-bold">
+                    <li key={id} className="truncate py-0.5 text-[13px] font-bold">
                       {nameOf(id)}
                       {id === myUserId && <span className="ml-0.5 text-faint">(나)</span>}
                     </li>
@@ -94,7 +94,7 @@ export function TeamScoreboard({
 
   if (!result.ok) {
     return (
-      <section role="alert" className="rounded-card border border-warn/40 bg-surface p-4 text-[12.5px] font-bold text-warn">
+      <section role="alert" className="rounded-card border border-warn/40 bg-surface p-4 text-[13px] font-bold text-warn">
         팀 점수를 계산하지 못했어요. 새로고침해 주세요.
       </section>
     );
@@ -124,7 +124,7 @@ export function TeamScoreboard({
         <div className="flex items-center gap-1.5">
           <span className={`h-2.5 w-2.5 flex-none rounded-full ${c.bg}`} aria-hidden />
           <span className={`min-w-0 flex-1 truncate text-[14px] font-extrabold ${c.text}`}>{t.name}</span>
-          {mine && <span className="text-[10.5px] font-extrabold text-text">내 팀</span>}
+          {mine && <span className="text-[11px] font-extrabold text-text">내 팀</span>}
           {mode === "final" && won && <Icon name="trophy" size={15} className="text-gold" label="우승" />}
         </div>
         <p className="mt-1.5 leading-none">
@@ -158,18 +158,18 @@ export function TeamScoreboard({
                   </span>
                 </button>
                 {mvp && (
-                  <span className="flex-none rounded bg-gold/20 px-1 text-[9.5px] font-extrabold text-gold">MVP</span>
+                  <span className="flex-none rounded bg-gold/20 px-1 text-[11px] font-extrabold text-gold">MVP</span>
                 )}
                 <span className="flex-none text-right font-mono text-[12px] leading-tight">
                   <b className="block">{pts(m.totalScore)}점</b>
-                  {m.missing && <span className="block text-[9.5px] text-muted">기록 없음</span>}
+                  {m.missing && <span className="block text-[11px] text-muted">기록 없음</span>}
                 </span>
               </li>
             );
           })}
           {/* 시작 때 고정한 인원보다 적으면(탈퇴 등) 그 자리도 0점으로 나눈다 — 숨기지 않는다 */}
           {Array.from({ length: Math.max(0, t.memberCount - t.members.length) }, (_, i) => (
-            <li key={`gone-${i}`} className="flex items-center justify-between py-1 text-[11.5px] text-faint">
+            <li key={`gone-${i}`} className="flex items-center justify-between py-1 text-[12px] text-faint">
               <span>떠난 자리</span>
               <span className="font-mono">0.00점</span>
             </li>
@@ -193,12 +193,12 @@ export function TeamScoreboard({
               </>
             )}
           </p>
-          <p className="mt-1 text-[11.5px] text-muted">{DECIDED_LINE[leader.decidedBy]}</p>
+          <p className="mt-1 text-[12px] text-muted">{DECIDED_LINE[leader.decidedBy]}</p>
         </div>
       ) : (
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-extrabold">팀 점수 (현재)</h2>
-          <span className="text-[11.5px] font-bold text-muted">
+          <span className="text-[12px] font-bold text-muted">
             {shared ? "동점이에요" : `${leader.name} 앞서는 중`}
           </span>
         </div>
@@ -223,7 +223,7 @@ export function TeamScoreboard({
           </span>
         )}
       </p>
-      <p className="mt-1.5 text-[10.5px] text-muted">
+      <p className="mt-1.5 text-[11px] text-muted">
         팀 점수 = 팀원 점수를 모두 더한 값이에요. 내 점수가 그대로 팀 점수에 더해져요.
       </p>
     </section>

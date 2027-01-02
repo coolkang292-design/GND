@@ -103,7 +103,7 @@ function ScheduleProgress({ step }: { step: ScheduleStep }) {
             aria-current={active ? "step" : undefined}
             className={`border-t-2 pt-2 ${active || complete ? "border-accent" : "border-line"}`}
           >
-            <span className={`block text-[10px] font-extrabold ${active ? "text-accent" : complete ? "text-text" : "text-muted"}`}>
+            <span className={`block text-[11px] font-extrabold ${active ? "text-accent" : complete ? "text-text" : "text-muted"}`}>
               {index + 1}. {STEP_LABEL[item]}
             </span>
           </li>
@@ -674,7 +674,7 @@ export function ProgramScheduleSetup({
             <span className="grid place-items-center text-[11px] font-bold text-muted">{weekIndex + 1}주</span>
             {schedule?.plans.slice(weekIndex * 3, weekIndex * 3 + 3).map((plan) => (
               <div key={`${plan.week}-${plan.session}`} data-testid="program-plan-date" className="rounded-card-sm border border-line bg-surface px-1 py-2.5 text-center">
-                <p className="text-[10px] font-bold text-accent">{plan.templateKey}</p>
+                <p className="text-[11px] font-bold text-accent">{plan.templateKey}</p>
                 <p className="mt-1 text-[11px] font-bold text-text">{dateLabel(plan.date)}</p>
               </div>
             ))}

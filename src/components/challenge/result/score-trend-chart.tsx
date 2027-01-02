@@ -39,7 +39,7 @@ function Bubble({
         textAnchor="middle"
         fontSize={11.5}
         fontWeight={800}
-        fill={strong ? "var(--accent-fill)" : "var(--text)"}
+        fill={strong ? "var(--accent-fill)" : "var(--muted)"}
         className="font-mono"
       >
         {value}
@@ -83,7 +83,7 @@ export function ScoreTrendChart({ points }: { points: { label: string; overall: 
             cx={x(i)}
             cy={y(p.overall)}
             r={i === last ? 5 : 4}
-            fill={i === 0 ? "var(--text)" : "var(--accent-fill)"}
+            fill={i === 0 ? "var(--muted)" : "var(--accent-fill)"}
             stroke="var(--surface)"
             strokeWidth={2}
           />

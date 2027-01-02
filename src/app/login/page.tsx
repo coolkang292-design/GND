@@ -179,7 +179,7 @@ export default function LoginPage() {
         {/* ⚠️ 설치 직후에만 나온다. "새로 가입하지 마세요"를 말하지 않으면
             사람들이 아래 "처음이신가요? 회원가입하기"를 누르고 기록이 갈린다. */}
         {loginAgain && (
-          <p className="relative mt-3 flex gap-2 rounded-2xl border border-accent/40 bg-accent-weak/60 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-text/85">
+          <p className="relative mt-3 flex gap-2 rounded-2xl border border-accent/40 bg-accent-weak/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-text/85">
             <Icon name="shield" size={16} className="mt-0.5 text-accent" />
             <span>
               {fromExpired ? "로그인이 풀렸지만 기록은 그대로 있어요. 전에" : "기록은 그대로 있어요. 아까 사파리에서"} 쓰던{" "}

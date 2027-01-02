@@ -72,7 +72,7 @@ export function StreakCard({ completedAts }: { completedAts: Date[] }) {
                     d.done ? "bg-accent-fill" : "border border-line bg-surface-2"
                   }`}
                 />
-                <span className="text-[10px] text-faint">
+                <span className="text-[11px] text-faint">
                   {weekdayLabel(d.key)}
                 </span>
               </span>

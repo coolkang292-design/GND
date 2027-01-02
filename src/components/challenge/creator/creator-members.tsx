@@ -154,7 +154,7 @@ export function CreatorMembers({
         <h2 className="text-[16px] font-extrabold">
           참여자 <span className="text-accent">{members.length}명</span>
         </h2>
-        <label className="flex items-center gap-1 text-[12.5px] font-bold text-muted">
+        <label className="flex items-center gap-1 text-[13px] font-bold text-muted">
           <span className="sr-only">정렬</span>
           <select
             value={sort}

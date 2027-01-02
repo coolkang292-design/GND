@@ -36,7 +36,7 @@ export function CompletionDetails({
         <span className="min-w-0">
           <span className="block text-sm font-extrabold">내 운동 분석 · 보상 보기</span>
           {summary && (
-            <span className="mt-0.5 block text-[12.5px] font-extrabold text-accent">{summary}</span>
+            <span className="mt-0.5 block text-[13px] font-extrabold text-accent">{summary}</span>
           )}
         </span>
         <Icon

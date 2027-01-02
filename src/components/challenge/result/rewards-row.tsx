@@ -21,14 +21,14 @@ export function RewardsRow({ r }: { r: PeriodRewards }) {
           className="relative flex flex-col items-center gap-1.5 rounded-card-sm border border-line bg-surface-2 px-2 py-3 text-center"
         >
           {t.isNew && (
-            <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[9.5px] font-black text-on-solid">
+            <span className="absolute right-1.5 top-1.5 rounded-full bg-gold px-1.5 text-[11px] font-black text-on-solid">
               NEW
             </span>
           )}
           <span className="grid h-12 w-12 place-items-center rounded-full bg-gold-weak text-gold">
             <Icon name={t.icon} size={26} />
           </span>
-          <p className="text-[11.5px] font-bold">{t.title}</p>
+          <p className="text-[12px] font-bold">{t.title}</p>
           <p className="font-mono text-[15px] font-black text-gold">{t.value}</p>
         </div>
       ))}

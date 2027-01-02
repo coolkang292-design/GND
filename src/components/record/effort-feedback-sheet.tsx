@@ -67,7 +67,7 @@ export function EffortFeedbackSheet({
         >
           {exerciseName}, 방금 세트 어땠나요?
         </h3>
-        <p className="mt-1 text-center text-[11.5px] text-muted">
+        <p className="mt-1 text-center text-[12px] text-muted">
           {isLastSet
             ? "다음 회차 권장 무게에 반영돼요."
             : "오늘 남은 세트 무게를 맞추는 데 써요."}
@@ -90,7 +90,7 @@ export function EffortFeedbackSheet({
         <button
           type="button"
           onClick={onPain}
-          className="mt-3 h-11 rounded-card border border-warn/40 text-[12.5px] font-bold text-warn"
+          className="mt-3 h-11 rounded-card border border-warn/40 text-[13px] font-bold text-warn"
         >
           통증이 있어요
         </button>
@@ -99,7 +99,7 @@ export function EffortFeedbackSheet({
           type="button"
           onClick={onClose}
           aria-label="체감을 남기지 않고 닫기"
-          className="mt-2 h-10 text-[11.5px] font-bold text-faint"
+          className="mt-2 h-10 text-[12px] font-bold text-faint"
         >
           건너뛰기
         </button>

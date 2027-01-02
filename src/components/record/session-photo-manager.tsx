@@ -222,7 +222,7 @@ export function SessionPhotoManager({
                 className="h-full w-full object-cover"
                 loading="lazy"
               />
-              <span className="absolute left-1 top-1 rounded-full bg-black/55 px-1.5 text-[10px] font-bold text-white">
+              <span className="absolute left-1 top-1 rounded-full bg-black/55 px-1.5 text-[11px] font-bold text-white">
                 {i + 1}
               </span>
               <button

@@ -32,7 +32,7 @@ export function ZeroWeightSheet({
         <h3 className="text-base font-extrabold">
           &lsquo;{exerciseName}&rsquo;를 무게 없이 하셨나요?
         </h3>
-        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
           무게를 <b>0kg</b>으로 완료하셨어요. 기구 없이 맨몸으로 한 운동이면{" "}
           <b>맨몸</b>으로 기록해야 챌린지의 <b>맨몸 실적</b>에 들어가요. 웨이트로
           두면 맨몸 횟수는 오르지 않아요.

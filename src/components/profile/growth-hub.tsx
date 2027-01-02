@@ -142,7 +142,7 @@ export function GrowthHub() {
     return (
       <section className="rounded-card border border-line bg-surface p-4 shadow-card">
         <p className="text-sm font-bold">성장 정보를 불러오지 못했어요</p>
-        <p className="mt-1 text-[11.5px] text-muted">
+        <p className="mt-1 text-[12px] text-muted">
           네트워크 상태를 확인한 뒤 다시 시도해주세요. 운동 기록은 영향을 받지
           않아요.
         </p>
@@ -166,7 +166,7 @@ export function GrowthHub() {
         aria-busy="true"
         className="rounded-card border border-line bg-surface p-4 shadow-card"
       >
-        <p className="text-[12.5px] text-muted">성장 정보를 불러오는 중…</p>
+        <p className="text-[13px] text-muted">성장 정보를 불러오는 중…</p>
       </section>
     );
   }

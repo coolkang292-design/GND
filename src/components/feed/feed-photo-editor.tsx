@@ -66,7 +66,7 @@ export function FeedPhotoEditor({
           {item.sessionIds.map((id, index) => (
             <div key={id} className="flex flex-col gap-1.5">
               {item.sessionIds.length > 1 && (
-                <p className="text-[11.5px] font-bold text-muted">
+                <p className="text-[12px] font-bold text-muted">
                   {index + 1}번째 운동
                 </p>
               )}

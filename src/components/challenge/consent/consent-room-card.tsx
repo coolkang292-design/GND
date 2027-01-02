@@ -159,7 +159,7 @@ export function ConsentRoomCard({
               src={p?.avatar_url ?? null}
               className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface text-base"
             />
-            <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">
+            <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
               {nameOf(id)}
               {mine && <span className="ml-1 text-faint">(나)</span>}
               {id === hostId && <span className="ml-1 text-[11px] text-muted">방장</span>}
@@ -242,7 +242,7 @@ export function ConsentRoomCard({
         참가 {room.joinedCount}/{teamSize * 2}명 · 목표 설정 {room.goalCount}/{room.joinedCount}명
       </p>
 
-      <p className="mt-2 text-[12.5px] font-bold">{room.nextStep}</p>
+      <p className="mt-2 text-[13px] font-bold">{room.nextStep}</p>
 
       <div className="mt-3 flex flex-col gap-3">
         {groups.map((g) => (
@@ -307,7 +307,7 @@ export function ConsentRoomCard({
           {room.iApproved ? "✓ 동의 완료 · 누르면 취소" : "전체 목표 확인 및 동의하기"}
         </button>
         {room.approveBlockedReason && (
-          <p className="mt-1 text-center text-[11.5px] text-muted">{room.approveBlockedReason}</p>
+          <p className="mt-1 text-center text-[12px] text-muted">{room.approveBlockedReason}</p>
         )}
         {room.canApprove && !room.iApproved && (
           <p className="mt-1 text-center text-[11px] text-muted">

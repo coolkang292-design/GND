@@ -35,12 +35,12 @@ export function ChallengeProofCard({
           <UiIcon name="goal" size={15} />
           이번 운동은 챌린지 성과에 안 잡혔어요
         </p>
-        <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
           운동 기록과 XP는 그대로 저장됐어요. 다만 지금 내 챌린지 목표와 맞는 게 없어요.
         </p>
         <ul className="mt-2 flex flex-col gap-1">
           {gains.map((gain) => (
-            <li key={gain.type} className="text-[12.5px] font-bold">
+            <li key={gain.type} className="text-[13px] font-bold">
               · {gain.label}{" "}
               <span className="font-normal text-muted">
                 (목표 {gain.target}

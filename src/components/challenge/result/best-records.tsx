@@ -38,9 +38,9 @@ export function BestRecords({ records }: { records: Records }) {
           className="flex min-w-[70px] flex-1 flex-col items-center gap-1 rounded-card-sm border border-line bg-surface-2 px-1 py-3 text-center"
         >
           <Icon name={t.icon} size={22} className="text-accent" />
-          <p className="text-[10.5px] leading-tight text-muted">{t.label}</p>
+          <p className="text-[11px] leading-tight text-muted">{t.label}</p>
           <p className="font-mono text-[13px] font-extrabold">{t.value}</p>
-          {t.day && <p className="text-[10px] text-faint">{formatShortDay(t.day)}</p>}
+          {t.day && <p className="text-[11px] text-faint">{formatShortDay(t.day)}</p>}
         </div>
       ))}
     </div>

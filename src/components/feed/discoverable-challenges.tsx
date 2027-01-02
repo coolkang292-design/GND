@@ -185,7 +185,7 @@ function RecruitDetailSheet({
             </div>
           </dl>
 
-          <p className="text-[11.5px] text-faint">
+          <p className="text-[12px] text-faint">
             {challenge.photoRequired
               ? "📷 인증사진을 올린 운동만 집계돼요."
               : "인증사진 없이도 집계돼요."}{" "}
@@ -212,7 +212,7 @@ function RecruitDetailSheet({
           <button
             type="button"
             onClick={onReport}
-            className="mt-1 self-center text-[11.5px] font-bold text-faint underline underline-offset-2"
+            className="mt-1 self-center text-[12px] font-bold text-faint underline underline-offset-2"
           >
             이 사람 차단하기
           </button>
@@ -372,18 +372,18 @@ export function DiscoverableChallengeList({
                   {c.recruitNote}
                 </p>
               )}
-              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted">
+              <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
                 <UserAvatar
                   userId={c.hostId}
                   src={c.hostAvatarUrl}
-                  className="flex h-5 w-5 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[10px]"
+                  className="flex h-5 w-5 flex-none items-center justify-center overflow-hidden rounded-full bg-surface-2 text-[11px]"
                 />
                 <span className="truncate font-bold">{c.hostNickname}</span>
                 <span className="flex-none">
                   · {shortDate(c.startDate)} ~ {shortDate(c.endDate)}
                 </span>
               </div>
-              <p className="mt-0.5 text-[11.5px] font-bold text-accent">
+              <p className="mt-0.5 text-[12px] font-bold text-accent">
                 {c.participantCount}명 참여 중
                 {c.photoRequired && <span className="ml-1 text-muted">· 📷 인증</span>}
               </p>
@@ -391,7 +391,7 @@ export function DiscoverableChallengeList({
                 type="button"
                 onClick={() => setDetail(c)}
                 aria-label={`${c.name} 자세히 보기`}
-                className="mt-auto h-9 rounded-card-sm border border-accent/50 bg-accent/10 text-[12.5px] font-extrabold text-accent"
+                className="mt-auto h-9 rounded-card-sm border border-accent/50 bg-accent/10 text-[13px] font-extrabold text-accent"
               >
                 {c.alreadyJoined ? "참가 중 · 자세히 보기" : "자세히 보기"}
               </button>

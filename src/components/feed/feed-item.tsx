@@ -122,9 +122,9 @@ export function WorkoutSummary({
               <div className="min-w-0 leading-none">
                 <p className="flex items-baseline gap-1 whitespace-nowrap">
                   <strong className="text-[19px] font-black tracking-tight">{c.value}</strong>
-                  <span className="text-[10.5px] font-extrabold">{c.unit}</span>
+                  <span className="text-[11px] font-extrabold">{c.unit}</span>
                 </p>
-                <p className="mt-1 truncate text-[10.5px] text-muted">{c.label}</p>
+                <p className="mt-1 truncate text-[11px] text-muted">{c.label}</p>
               </div>
             </div>
           ))}
@@ -138,7 +138,7 @@ export function WorkoutSummary({
       {(item.tabataMinutes || item.recordNote || progressBadge || progressChip) && (
         <div className="mt-2 flex flex-col gap-1.5">
           {item.tabataMinutes && (
-            <p className="flex items-center gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12.5px]">
+            <p className="flex items-center gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[13px]">
               <Icon name="interval" size={16} className="flex-none text-accent" />
               <span className="font-extrabold">전신 인터벌 {item.tabataMinutes}분</span>
             </p>
@@ -149,7 +149,7 @@ export function WorkoutSummary({
           {progressChip && (
             <p
               data-testid="feed-progress-note"
-              className="flex items-start gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[12.5px] leading-snug"
+              className="flex items-start gap-2 rounded-card-sm border border-line bg-surface-2/60 px-3 py-2 text-[13px] leading-snug"
             >
               <Icon name="spark" size={16} className="mt-px flex-none text-accent" />
               <span className="min-w-0 font-extrabold">{progressChip}</span>
@@ -187,8 +187,8 @@ export function WorkoutSummary({
                 {/* 한 줄에 다 안 들어가면 숫자가 이름 아랫줄로 내려간다 (2026-12-26). 한 줄로 묶으면
                     320px 폰에서 페이스에 밀려 `트레드밀`이 `트`만 남는다 */}
                 <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2.5">
-                  <span className="max-w-full text-[13.5px] font-bold break-keep wrap-anywhere">{ex.name}</span>
-                  <span className="max-w-full text-[12.5px] text-muted">
+                  <span className="max-w-full text-[14px] font-bold break-keep wrap-anywhere">{ex.name}</span>
+                  <span className="max-w-full text-[13px] text-muted">
                     {exerciseSetSummary(ex, minutes.get(rows.indexOf(ex)))}
                   </span>
                 </span>
@@ -226,7 +226,7 @@ export function WorkoutSummary({
           {!isMine && canCopy && (
             <Link
               href={`/record?copy=${item.sessionId}`}
-              className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-card-sm border border-accent/50 bg-shade/30 text-[12.5px] font-extrabold text-accent"
+              className="mt-2.5 flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-card-sm border border-accent/50 bg-shade/30 text-[13px] font-extrabold text-accent"
             >
               <Icon name="repeat" size={15} />이 운동, 나도 하기
             </Link>
@@ -382,7 +382,8 @@ function CardFooter({
       {/* 인스타식 액션 줄 — 민무늬 아이콘 둘(❤️ 💬).
           🔥·👏 버튼과 공유(➤)·북마크(🔖)는 없다
           (사용자 결정 2026-08-30, 근거는 `reaction-bar.tsx` 주석). */}
-      <div className="flex items-center gap-5 px-4 py-2">
+      {/* 간격 24px — 둘의 누르는 영역(44px)이 겹치지 않는 가장 좁은 값이다 */}
+      <div className="flex items-center gap-6 px-4 py-2">
         <ReactionBar
           sessionId={item.sessionId}
           sessionIds={item.sessionIds}
@@ -400,7 +401,7 @@ function CardFooter({
           onClick={() => setShowComments((open) => !open)}
           aria-expanded={showComments}
           aria-label={`댓글 ${commentCount}개`}
-          className={`flex items-center gap-1.5 py-1.5 leading-none ${
+          className={`tap-44 flex items-center gap-1.5 py-1.5 leading-none ${
             showComments ? "text-accent" : "text-muted"
           }`}
         >

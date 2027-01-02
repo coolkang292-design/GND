@@ -50,7 +50,7 @@ function commentErrorMessage(e: unknown): string {
 function CheerTallyLine({ thread }: { thread: SessionThread }) {
   if (thread.cheerTotal === 0) return null;
   return (
-    <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-faint">
+    <p className="flex items-center gap-1.5 text-[12px] font-bold text-faint">
       {thread.cheerTally.map((t) => (
         <span key={t.type}>
           {CHEER_TALLY_EMOJI[t.type] ?? "👏"}
@@ -120,14 +120,14 @@ function CommentLine({
           type="button"
           onClick={() => void commit()}
           disabled={saving}
-          className="h-9 flex-none rounded-card-sm bg-accent px-3 text-[12.5px] font-extrabold text-accent-ink disabled:opacity-60"
+          className="h-9 flex-none rounded-card-sm bg-accent px-3 text-[13px] font-extrabold text-accent-ink disabled:opacity-60"
         >
           저장
         </button>
         <button
           type="button"
           onClick={() => setEditing(false)}
-          className="h-9 flex-none px-1 text-[11.5px] font-bold text-faint"
+          className="h-9 flex-none px-1 text-[12px] font-bold text-faint"
         >
           취소
         </button>
@@ -148,7 +148,7 @@ function CommentLine({
         <UserAvatar userId={comment.senderId}
           src={who?.avatarUrl ?? null}
           className={`flex items-center justify-center overflow-hidden rounded-full bg-surface-2 ${
-            isReply ? "h-5 w-5 text-[10px]" : "h-6 w-6 text-xs"
+            isReply ? "h-5 w-5 text-[11px]" : "h-6 w-6 text-xs"
           }`}
         />
       </AuthorTap>
@@ -389,14 +389,14 @@ export function CommentThread({
       {/* 답글 대상 표시 — 어디에 쓰는 중인지 안 보이면 엉뚱한 데 달린다 */}
       {replyTo && (
         <div className="flex items-center gap-2 rounded-card-sm bg-surface-2 px-2.5 py-1.5">
-          <p className="min-w-0 flex-1 truncate text-[11.5px] font-bold text-muted">
+          <p className="min-w-0 flex-1 truncate text-[12px] font-bold text-muted">
             {people.get(replyTo.senderId)?.nickname ?? "땀짝"}님에게 답글
           </p>
           <button
             type="button"
             onClick={() => setReplyTo(null)}
             aria-label="답글 취소"
-            className="flex-none text-[11.5px] font-bold text-faint"
+            className="flex-none text-[12px] font-bold text-faint"
           >
             취소 ✕
           </button>
@@ -424,7 +424,7 @@ export function CommentThread({
         </button>
       </div>
 
-      {error && <p className="text-[11.5px] font-bold text-accent">{error}</p>}
+      {error && <p className="text-[12px] font-bold text-accent">{error}</p>}
     </div>
   );
 }

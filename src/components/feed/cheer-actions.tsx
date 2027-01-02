@@ -86,7 +86,7 @@ export function CheerActions({
             className="flex-1 rounded-card-sm border border-line bg-surface-2 py-2 text-center disabled:opacity-50"
           >
             <span className="block text-base">{b.emoji}</span>
-            <span className="block text-[10px] font-bold text-muted">{b.label}</span>
+            <span className="block text-[11px] font-bold text-muted">{b.label}</span>
           </button>
         ))}
         <button
@@ -95,7 +95,7 @@ export function CheerActions({
           className="flex-1 rounded-card-sm border border-line bg-surface-2 py-2 text-center disabled:opacity-50"
         >
           <span className="block text-base">✍️</span>
-          <span className="block text-[10px] font-bold text-muted">한마디</span>
+          <span className="block text-[11px] font-bold text-muted">한마디</span>
         </button>
       </div>
 

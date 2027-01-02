@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { RestSoundNotice } from "@/components/record/rest-sound-notice";
 import type { ReactNode } from "react";
 import { UiIcon } from "@/components/ui-icon";
@@ -126,7 +127,7 @@ function SetTimerCard({
       }`}
     >
       <p
-        className={`text-[11.5px] font-bold ${
+        className={`text-[12px] font-bold ${
           running && reached ? "text-good" : "text-muted"
         }`}
       >
@@ -137,7 +138,7 @@ function SetTimerCard({
           : field.label}
       </p>
       {goalLabel && !reached && (
-        <p className="text-[10.5px] font-bold text-faint">{goalLabel}</p>
+        <p className="text-[11px] font-bold text-faint">{goalLabel}</p>
       )}
       <p
         role="timer"
@@ -163,7 +164,7 @@ function SetTimerCard({
           type="button"
           onClick={onStop}
           disabled={busy}
-          className="mt-2 h-13 w-full rounded-[14px] bg-accent py-3 text-[13px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+          className="mt-2 h-13 w-full rounded-card bg-accent py-3 text-[13px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
         >
           {`✓ 마침 · ${amount} 기록`}
         </button>
@@ -203,12 +204,12 @@ function PreviousLine({
 }) {
   if (hint.kind === "first") {
     return (
-      <p className="mt-2 text-[11.5px] font-bold text-faint">{hint.message}</p>
+      <p className="mt-2 text-[12px] font-bold text-faint">{hint.message}</p>
     );
   }
   return (
     <div className="mt-3 text-left">
-      <p className="text-[11.5px] font-bold text-muted">
+      <p className="text-[12px] font-bold text-muted">
         지난번 {setNumber}세트 ·{" "}
         <span className="font-extrabold text-fg">{hint.amountLabel}</span>
       </p>
@@ -217,13 +218,13 @@ function PreviousLine({
           <button
             type="button"
             onClick={() => onChallenge(hint.challengeReps!)}
-            className="mt-2 flex h-11 w-full items-center justify-between rounded-[14px] border border-accent/60 bg-transparent px-3.5 text-[12.5px] font-extrabold text-accent"
+            className="mt-2 flex h-11 w-full items-center justify-between rounded-[14px] border border-accent/60 bg-transparent px-3.5 text-[13px] font-extrabold text-accent"
           >
             <span>{hint.cheer}</span>
             <span className="text-[11px] tracking-wider">+1 REP</span>
           </button>
         ) : (
-          <p className="mt-1 text-[11.5px] font-bold text-muted">{hint.cheer}</p>
+          <p className="mt-1 text-[12px] font-bold text-muted">{hint.cheer}</p>
         ))}
     </div>
   );
@@ -457,12 +458,12 @@ export function ActiveSessionOverlay({
   */
   const lastSetNote = isLastPendingSet && (
     <div className="mt-2">
-      <p className="inline-flex items-center gap-1 rounded-full border border-accent/50 px-3 py-1 text-[11.5px] font-extrabold text-accent">
+      <p className="inline-flex items-center gap-1 rounded-full border border-accent/50 px-3 py-1 text-[12px] font-extrabold text-accent">
         {/* 옛 표기는 `🏁`였다 (2026-08-07 2차 시안으로 교체) */}
         <UiIcon name="finish" size={14} />
         마지막 세트예요 — 이것만 하면 오늘 몫 끝!
       </p>
-      <p className="mt-2 text-[12.5px] leading-5 font-bold text-muted">
+      <p className="mt-2 text-[13px] leading-5 font-bold text-muted">
         {lastSetMessage}
       </p>
     </div>
@@ -572,34 +573,14 @@ export function ActiveSessionOverlay({
           */}
           <div className="mt-3">
             <div className="flex items-end justify-between gap-2">
-              <span className="text-[11.5px] font-bold text-muted">
+              <span className="text-[12px] font-bold text-muted">
                 전체 운동 진행률
               </span>
-              <span className="text-[11.5px] font-extrabold text-accent tabular-nums">
+              <span className="text-[12px] font-extrabold text-accent tabular-nums">
                 {progress.completed} / {progress.total} 완료
               </span>
             </div>
-            <div
-              role="progressbar"
-              aria-valuenow={progress.percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="전체 운동 진행률"
-              className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-3"
-            >
-              {/*
-                ⚠️ **`transition-[width]`를 붙이지 마라.** 붙이면 인라인
-                `width: 16%`가 있는데도 계산 폭이 **0px에 머물러 막대가 아예
-                안 보인다**(2026-08-07 개발 서버에서 확인 — 클래스를 떼는
-                순간 49.4px로 정상 렌더). 단위 테스트는 `aria-valuenow`만
-                보므로 이건 화면을 봐야 잡힌다. 진행률 막대에 애니메이션이
-                꼭 필요하지도 않다.
-              */}
-              <div
-                className="h-full rounded-full bg-accent-fill"
-                style={{ width: `${progress.percent}%` }}
-              />
-            </div>
+            <ProgressBar percent={progress.percent} label="전체 운동 진행률" className="mt-1.5" />
             <p className="mt-1 text-right text-[11px] font-bold text-muted tabular-nums">
               {progress.percent}%
             </p>
@@ -617,10 +598,10 @@ export function ActiveSessionOverlay({
               disabled={busy}
               className="mt-1.5 flex h-11 w-full items-center gap-2 rounded-[14px] border border-line px-3 text-left disabled:opacity-50"
             >
-              <span className="flex-none text-[12.5px] font-extrabold text-accent tabular-nums">
+              <span className="flex-none text-[13px] font-extrabold text-accent tabular-nums">
                 {order.total}개 중 {order.position}번째
               </span>
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-muted">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-muted">
                 {order.nextName ? `다음 ${order.nextName}` : "마지막 운동"}
               </span>
               <span className="flex flex-none items-center gap-0.5 text-[12px] font-bold text-text">
@@ -644,7 +625,7 @@ export function ActiveSessionOverlay({
               )}
               <h2 className="min-w-0 text-[20px] leading-tight font-black">{exerciseName ?? "운동"}</h2>
               {setPosition.total > 1 && (
-                <span className="flex-none text-[12.5px] font-bold text-muted tabular-nums">
+                <span className="flex-none text-[13px] font-bold text-muted tabular-nums">
                   {setPosition.index + 1} / {setPosition.total}세트
                 </span>
               )}
@@ -676,7 +657,7 @@ export function ActiveSessionOverlay({
               type="button"
               onClick={() => onOpenGuide?.(guideName)}
               aria-label={`${guideName} 자세 안내`}
-              className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-accent"
+              className="tap-44 mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-accent"
             >
               <Icon name="book" size={14} />
               자세 안내
@@ -689,7 +670,7 @@ export function ActiveSessionOverlay({
             문구는 `program-load.ts`가 유일한 출처다.
           */}
           {prescription && (
-            <p className="mt-2 text-[11.5px] font-extrabold text-accent">
+            <p className="mt-2 text-[12px] font-extrabold text-accent">
               목표 {repRangeLabel(prescription)} · 휴식{" "}
               {restClock(prescription.restSeconds)}
             </p>
@@ -734,7 +715,7 @@ export function ActiveSessionOverlay({
                   이 종목, 제대로 끝냈어요
                 </p>
               )}
-              <p className="mt-1 text-[11.5px] font-bold text-muted">
+              <p className="mt-1 text-[12px] font-bold text-muted">
                 {setProgress.done}세트 / {setProgress.total}세트 완료
               </p>
               {guideName && (
@@ -742,7 +723,7 @@ export function ActiveSessionOverlay({
                   type="button"
                   onClick={() => onOpenGuide?.(guideName)}
                   aria-label={`${guideName} 자세 안내`}
-                  className="mt-1.5 inline-flex items-center gap-1 text-[11.5px] font-bold text-accent"
+                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-bold text-accent"
                 >
                   <Icon name="book" size={14} />
                   자세 안내
@@ -767,7 +748,7 @@ export function ActiveSessionOverlay({
           */}
           {resting && !allDone && spreadOffer && (
             <div className="mt-3 rounded-[18px] border border-accent/60 bg-transparent px-4 py-3 text-left">
-              <p className="text-[12.5px] font-bold text-muted">
+              <p className="text-[13px] font-bold text-muted">
                 이번 세트는{" "}
                 <span className="font-extrabold text-accent">
                   {spreadOffer.fields
@@ -788,14 +769,14 @@ export function ActiveSessionOverlay({
                 <button
                   type="button"
                   onClick={onApplySpread}
-                  className="h-10 flex-1 rounded-[12px] bg-accent text-[12.5px] font-extrabold text-accent-ink"
+                  className="h-10 flex-1 rounded-[12px] bg-accent text-[13px] font-extrabold text-accent-ink"
                 >
                   적용하기
                 </button>
                 <button
                   type="button"
                   onClick={onDismissSpread}
-                  className="h-10 flex-1 rounded-[12px] border border-line bg-transparent text-[12.5px] font-bold text-muted"
+                  className="h-10 flex-1 rounded-[12px] border border-line bg-transparent text-[13px] font-bold text-muted"
                 >
                   이번만
                 </button>
@@ -817,7 +798,7 @@ export function ActiveSessionOverlay({
                     {busy ? "운동 기록 저장 중…" : finishSaveError ? "기록 저장을 다시 시도해 주세요" : completionMessage.headline}
                   </p>
                   {!busy && !finishSaveError && (
-                    <p className="mt-1.5 text-[12.5px] leading-5 font-bold text-muted">{completionMessage.cheer}</p>
+                    <p className="mt-1.5 text-[13px] leading-5 font-bold text-muted">{completionMessage.cheer}</p>
                   )}
                   {finishSaveError && <p className="mt-1.5 text-[12px] text-muted">저장에 성공해야 오늘의 도장이 찍힙니다.</p>}
                 </div>
@@ -841,20 +822,13 @@ export function ActiveSessionOverlay({
           ) : resting ? (
             <>
               <div className="rounded-[20px] border border-accent/50 bg-surface-2/60 px-4 pt-3 pb-4">
-                <p className="text-[12.5px] font-bold text-muted">휴식 시간</p>
+                <p className="text-[13px] font-bold text-muted">휴식 시간</p>
                 {/* ⚠️ 남은 세트 숫자와 **같은 크기**다(사용자 지시 2026-08-24) — 둘을 같이 바꿔라 */}
                 <p className="mt-1 text-[48px] leading-none font-black tracking-tight text-accent tabular-nums">
                   {clock(restSeconds)}
                 </p>
                 {/* 남은 휴식 막대 — 설정한 휴식(프리셋) 대비. 계산은 표시용이라 저장값과 무관하다 */}
-                <div className="mx-auto mt-3 h-1.5 w-[86%] overflow-hidden rounded-full bg-surface-3">
-                  <div
-                    className="h-full rounded-full bg-accent-fill"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, restPresetSeconds > 0 ? (restSeconds / restPresetSeconds) * 100 : 0))}%`,
-                    }}
-                  />
-                </div>
+                <ProgressBar percent={Math.max(0, Math.min(100, restPresetSeconds > 0 ? (restSeconds / restPresetSeconds) * 100 : 0))} label="남은 휴식 시간" size="sm" className="mx-auto mt-3 w-[86%]" />
                 <div className="mt-3 flex items-center justify-center gap-2">
                   <button
                     type="button"
@@ -885,7 +859,7 @@ export function ActiveSessionOverlay({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onPickRestPreset(seconds)}
-                      className={`h-8 rounded-full border px-3 text-[11.5px] font-bold ${
+                      className={`h-8 rounded-full border px-3 text-[12px] font-bold ${
                         active
                           ? "border-accent text-accent"
                           : "border-line text-muted"
@@ -955,19 +929,19 @@ export function ActiveSessionOverlay({
                         onClick={() =>
                           onNextUpChallengeReps(nextUpHint.challengeReps!)
                         }
-                        className="mt-2.5 h-11 w-full rounded-[14px] border border-accent/60 bg-transparent text-[12.5px] font-extrabold text-accent"
+                        className="mt-2.5 h-11 w-full rounded-[14px] border border-accent/60 bg-transparent text-[13px] font-extrabold text-accent"
                       >
                         {nextUpHint.cheer}
                       </button>
                     ) : (
-                      <p className="mt-2 text-[11.5px] font-bold text-muted">
+                      <p className="mt-2 text-[12px] font-bold text-muted">
                         {nextUpHint.cheer}
                       </p>
                     ))}
                   <button
                     type="button"
                     onClick={onStartNext}
-                    className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press"
+                    className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press"
                   >
                     <Icon name="play" size={15} filled />
                     다음 운동 시작
@@ -978,7 +952,7 @@ export function ActiveSessionOverlay({
           ) : (
             <>
               {!cardioInput && (
-                <p className="text-[12.5px] font-bold text-muted">
+                <p className="text-[13px] font-bold text-muted">
                   현재 세트{" "}
                   <span className="font-extrabold text-accent tabular-nums">
                     {setPosition.index + 1} / {Math.max(1, setPosition.total)}
@@ -1029,7 +1003,7 @@ export function ActiveSessionOverlay({
                       key={`${exerciseName}:${setPosition.index}:${field.key}`}
                       className="min-w-0 flex-1 rounded-[18px] border border-line bg-surface-2/70 p-3.5 text-left"
                     >
-                      <p className="text-[11.5px] font-bold text-muted">
+                      <p className="text-[12px] font-bold text-muted">
                         {field.label}
                       </p>
                       <p className="mt-1.5 text-center text-[40px] leading-none font-black tabular-nums">
@@ -1104,7 +1078,7 @@ export function ActiveSessionOverlay({
                               adjustAmount(values[field.key], delta),
                             )
                           }
-                          className="h-8 rounded-full border border-line px-3 text-[11.5px] font-bold text-muted tabular-nums"
+                          className="h-8 rounded-full border border-line px-3 text-[12px] font-bold text-muted tabular-nums"
                         >
                           {label}
                         </button>
@@ -1135,7 +1109,7 @@ export function ActiveSessionOverlay({
                   type="button"
                   onClick={onCompleteSet}
                   disabled={busy}
-                  className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-[16px] bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
+                  className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-card bg-accent text-[15px] font-extrabold text-accent-ink active:bg-accent-press disabled:opacity-60"
                 >
                   <Icon name="check" size={17} strokeWidth={2.6} />
                   이 세트 완료
@@ -1164,7 +1138,7 @@ export function ActiveSessionOverlay({
                     type="button"
                     onClick={onReplaceExercise}
                     disabled={busy}
-                    className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-line bg-transparent text-[12.5px] font-bold text-text disabled:opacity-50"
+                    className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-line bg-transparent text-[13px] font-bold text-text disabled:opacity-50"
                   >
                     <Icon name="repeat" size={14} className="text-muted" />
                     운동 바꾸기
@@ -1178,7 +1152,7 @@ export function ActiveSessionOverlay({
                   type="button"
                   onClick={onSkipExercise}
                   disabled={busy}
-                  className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-line bg-transparent text-[12.5px] font-bold text-text disabled:opacity-50"
+                  className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-line bg-transparent text-[13px] font-bold text-text disabled:opacity-50"
                 >
                   <Icon name="close" size={14} className="text-muted" />
                   이 종목 빼기

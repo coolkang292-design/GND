@@ -167,7 +167,7 @@ export function GoalConsentStep({
 
       {/* ② 내 목표 — 한 줄마다 몇 점짜리인지 */}
       <Section id="consent-my-goals" title="내가 정한 목표">
-        <p className="-mt-1 mb-2 text-[11.5px] text-muted" data-testid="consent-goal-count">
+        <p className="-mt-1 mb-2 text-[12px] text-muted" data-testid="consent-goal-count">
           기본 1개 + 세부 {detailCount}개
           {preview && preview.autoCount > 0 ? ` · 자동 연동 ${preview.autoCount}개` : ""}
         </p>
@@ -184,7 +184,7 @@ export function GoalConsentStep({
                   {goalLabel(g.type, g.qualifier)}
                 </span>
                 {r?.auto && (
-                  <span className="mt-1 self-start rounded-full bg-surface-3 px-1.5 py-0.5 text-[10px] font-bold text-muted">
+                  <span className="mt-1 self-start rounded-full bg-surface-3 px-1.5 py-0.5 text-[11px] font-bold text-muted">
                     자동 연동
                   </span>
                 )}
@@ -195,7 +195,7 @@ export function GoalConsentStep({
                   </span>
                 </span>
                 {r && (
-                  <span className="mt-0.5 text-[11.5px] font-bold text-accent" data-testid="goal-row-points">
+                  <span className="mt-0.5 text-[12px] font-bold text-accent" data-testid="goal-row-points">
                     다 채우면 {fmt(r.points)}점
                   </span>
                 )}
@@ -243,7 +243,7 @@ export function GoalConsentStep({
           >
             <span className="min-w-0">
               <span className="block text-[13px] font-extrabold">하루 더 운동하기</span>
-              <span className="block text-[11.5px] text-muted">
+              <span className="block text-[12px] text-muted">
                 운동한 날 {preview.extraDay.days}일 · {preview.extraDay.sessions}회 · {preview.extraDay.minutes}분
               </span>
             </span>
@@ -251,7 +251,7 @@ export function GoalConsentStep({
               +{fmt(preview.extraDay.points)}점
             </span>
           </div>
-          <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
+          <p className="mt-1.5 text-[12px] leading-5 text-muted">
             목표를 다 채운 뒤에도 운동할수록 점수가 계속 올라가요. 목표를 늘리지 않아도 돼요.
           </p>
         </Section>
@@ -265,12 +265,12 @@ export function GoalConsentStep({
             {preview?.bonusMaxed ? (
               <>
                 <p className="mt-1 font-mono text-[18px] font-extrabold">+0점</p>
-                <p className="text-[11.5px] leading-4 text-muted">보너스는 이미 최대예요</p>
+                <p className="text-[12px] leading-4 text-muted">보너스는 이미 최대예요</p>
               </>
             ) : (
               <>
                 <p className="mt-1 font-mono text-[18px] font-extrabold">+{bonus.per}점</p>
-                <p className="text-[11.5px] leading-4 text-muted">100% 채운 목표마다</p>
+                <p className="text-[12px] leading-4 text-muted">100% 채운 목표마다</p>
               </>
             )}
           </div>
@@ -278,20 +278,20 @@ export function GoalConsentStep({
             <p className="text-[12px] font-extrabold text-warn">조심할 점</p>
             <p className="mt-1 text-[14px] font-extrabold">평균이 내려가요</p>
             {miss ? (
-              <p className="text-[11.5px] leading-4 text-muted" data-testid="consent-miss-example">
+              <p className="text-[12px] leading-4 text-muted" data-testid="consent-miss-example">
                 못 채우면 {fmt(miss.before)}점 → {fmt(miss.after)}점
               </p>
             ) : (
-              <p className="text-[11.5px] leading-4 text-muted">못 채운 목표도 들어가요</p>
+              <p className="text-[12px] leading-4 text-muted">못 채운 목표도 들어가요</p>
             )}
           </div>
         </div>
-        <p className="mt-2 text-[11.5px] text-muted">채울 수 있는 만큼만 · 보너스 최대 {bonus.max}개</p>
+        <p className="mt-2 text-[12px] text-muted">채울 수 있는 만큼만 · 보너스 최대 {bonus.max}개</p>
       </Section>
 
       {/* ⑥ 계산 규칙·동점 — 접어 둔다 */}
       <details className="rounded-card-sm border border-line bg-surface-2 px-3 py-2" data-testid="consent-rules-details">
-        <summary className="cursor-pointer text-[12.5px] font-bold">점수 규칙 자세히 보기</summary>
+        <summary className="cursor-pointer text-[13px] font-bold">점수 규칙 자세히 보기</summary>
         <div className="mt-3 flex flex-col gap-4">
           <Section id="consent-score" title="점수는 이렇게 계산돼요">
             <div className="grid grid-cols-2 gap-2" data-testid="consent-score-tiles">
@@ -323,16 +323,16 @@ export function GoalConsentStep({
               {scoreCards(scoringVersion).map((c) => (
                 <li key={c.title}>
                   <p className="text-[12px] font-extrabold">{c.title}</p>
-                  <p className="text-[11.5px] leading-5 text-muted">{c.body}</p>
+                  <p className="text-[12px] leading-5 text-muted">{c.body}</p>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-[11.5px] font-bold text-accent">{scoreFormula(scoringVersion)}</p>
-            <p className="mt-2 text-[11.5px] leading-5">
+            <p className="mt-2 text-[12px] font-bold text-accent">{scoreFormula(scoringVersion)}</p>
+            <p className="mt-2 text-[12px] leading-5">
               <span className="font-extrabold text-accent">목표를 더하면 </span>
               {advice.good}
             </p>
-            <p className="mt-1 text-[11.5px] leading-5">
+            <p className="mt-1 text-[12px] leading-5">
               <span className="font-extrabold text-warn">조심할 점 </span>
               {advice.careful}
             </p>
@@ -363,14 +363,14 @@ export function GoalConsentStep({
                 ))}
               </ul>
               {/* 위 숫자는 목표 달성 몫만 센 예시다(goalPointGuide) — 꾸준함·보너스·활동 점수는 들어 있지 않다 */}
-              <p className="mt-2 text-[11.5px] leading-5 text-muted">
+              <p className="mt-2 text-[12px] leading-5 text-muted">
                 위 숫자는 &lsquo;목표 달성&rsquo; 점수만 센 예시예요. 100% 채운 목표는 더 오르지 않고, 대신 보너스 +{bonus.per}점이 붙어요.
               </p>
             </Section>
           )}
 
           <Section id="consent-tie" title="점수가 같으면?">
-            <ol className="flex flex-col gap-1 text-[11.5px] leading-5">
+            <ol className="flex flex-col gap-1 text-[12px] leading-5">
               {tie.breakers.map((t, i) => (
                 <li key={t} className="flex gap-2">
                   <span className="flex-none font-extrabold text-accent">{i + 1}.</span>
@@ -378,7 +378,7 @@ export function GoalConsentStep({
                 </li>
               ))}
             </ol>
-            <p className="mt-1.5 text-[11.5px] text-muted">
+            <p className="mt-1.5 text-[12px] text-muted">
               {tie.steps.join(" → ")} · {tie.intro} · {TIE_FINAL}
             </p>
           </Section>

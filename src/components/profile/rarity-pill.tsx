@@ -13,7 +13,7 @@ const PILL: Record<BadgeRarity, string> = {
 export function RarityPill({ rarity }: { rarity: BadgeRarity }) {
   return (
     <span
-      className={`rounded-full border px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide ${PILL[rarity]}`}
+      className={`rounded-full border px-1.5 py-0.5 text-[11px] font-extrabold tracking-wide ${PILL[rarity]}`}
     >
       {RARITY_META[rarity].label}
     </span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { CharacterImage } from "@/components/character-image";
 import { cappedLevelCaption } from "@/lib/domain/level-caption";
 import { STAGE_DESCRIPTIONS } from "@/lib/domain/progression";
@@ -47,7 +48,7 @@ export function CurrentStageCard({
           <p className="text-[24px] leading-tight font-black tracking-tight">
             {summary.stageName} Lv.{summary.currentLevel}
           </p>
-          <p className="mt-1 text-[11.5px] leading-snug text-muted">
+          <p className="mt-1 text-[12px] leading-snug text-muted">
             {stage.desc}
           </p>
           <p className="mt-1.5 text-[11px] font-bold text-gold">
@@ -62,18 +63,8 @@ export function CurrentStageCard({
         </span>
         <span className="font-extrabold text-accent">{pct}%</span>
       </div>
-      <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-surface-3">
-        <div
-          className="h-full rounded-full bg-accent-fill"
-          style={{ width: `${pct}%` }}
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="현재 레벨 구간 진행률"
-        />
-      </div>
-      <p className="mt-1.5 text-[11.5px] text-muted">
+      <ProgressBar percent={pct} label="현재 레벨 구간 진행률" className="mt-1" />
+      <p className="mt-1.5 text-[12px] text-muted">
         {summary.levelCapped
           ? cappedLevelCaption({ totalXp: summary.totalXp })
           : maxed

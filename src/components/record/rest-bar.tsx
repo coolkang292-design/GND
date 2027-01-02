@@ -44,7 +44,7 @@ export function RestBar({
       aria-label="세트 사이 휴식"
     >
       {nextUp !== undefined && (
-        <p className="mb-2 truncate text-[11.5px] font-bold text-muted">
+        <p className="mb-2 truncate text-[12px] font-bold text-muted">
           {nextUp ? (
             <>
               다음 <span className="text-text">{nextUp.exerciseName}</span>{" "}

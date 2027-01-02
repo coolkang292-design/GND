@@ -53,7 +53,7 @@ export function IntervalBlockCard({
               </span>
             )}
           </p>
-          <p className="mt-1 break-words text-[12.5px] font-bold text-muted">
+          <p className="mt-1 break-words text-[13px] font-bold text-muted">
             {names.join(" · ")}
           </p>
           <p className="mt-0.5 text-[11px] text-faint">

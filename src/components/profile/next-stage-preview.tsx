@@ -45,10 +45,10 @@ export function NextStagePreview({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-base font-extrabold">{next.stageName}</p>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-muted">
+          <p className="mt-0.5 text-[12px] leading-snug text-muted">
             {next.description}
           </p>
-          <p className="mt-1.5 text-[11.5px] font-bold text-accent">
+          <p className="mt-1.5 text-[12px] font-bold text-accent">
             {gated && next.stageIndex >= 4 ? `Lv.${next.startLevel} 이상 + 진화 조건` : `Lv.${next.startLevel} 달성 시 해금`}
             {xpLeft > 0 && ` · ${xpLeft.toLocaleString()} XP 남음`}
           </p>

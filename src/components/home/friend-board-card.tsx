@@ -42,7 +42,7 @@ export function pokeErrorMessage(e: unknown): string {
     return "오늘 운동을 마쳐야 콕 할 수 있어요 💪";
   if (code === "pokes_disabled") return "상대가 찌르기 알림을 꺼 뒀어요";
   if (code === "not_crew") return "땀짝이 아니에요";
-  return "찌르기를 보내지 못했어요";
+  return "콕 찌르려다 허공을 찔렀어요. 다시 눌러 주세요.";
 }
 
 /**

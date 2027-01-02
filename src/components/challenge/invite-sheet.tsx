@@ -196,7 +196,7 @@ export function InviteSheet({
           </button>
           {link && (
             <div className="mt-2 rounded-card-sm bg-surface-2 px-2.5 py-2">
-              <p className="text-[10px] font-bold text-faint">상대에게 보낼 링크</p>
+              <p className="text-[11px] font-bold text-faint">상대에게 보낼 링크</p>
               <p className="mt-0.5 break-all text-[11px] text-muted">{link}</p>
             </div>
           )}
@@ -340,7 +340,7 @@ export function InviteSheet({
            참가시키면 **모집을 끈 뒤에도 그 코드로 계속 들어온다.**
       */}
       {!recruitAllowed ? (
-        <p className="mt-3 border-t border-line pt-3 text-[11.5px] text-muted">
+        <p className="mt-3 border-t border-line pt-3 text-[12px] text-muted">
           단체전은 피드 공개 모집 없이 초대로만 모여요 — 정원이 정해져 있어서예요.
         </p>
       ) : (
@@ -391,7 +391,7 @@ export function InviteSheet({
               type="button"
               onClick={() => void saveNote()}
               disabled={noteBusy}
-              className="mt-1.5 h-9 w-full rounded-card-sm border border-line bg-surface-2 text-[12.5px] font-bold disabled:opacity-50"
+              className="mt-1.5 h-9 w-full rounded-card-sm border border-line bg-surface-2 text-[13px] font-bold disabled:opacity-50"
             >
               {noteBusy ? "저장 중…" : "모집글 저장"}
             </button>
@@ -422,7 +422,7 @@ export function InviteSheet({
                   type="button"
                   onClick={() => imageFileRef.current?.click()}
                   disabled={imageBusy}
-                  className="h-9 flex-1 rounded-card-sm border border-line bg-surface-2 text-[12.5px] font-bold disabled:opacity-50"
+                  className="h-9 flex-1 rounded-card-sm border border-line bg-surface-2 text-[13px] font-bold disabled:opacity-50"
                 >
                   {imageBusy
                     ? "올리는 중…"
@@ -435,7 +435,7 @@ export function InviteSheet({
                     type="button"
                     onClick={() => void removeImage()}
                     disabled={imageBusy}
-                    className="h-9 flex-none rounded-card-sm border border-line bg-surface-2 px-3 text-[12.5px] font-bold text-faint disabled:opacity-50"
+                    className="h-9 flex-none rounded-card-sm border border-line bg-surface-2 px-3 text-[13px] font-bold text-faint disabled:opacity-50"
                   >
                     지우기
                   </button>
@@ -462,7 +462,7 @@ export function InviteSheet({
           // 라벨이 없으면 주소창처럼 보인다 — 실제로 "주소에 join이 남아 있다"는
           // 오해를 샀다. 이건 상대에게 보낼 링크이고, 코드가 들어 있어야 한다.
           <div className="mt-2 rounded-card-sm bg-surface-2 px-2.5 py-2">
-            <p className="text-[10px] font-bold text-faint">상대에게 보낼 링크</p>
+            <p className="text-[11px] font-bold text-faint">상대에게 보낼 링크</p>
             <p className="mt-0.5 break-all text-[11px] text-muted">{link}</p>
           </div>
         )}

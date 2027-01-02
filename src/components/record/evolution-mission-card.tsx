@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { Icon } from "@/components/ui/icon";
 import type { EvolutionMission } from "@/lib/domain/evolution-mission";
 
@@ -47,20 +48,11 @@ export function EvolutionMissionCard({
               {rows.map((row) => (
                 <li key={row.key} className="rounded-xl border border-line bg-surface-2/60 px-3 py-2.5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[14.5px] font-bold">{row.label}</span>
-                    <span className="text-[13.5px] font-bold text-muted">{row.known ? row.valueText : "확인 중"}</span>
+                    <span className="text-[15px] font-bold">{row.label}</span>
+                    <span className="text-[14px] font-bold text-muted">{row.known ? row.valueText : "확인 중"}</span>
                   </div>
                   {row.known && (
-                    <div
-                      className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line"
-                      role="progressbar"
-                      aria-valuenow={row.percent}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={row.label}
-                    >
-                      <div className="h-full rounded-full bg-accent-fill" style={{ width: `${row.percent}%` }} />
-                    </div>
+                    <ProgressBar percent={row.percent} label={row.label} size="sm" className="mt-1.5" />
                   )}
                   {row.hint && <p className="mt-1 text-[13px] text-muted break-keep">{row.hint}</p>}
                 </li>
@@ -84,8 +76,8 @@ export function EvolutionMissionCard({
                     key={`${e.exerciseKey}-${e.kind}`}
                     className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-2/60 px-3 py-2"
                   >
-                    <span className="text-[14.5px] font-bold break-keep">{e.exerciseKey}</span>
-                    <span className="text-right text-[13.5px] leading-snug">
+                    <span className="text-[15px] font-bold break-keep">{e.exerciseKey}</span>
+                    <span className="text-right text-[14px] leading-snug">
                       <span className="text-muted">{e.fromText}</span>
                       <span className="mx-1 text-muted">→</span>
                       <span className="font-black text-accent">{e.toText}</span>

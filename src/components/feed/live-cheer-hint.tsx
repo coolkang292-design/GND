@@ -36,7 +36,7 @@ export function LiveCheerHint({
           <p className="truncate text-[13px] font-extrabold">
             {session.nickname}님은 지금 운동 중
           </p>
-          <p className="mt-0.5 text-[11.5px] text-muted">
+          <p className="mt-0.5 text-[12px] text-muted">
             <span className="font-bold text-accent">{minutesSince(session.startedAt)}분째</span>{" "}
             · 응원하면 오늘 운동에도 ❤️가 남아요
           </p>

@@ -400,7 +400,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
         setGoalChallengeIds(goalIds);
         setListLoadedKey(refreshKey);
       } catch {
-        if (!cancelled) showToast("데이터를 불러오지 못했어요");
+        if (!cancelled) showToast("챌린지를 들고 오다 놓쳤어요. 잠시 후 다시 열어 주세요.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -971,7 +971,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
               <button
                 type="button"
                 onClick={() => setCreateOpen(true)}
-                className="tap-44 flex h-10 flex-none items-center gap-1 rounded-full border border-accent/70 bg-shade/30 px-4 text-[13.5px] font-extrabold text-accent"
+                className="tap-44 flex h-10 flex-none items-center gap-1 rounded-full border border-accent/70 bg-shade/30 px-4 text-[14px] font-extrabold text-accent"
               >
                 <Icon name="plus" size={16} strokeWidth={2.4} />
                 만들기
@@ -1000,7 +1000,7 @@ function ChallengeScreen({ userId }: { userId: string }) {
                   role="tab"
                   aria-selected={on}
                   onClick={() => setTab(key)}
-                  className={`relative h-11 text-[14.5px] font-extrabold ${
+                  className={`relative h-11 text-[15px] font-extrabold ${
                     on
                       ? "text-text after:absolute after:inset-x-6 after:-bottom-px after:h-[3px] after:rounded-full after:bg-accent-fill after:content-['']"
                       : "text-muted"

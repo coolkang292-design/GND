@@ -10,7 +10,7 @@ describe("errorMessage — 단체전 코드", () => {
   });
 
   it("값이 붙은 코드는 값을 문장에 넣는다", () => {
-    expect(errorMessage(err("team_full:6"))).toBe("자리가 다 찼어요 (정원 6명)");
+    expect(errorMessage(err("team_full:6"))).toBe("자리가 다 찼어요 (정원 6명). 월요일 벤치만큼 인기네요.");
     expect(errorMessage(err("team_unassigned:2"))).toBe("아직 팀이 없는 사람이 2명 있어요");
     expect(errorMessage(err("team_roster_incomplete:4/6"))).toBe("아직 인원이 모자라요 (4/6명)");
   });

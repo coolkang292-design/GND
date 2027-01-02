@@ -50,14 +50,14 @@ function LineContent({
         src={avatarUrl}
         className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-surface-2 text-sm"
       />
-      <span className={`min-w-0 flex-1 truncate text-[13.5px] font-bold ${mine ? "text-accent" : ""}`}>
+      <span className={`min-w-0 flex-1 truncate text-[14px] font-bold ${mine ? "text-accent" : ""}`}>
         {mine ? "나" : (nickname ?? "?")}
       </span>
       <span className="flex flex-col items-end">
         <span className={`font-mono text-[14px] font-extrabold ${mine ? "text-accent" : ""}`}>
           {l.rank === null && !l.sub ? "기록 없음" : l.value}
         </span>
-        {l.sub && <span className="text-[10.5px] text-muted">{l.sub}</span>}
+        {l.sub && <span className="text-[11px] text-muted">{l.sub}</span>}
       </span>
     </>
   );
@@ -145,7 +145,7 @@ export function MetricRankingList({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="mt-1 flex w-full items-center justify-center gap-1 py-2 text-[12.5px] font-bold text-muted"
+          className="mt-1 flex w-full items-center justify-center gap-1 py-2 text-[13px] font-bold text-muted"
         >
           {open ? "접기" : `전체 ${lines.length}명 보기`}
           <Icon name="chevron" size={14} className={open ? "-rotate-90" : "rotate-90"} />

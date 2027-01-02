@@ -93,7 +93,7 @@ export function RaiseGoalSheet({
           </h3>
           {/* 규칙을 여기서 말한다. 입력하고 눌러 본 뒤에 알게 하면
               "왜 안 되지?"가 먼저 오고, 그건 버그로 읽힌다. */}
-          <p className="text-[12.5px] leading-relaxed text-muted">
+          <p className="text-[13px] leading-relaxed text-muted">
             시작한 뒤에는 <b className="text-text">올리는 것만</b> 할 수 있어요.
             낮추면 막판에 목표를 내려 100%를 만들 수 있어서, 달성률로 서는 순위가
             뜻을 잃어요.
@@ -107,7 +107,7 @@ export function RaiseGoalSheet({
                   key={g.id}
                   className="rounded-card-sm border border-line bg-surface-2 p-3"
                 >
-                  <p className="text-[12.5px] font-bold">{g.label}</p>
+                  <p className="text-[13px] font-bold">{g.label}</p>
                   <p className="mt-0.5 text-[11px] text-faint">
                     지금 {g.target.toLocaleString()}
                     {g.unit}

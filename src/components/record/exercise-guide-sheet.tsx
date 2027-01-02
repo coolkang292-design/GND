@@ -29,7 +29,7 @@ function GuideSection({
       <h4 className="text-[12px] font-extrabold text-accent">{title}</h4>
       <ul className="mt-1 flex flex-col gap-0.5">
         {items.map((item) => (
-          <li key={item} className="text-[12.5px] leading-relaxed text-text">
+          <li key={item} className="text-[13px] leading-relaxed text-text">
             {item}
           </li>
         ))}
@@ -96,7 +96,7 @@ export function ExerciseGuideSheet({
           <GuideSection title="자주 하는 실수" items={guide.mistakes} />
           <GuideSection title="주의" items={[guide.caution]} />
 
-          <p className="mt-3 rounded-card-sm bg-surface-2 p-2.5 text-[11.5px] leading-relaxed text-muted">
+          <p className="mt-3 rounded-card-sm bg-surface-2 p-2.5 text-[12px] leading-relaxed text-muted">
             {GUIDE_SAFETY_NOTE}
           </p>
 
@@ -105,7 +105,7 @@ export function ExerciseGuideSheet({
               href={source.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 flex h-11 items-center justify-center rounded-card-sm border border-line text-[12.5px] font-bold text-accent"
+              className="mt-3 flex h-11 items-center justify-center rounded-card-sm border border-line text-[13px] font-bold text-accent"
             >
               {source.provider}에서 자세히 보기 ↗
             </a>

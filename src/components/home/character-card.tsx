@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { CharacterImage } from "@/components/character-image";
 import { cappedLevelCaption } from "@/lib/domain/level-caption";
 import Link from "next/link";
@@ -27,16 +28,7 @@ export function CharacterCard({ summary }: { summary: ProgressSummary }) {
             Lv.{summary.currentLevel}
           </p>
           <p className="text-xs text-muted">{summary.stageName} 단계</p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
-            <div
-              className="h-full rounded-full bg-accent-fill"
-              style={{ width: `${pct}%` }}
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            />
-          </div>
+          <ProgressBar percent={pct} label="현재 레벨 구간 진행률" className="mt-2" />
           <p className="mt-1 text-[11px] text-muted">
             {summary.levelCapped
               ? cappedLevelCaption({ compact: true })

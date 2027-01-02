@@ -139,7 +139,7 @@ export function WeekDots({ days }: { days: number }) {
   const n = Math.max(0, Math.min(7, Math.round(days)));
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[11.5px] font-bold text-muted">주 {n}회 운동</span>
+      <span className="text-[12px] font-bold text-muted">주 {n}회 운동</span>
       <span className="flex gap-1" aria-hidden>
         {Array.from({ length: 7 }, (_, i) => (
           <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < n ? "bg-accent-fill" : "bg-surface-3"}`} />
@@ -161,7 +161,7 @@ export function ScoreBar({ preview }: { preview: GoalScorePreview }) {
   return (
     <div data-testid="score-bar">
       <div className="flex items-end justify-between">
-        <span className="text-[11.5px] font-bold text-muted">다 채우면 기본 점수</span>
+        <span className="text-[12px] font-bold text-muted">다 채우면 기본 점수</span>
         <span className="font-mono text-[20px] leading-none font-black text-accent">
           {fmt(preview.baseTotal)}
           <span className="ml-0.5 text-[11px] text-muted">점</span>

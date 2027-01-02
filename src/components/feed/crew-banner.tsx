@@ -41,10 +41,10 @@ export function CrewBanner() {
         <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-surface via-surface/90 to-surface/20" />
         <Icon name="users" size={26} className="relative flex-none text-accent" />
         <span className="relative min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-extrabold">
+          <span className="block truncate text-[14px] font-extrabold">
             함께하는 땀짝이 더 강하게 만듭니다.
           </span>
-          <span className="mt-0.5 block truncate text-[11.5px] text-muted">
+          <span className="mt-0.5 block truncate text-[12px] text-muted">
             땀짝과 챌린지를 만들고 함께 기록을 이어가세요.
           </span>
         </span>

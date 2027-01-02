@@ -27,7 +27,7 @@ function GrowthRow({ g }: { g: GrowthRecord }) {
           {fmtGrowthPct(g.growthPct)}
         </span>
       </div>
-      <p className="mt-1 text-[11.5px] leading-snug text-muted">{growthLine(g)}</p>
+      <p className="mt-1 text-[12px] leading-snug text-muted">{growthLine(g)}</p>
     </li>
   );
 }
@@ -55,7 +55,7 @@ export function LevelGrowthView({
         <p className="mt-2 text-[18px] font-black text-muted" data-testid="growth-preparing">
           측정 준비 중
         </p>
-        <p className="mt-1 text-[11.5px] leading-snug text-muted">
+        <p className="mt-1 text-[12px] leading-snug text-muted">
           다음 진화 이후부터, 그 시점까지의 종목별 최고 기록과 비교해 성장한 운동을 알려 드려요.
         </p>
       </section>
@@ -94,7 +94,7 @@ export function LevelGrowthView({
           <p className="mt-1 text-[12px] font-bold">
             성장 종목 {score.filledCount} / {goal.requiredCount} · 평균 목표 {fmtGrowthPct(goal.averageTargetPct)}
           </p>
-          <ul className="mt-2 flex flex-col gap-1 text-[11.5px]">
+          <ul className="mt-2 flex flex-col gap-1 text-[12px]">
             {score.selected.map(g => <li key={g.exerciseKey} className="flex justify-between gap-2">
               <span>{g.exerciseKey}</span><span>{fmtGrowthPct(g.growthPct)}</span>
             </li>)}
@@ -115,7 +115,7 @@ export function LevelGrowthView({
           성장한 운동 {s.growths.length}종목
         </p>
       ) : (
-        <p className="mt-3 text-[12.5px] leading-snug text-muted" data-testid="growth-empty">
+        <p className="mt-3 text-[13px] leading-snug text-muted" data-testid="growth-empty">
           {EMPTY_GROWTH_COPY}
         </p>
       )}
@@ -161,7 +161,7 @@ export function LevelGrowthView({
                     data-testid="growth-unmatched"
                   >
                     <p className="text-[13px] font-extrabold">{u.exerciseKey}</p>
-                    <p className="mt-1 text-[11.5px] leading-snug text-muted">
+                    <p className="mt-1 text-[12px] leading-snug text-muted">
                       {u.reason === "jump" ? JUMP_COPY : u.reason === "cardio_condition" ? CARDIO_CONDITION_COPY : UNMATCHED_COPY}
                     </p>
                   </li>
@@ -215,7 +215,7 @@ export function LevelGrowthCard({ userId, level, currentStage, gateStatus }: {
     return (
       <section aria-label="내 성장" className="rounded-card border border-line bg-surface p-4 shadow-card">
         <h2 className="text-[15px] font-extrabold">내 성장</h2>
-        <p className="mt-1 text-[11.5px] text-muted">
+        <p className="mt-1 text-[12px] text-muted">
           내 성장을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. 운동 기록은 그대로 안전해요.
         </p>
       </section>

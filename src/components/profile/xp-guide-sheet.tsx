@@ -62,7 +62,7 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
         </h3>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <h4 className="text-[12.5px] font-extrabold text-accent">
+          <h4 className="text-[13px] font-extrabold text-accent">
             지금 획득 가능
           </h4>
           <ul className="mt-2 flex flex-col">
@@ -72,10 +72,10 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
                 className="flex items-start gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-0"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-bold">{r.label}</p>
+                  <p className="text-[13px] font-bold">{r.label}</p>
                   <p className="mt-0.5 text-[11px] text-muted">{r.desc}</p>
                 </div>
-                <span className="flex-none text-[12.5px] font-extrabold text-accent">
+                <span className="flex-none text-[13px] font-extrabold text-accent">
                   {r.xp} XP
                 </span>
               </li>
@@ -83,19 +83,19 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
           </ul>
 
           <div className="mt-3 rounded-card-sm border border-line bg-surface-2 p-3">
-            <p className="text-[11.5px] font-bold">시간 보너스</p>
+            <p className="text-[12px] font-bold">시간 보너스</p>
             <ul className="mt-1.5 flex flex-col gap-1">
               {TIME_BONUS.map(([range, xp]) => (
                 <li
                   key={range}
-                  className="flex items-center justify-between text-[11.5px]"
+                  className="flex items-center justify-between text-[12px]"
                 >
                   <span className="text-muted">{range}</span>
                   <span className="font-extrabold text-accent">{xp} XP</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-[10.5px] text-faint">
+            <p className="mt-1.5 text-[11px] text-faint">
               시간 보너스는 최대 +40 XP까지예요. 하루에 받을 수 있는 최대는{" "}
               <b>{MAX_DAILY_WORKOUT_XP_NOW} XP</b>(기본 100 + 시간 40 + 기록 10 +
               사진 10)예요.
@@ -103,7 +103,7 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
           </div>
 
           <div className="mt-3 rounded-card-sm border border-line bg-surface-2 p-3">
-            <p className="text-[11.5px] font-bold">하루 1회 제한</p>
+            <p className="text-[12px] font-bold">하루 1회 제한</p>
             <p className="mt-1 text-[11px] leading-snug text-muted">
               XP는 <b>한국시간 기준 하루 한 번</b>만 받아요. 같은 날 두 번째
               운동부터는 XP가 0이지만, <b>운동 기록·스트릭·피드에는 그대로
@@ -111,10 +111,10 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
             </p>
           </div>
 
-          <h4 className="mt-4 text-[12.5px] font-extrabold text-muted">
+          <h4 className="mt-4 text-[13px] font-extrabold text-muted">
             준비 중
           </h4>
-          <p className="mt-0.5 text-[10.5px] text-faint">
+          <p className="mt-0.5 text-[11px] text-faint">
             아래는 아직 지급되지 않아요. 기능이 준비되면 안내할게요.
           </p>
           <ul className="mt-2 flex flex-col">
@@ -124,10 +124,10 @@ export function XpGuideSheet({ onClose }: { onClose: () => void }) {
                 className="flex items-start gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-0"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-bold text-muted">{r.label}</p>
+                  <p className="text-[13px] font-bold text-muted">{r.label}</p>
                   <p className="mt-0.5 text-[11px] text-faint">{r.desc}</p>
                 </div>
-                <span className="flex-none rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-extrabold text-faint">
+                <span className="flex-none rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-extrabold text-faint">
                   준비 중
                 </span>
               </li>

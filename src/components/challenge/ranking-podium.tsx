@@ -70,7 +70,7 @@ export function RankingPodium({
             <div key={r.userId} className="relative flex flex-col items-center">
               {/* 내 카드 표시 — 시안의 `YOU` */}
               <span
-                className={`mb-0.5 text-[10px] font-black tracking-wider ${
+                className={`mb-0.5 text-[11px] font-black tracking-wider ${
                   mine ? "text-accent" : "invisible"
                 }`}
               >
@@ -126,14 +126,14 @@ export function RankingPodium({
                     } ${center ? "h-[58px] w-[58px]" : "h-[52px] w-[52px]"}`}
                   />
                 </span>
-                <span className="mt-1.5 w-full truncate text-center text-[12.5px] font-extrabold">
+                <span className="mt-1.5 w-full truncate text-center text-[13px] font-extrabold">
                   {mine ? "나" : (p?.nickname ?? "?")}
                 </span>
                 <span className={`mt-0.5 text-[15px] font-black tabular-nums ${r.rank === 1 ? "text-gold" : "text-text"}`}>
                   {r.v2 ? formatScoreV2(r.v2) : r.overall.toFixed(1)}
-                  <span className="ml-0.5 text-[10.5px] font-bold text-muted">점</span>
+                  <span className="ml-0.5 text-[11px] font-bold text-muted">점</span>
                 </span>
-                {secondary && <span className="text-[10.5px] text-muted">{secondary}</span>}
+                {secondary && <span className="text-[11px] text-muted">{secondary}</span>}
                 {metaOf?.(r.userId)}
               </button>
               {/* 금속 받침대 */}

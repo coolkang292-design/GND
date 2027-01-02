@@ -109,6 +109,11 @@ describe("색표", () => {
     expect([dark.accent, dark["accent-text"], dark["accent-fill"]]).toEqual(["#c8ff3d", "#c8ff3d", "#c8ff3d"]);
   });
 
+  it("라이트는 라임 버튼만 튄다 — 강조 글자와 막대는 본문과 같은 검정 (2027-01-02)", () => {
+    expect(light.accent ?? dark.accent).toBe("#c8ff3d");
+    expect([light["accent-text"], light["accent-fill"]]).toEqual([light.text, light.text]);
+  });
+
   it("라이트 글자는 배경·카드·보조 카드 위에서 4.5 이상이다", () => {
     for (const name of ["text", "muted", "accent-text", "gold", "silver", "bronze", "good", "danger", "warn", "team-red", "team-blue"]) {
       for (const on of ["bg", "surface", "surface-2"]) {
@@ -120,7 +125,7 @@ describe("색표", () => {
     }
   });
 
-  it("작은 설명 글자와 초록 글자는 7 이상, 가장 옅은 글자도 5 이상이다", () => {
+  it("작은 설명 글자와 강조 글자는 7 이상, 가장 옅은 글자도 5 이상이다", () => {
     for (const on of ["bg", "surface", "surface-2", "surface-3"]) {
       expect(contrast(light.muted, light[on]), `muted / ${on}`).toBeGreaterThanOrEqual(on === "surface-3" ? 6 : 7);
       expect(contrast(light["accent-text"], light[on]), `accent-text / ${on}`).toBeGreaterThanOrEqual(on === "surface-3" ? 6 : 7);
