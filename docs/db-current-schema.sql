@@ -7,11 +7,131 @@
 -- 쓰는 법: 함수·정책의 '현행' 정의가 필요할 때 마이그레이션 51개를
 -- 뒤지지 말고 이 파일을 검색하라. 마이그레이션을 적용한 뒤에는 다시 뽑아라.
 --
--- 함수 137개 · 정책 97개 · 인덱스 128개
+-- 함수 147개 · 정책 102개 · 인덱스 132개
 
 -- ════════════════════════════════════════════════════════════
 -- 함수
 -- ════════════════════════════════════════════════════════════
+
+-- ── _finish_workout ──
+CREATE OR REPLACE FUNCTION public._finish_workout(p_session_id uuid, p_completed_at timestamp with time zone, p_duration_minutes integer, p_paused_seconds integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s workout_sessions;
+  v_dur int; v_valid boolean; v_tabata boolean;
+  v_eff date; v_has_daily boolean;
+  v_base int := 0; v_time int := 0; v_plan int := 0; v_rec int := 0; v_photo int := 0;
+  v_total int := 0;
+  v_prog jsonb; v_gate jsonb; v_before_stage int; v_level int; v_new_level int;
+  v_streak int; v_mult numeric; v_points int := 0; v_badges jsonb := '[]'::jsonb;
+begin
+  update workout_sessions
+  set status = 'completed', completed_at = p_completed_at,
+      paused_seconds = p_paused_seconds,
+      duration_minutes = p_duration_minutes
+  where id = p_session_id
+  returning * into s;
+
+  insert into workout_events (session_id, user_id, event_type)
+  values (s.id, s.user_id, 'workout_completed');
+
+  v_dur := s.duration_minutes;
+  v_tabata := s.tabata_minutes is not null;
+  v_valid := public.is_valid_workout(p_session_id)
+             and s.started_at is not null and s.completed_at is not null
+             and v_dur >= 0 and v_dur < 360;
+
+  v_eff := (p_completed_at at time zone 'Asia/Seoul')::date;
+  select exists (
+    select 1 from xp_transactions
+    where user_id = s.user_id and transaction_type = 'earn'
+      and reward_group = 'daily_workout' and effective_date = v_eff
+  ) into v_has_daily;
+
+  if v_valid and not v_has_daily then
+    v_base := 100;
+    v_time := case when v_dur >= 90 then 40 when v_dur >= 60 then 30
+                   when v_dur >= 40 then 20 when v_dur >= 20 then 10 else 0 end;
+    if not v_tabata then
+      v_plan := 0;
+      v_rec := case when exists (
+          select 1 from workout_sets ws join workout_exercises we on we.id = ws.workout_exercise_id
+          where we.session_id = p_session_id and ws.is_completed
+        ) and not exists (
+          select 1 from workout_sets ws join workout_exercises we on we.id = ws.workout_exercise_id
+          where we.session_id = p_session_id and ws.is_completed
+            and ws.reps is null
+            and coalesce(ws.duration_seconds, 0) <= 0
+            and coalesce(ws.distance_meters, 0) <= 0
+        ) then 10 else 0 end;
+    end if;
+    v_photo := case when exists (
+      select 1 from workout_images wi
+      where wi.session_id = p_session_id and wi.user_id = s.user_id and wi.image_path is not null
+    ) then 10 else 0 end;
+    v_total := v_base + v_time + v_plan + v_rec + v_photo;
+  end if;
+
+  if v_total > 0 then
+    v_prog := public.apply_xp_and_progress(
+      s.user_id, v_total, 'workout_completed', 'daily_workout',
+      'workout', p_session_id::text, v_eff,
+      jsonb_build_object('base_xp', v_base, 'duration_xp', v_time, 'plan_xp', v_plan,
+        'record_xp', v_rec, 'photo_xp', v_photo, 'duration_minutes', v_dur,
+        'duration_source', 'server_elapsed', 'is_tabata', v_tabata,
+        'paused_seconds', p_paused_seconds));
+    if not (v_prog->>'inserted')::boolean then v_total := 0; end if;
+  else
+    insert into user_progress (user_id) values (s.user_id) on conflict (user_id) do nothing;
+    select jsonb_build_object('newTotalXp', total_xp, 'previousLevel', current_level,
+      'newLevel', current_level, 'previousStage', current_stage, 'newStage', current_stage,
+      'levelUp', false, 'stageUp', false, 'unlockedRewards', '[]'::jsonb)
+    into v_prog from user_progress where user_id = s.user_id;
+  end if;
+
+  if v_total = 0 and v_valid and (select enabled from public.stage_evolution_settings where singleton) then
+    select current_stage,current_level into v_before_stage,v_level from public.user_progress
+      where user_id=s.user_id for update;
+    v_gate := gnd_evolution.safe_evaluate(s.user_id);
+    v_new_level := coalesce((v_gate->>'newLevel')::int, v_level);
+    v_prog := v_prog || jsonb_build_object('previousStage',v_before_stage,'newStage',v_gate->'currentStage',
+      'stageUp',v_gate->'stageUp','newLevel',v_new_level,'levelUp',v_new_level > v_level,
+      'unlockedRewards',coalesce(v_gate->'unlockedRewards','[]'::jsonb));
+    perform gnd_evolution.notify_progress(s.user_id,v_level,v_new_level,v_before_stage,(v_gate->>'currentStage')::int);
+  end if;
+
+  v_streak := public.current_streak_days(s.user_id);
+  v_mult := public.point_multiplier(v_streak);
+  if v_total > 0 then
+    v_points := public.award_points(
+      s.user_id, floor(100 * v_mult)::int, 'workout_completed',
+      'workout', p_session_id::text, v_mult,
+      jsonb_build_object('base', 100, 'streak_days', v_streak));
+  end if;
+
+  v_badges := public.evaluate_badges(s.user_id);
+
+  perform public.notify_challenge_peek_unlock(s.user_id);
+
+  return jsonb_build_object(
+    'idempotentReplay', false,
+    'awarded', v_total > 0, 'xpAwarded', v_total,
+    'breakdown', jsonb_build_object('baseXp', v_base, 'durationXp', v_time,
+      'planXp', v_plan, 'recordXp', v_rec, 'photoXp', v_photo),
+    'newTotalXp', v_prog->'newTotalXp',
+    'previousLevel', v_prog->'previousLevel', 'newLevel', v_prog->'newLevel',
+    'previousStage', v_prog->'previousStage', 'newStage', v_prog->'newStage',
+    'levelUp', v_prog->'levelUp', 'stageUp', v_prog->'stageUp',
+    'unlockedRewards', v_prog->'unlockedRewards',
+    'pointsAwarded', v_points, 'pointMultiplier', v_mult, 'streakDays', v_streak,
+    'newBadges', v_badges,
+    'pausedSeconds', p_paused_seconds
+  );
+end $function$;
 
 -- ── accept_challenge_invite ──
 CREATE OR REPLACE FUNCTION public.accept_challenge_invite(p_challenge_id uuid)
@@ -473,14 +593,7 @@ begin
   loop
     update challenges set status = 'ended' where id = c.id;
     v_ended := v_ended + 1;
-    begin
-      perform notify(
-        cp.user_id, null, 'challenge_ended', c.id,
-        '🏆 결과가 나왔어요', '챌린지 탭에서 최종 순위를 확인하세요'
-      ) from challenge_participants cp
-      where cp.challenge_id = c.id and cp.status = 'joined';
-    exception when others then null;
-    end;
+    perform public.notify_challenge_ended(c.id);  -- 0184
   end loop;
 
   return jsonb_build_object('ended', v_ended);
@@ -1011,6 +1124,29 @@ AS $function$
   );
 $function$;
 
+-- ── challenge_crew_candidates ──
+CREATE OR REPLACE FUNCTION public.challenge_crew_candidates(p_challenge_id uuid, p_user_id uuid)
+ RETURNS TABLE(user_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select theirs.user_id
+  from public.challenge_participants mine
+  join public.challenges c on c.id = mine.challenge_id and c.status = 'ended'
+  join public.challenge_participants theirs
+    on theirs.challenge_id = c.id and theirs.status = 'joined' and theirs.user_id <> p_user_id
+  where mine.challenge_id = p_challenge_id
+    and mine.user_id = p_user_id
+    and mine.status = 'joined'
+    and not exists (
+      select 1 from public.crew_links l
+       where l.user_a = least(p_user_id, theirs.user_id)
+         and l.user_b = greatest(p_user_id, theirs.user_id)
+    )
+    and not public.is_blocked_between(p_user_id, theirs.user_id);
+$function$;
+
 -- ── challenge_in_setup ──
 CREATE OR REPLACE FUNCTION public.challenge_in_setup(cid uuid)
  RETURNS boolean
@@ -1033,6 +1169,39 @@ AS $function$
   select exists (
     select 1 from challenges where id = cid and status = 'active'
   )
+$function$;
+
+-- ── challenge_session_shared ──
+CREATE OR REPLACE FUNCTION public.challenge_session_shared(p_session_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select 1
+    from public.workout_sessions s
+    join public.challenge_participants theirs
+      on theirs.user_id = s.user_id and theirs.status = 'joined'
+    join public.challenges c
+      on c.id = theirs.challenge_id
+     and (c.status = 'active' or (c.status = 'ended' and c.end_date >= date '2027-01-01'))
+    join public.challenge_participants mine
+      on mine.challenge_id = c.id and mine.status = 'joined'
+     and mine.user_id = (select auth.uid())
+    where s.id = p_session_id
+      and s.user_id <> (select auth.uid())
+      -- 운동 중 표시와 응원은 챌린지가 진행 중일 때만
+      and (s.status = 'completed' or (s.status = 'active' and c.status = 'active'))
+      and s.visibility = 'group'
+      and s.deleted_at is null
+      and not (c.host_manages_only and s.user_id = c.created_by)
+      -- 시작 쪽은 시간대 차이를 덮으려고 하루 넉넉하다(0183). 끝 쪽은 챌린지가 끝나는 한국 자정에 딱 맞춘다 —
+      -- 넉넉하면 끝난 다음 날의 새 운동이 보인다. 마지막 날 시작해 자정을 넘긴 운동은 챌린지 운동이다
+      and coalesce(s.completed_at, s.started_at) >= (c.start_date - 1)::timestamptz
+      and coalesce(s.started_at, s.completed_at) < ((c.end_date + 1)::timestamp at time zone 'Asia/Seoul')
+      and not public.is_blocked_between((select auth.uid()), s.user_id)
+  );
 $function$;
 
 -- ── claim_rank_snapshot ──
@@ -1187,6 +1356,108 @@ begin
   return s;
 end
 $function$;
+
+-- ── close_stale_workouts ──
+CREATE OR REPLACE FUNCTION public.close_stale_workouts()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  r record;
+  v_closed int := 0;
+  v_asked int := 0;
+begin
+  for r in
+    select id, user_id from public.workout_sessions
+     where status = 'active' and auto_close_at <= now()
+     for update skip locked
+  loop
+    update public.workout_sessions
+       set status = 'cancelled', auto_closed_at = now() where id = r.id;
+    insert into public.workout_events (session_id, user_id, event_type)
+    values (r.id, r.user_id, 'workout_cancelled');
+    v_closed := v_closed + 1;
+  end loop;
+
+  for r in
+    select id, user_id, auto_close_ask_at from public.workout_sessions
+     where status = 'active' and auto_close_at > now()
+       and auto_close_ask_at <= now() and auto_close_asked_at is null
+     for update skip locked
+  loop
+    update public.workout_sessions set auto_close_asked_at = now() where id = r.id;
+    insert into public.notifications (user_id, actor_id, type, reference_id, title, body, dedupe_key)
+    values (r.user_id, null, 'workout_check', r.id,
+            '아직 운동 중이에요?', '종료를 안 눌렀다면 여기서 끝낼 수 있어요',
+            'workout_check:' || r.id || ':' || floor(extract(epoch from r.auto_close_ask_at))::bigint)
+    on conflict (dedupe_key) do nothing;
+    v_asked := v_asked + 1;
+  end loop;
+
+  return jsonb_build_object('asked', v_asked, 'closed', v_closed);
+end $function$;
+
+-- ── complete_auto_closed_workout ──
+CREATE OR REPLACE FUNCTION public.complete_auto_closed_workout(p_session_id uuid, p_ended_at timestamp with time zone, p_duration_seconds integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  s public.workout_sessions;
+  v_span int;
+  v_result jsonb;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  select * into s from public.workout_sessions
+   where id = p_session_id and user_id = auth.uid() for update;
+  if not found then raise exception 'session_not_found'; end if;
+
+  -- 저장은 됐는데 답을 못 받고 다시 누른 경우
+  if s.status = 'completed' and s.auto_close_confirmed_at is not null then
+    return (
+      select jsonb_build_object(
+        'idempotentReplay', true, 'awarded', false,
+        'originalXpAwarded', coalesce((
+          select x.amount from public.xp_transactions x
+           where x.user_id = s.user_id and x.reason = 'workout_completed'
+             and x.source_type = 'workout' and x.source_id = s.id::text limit 1), 0),
+        'currentTotalXp', up.total_xp, 'currentLevel', up.current_level,
+        'currentStage', up.current_stage, 'rejectionReason', 'XP_ALREADY_AWARDED')
+      from public.user_progress up where up.user_id = s.user_id);
+  end if;
+  if s.started_at is null or not (
+       (s.status = 'cancelled' and s.auto_closed_at is not null and s.auto_close_confirmed_at is null)
+       or (s.status = 'active' and s.auto_close_at is not null and s.auto_close_at <= now())) then
+    raise exception 'not_auto_closed';
+  end if;
+
+  if p_ended_at is null or p_duration_seconds is null
+     or p_ended_at < s.started_at or p_ended_at > now() then
+    raise exception 'invalid_duration';
+  end if;
+  v_span := ceil(extract(epoch from p_ended_at - s.started_at))::int;
+  if p_duration_seconds < 0 or p_duration_seconds > v_span or p_duration_seconds >= 21600 then
+    raise exception 'invalid_duration';
+  end if;
+  -- 인터벌은 세트가 없어도 유효로 보므로(`is_valid_workout`) 여기서 따로 막는다
+  if not exists (
+    select 1 from public.workout_sets ws
+      join public.workout_exercises we on we.id = ws.workout_exercise_id
+     where we.session_id = s.id and ws.is_completed) then
+    raise exception 'no_completed_sets';
+  end if;
+
+  update public.workout_sessions set auto_close_confirmed_at = now() where id = s.id;
+  v_result := public._finish_workout(
+    s.id, p_ended_at, floor(p_duration_seconds / 60.0)::int, v_span - p_duration_seconds);
+  -- 트리거는 active → completed에서만 돈다. 이미 바뀐 응원은 함수가 건너뛴다
+  perform public.convert_session_cheers_to_likes(s.id);
+  return v_result;
+end $function$;
 
 -- ── complete_workout ──
 CREATE OR REPLACE FUNCTION public.complete_workout(p_session_id uuid)
@@ -1398,10 +1669,22 @@ begin
      and s.deleted_at is null
      and c.cheer_type <> 'comment'
      and c.sender_id <> s.user_id
-     and exists (
-       select 1 from public.crew_links l
-        where l.user_a = least(s.user_id, c.sender_id)
-          and l.user_b = greatest(s.user_id, c.sender_id)
+     and (
+       exists (
+         select 1 from public.crew_links l
+          where l.user_a = least(s.user_id, c.sender_id)
+            and l.user_b = greatest(s.user_id, c.sender_id)
+       )
+       or exists (  -- 0184
+         select 1
+           from public.challenges ch
+           join public.challenge_participants a
+             on a.challenge_id = ch.id and a.status = 'joined' and a.user_id = s.user_id
+           join public.challenge_participants b
+             on b.challenge_id = ch.id and b.status = 'joined' and b.user_id = c.sender_id
+          where ch.status = 'active'
+            and not (ch.host_manages_only and ch.created_by = s.user_id)
+       )
      )
      and not public.is_blocked_between(s.user_id, c.sender_id)
      and not exists (
@@ -2391,6 +2674,7 @@ begin
   update challenges set status = 'ended'
   where id = p_challenge_id
   returning * into c;
+  perform public.notify_challenge_ended(c.id);  -- 0184
   return c;
 end $function$;
 
@@ -2524,7 +2808,28 @@ begin
         'record_note',  s.record_note,
         'my_cheers',    (select count(*) from public.cheers ch
                           where ch.session_id = s.id and ch.sender_id = v_me),
-        'is_mine',      s.user_id = v_me
+        'is_mine',      s.user_id = v_me,
+        -- 0183: 응원한 사람(댓글만 단 사람은 아니다). 이름은 **이 방의 지금 참가자만**, 먼저 응원한 순서
+        'cheerers',     coalesce((
+          select jsonb_agg(q.nickname order by q.first_at, q.nickname)
+          from (
+            select sp.nickname, min(ch.created_at) as first_at
+            from public.cheers ch
+            join public.challenge_participants scp
+              on scp.user_id = ch.sender_id
+             and scp.challenge_id = p_challenge_id
+             and scp.status = 'joined'
+            join public.profiles sp on sp.id = ch.sender_id
+            where ch.session_id = s.id
+              and ch.cheer_type <> 'comment'
+              and not public.is_blocked_between(v_me, ch.sender_id)
+            group by ch.sender_id, sp.nickname
+          ) q), '[]'::jsonb),
+        -- 방 밖의 땀짝이 한 응원까지 센 사람 수. 방 밖 사람은 이름 없이 '외 N명'에만 들어간다
+        'cheerer_total', (select count(distinct ch.sender_id) from public.cheers ch
+                           where ch.session_id = s.id
+                             and ch.cheer_type <> 'comment'
+                             and not public.is_blocked_between(v_me, ch.sender_id))
       ) as row
     from public.workout_sessions s
     join public.challenge_participants cp
@@ -2532,7 +2837,8 @@ begin
      and cp.challenge_id = p_challenge_id
      and cp.status = 'joined'
     join public.profiles p on p.id = s.user_id
-    where s.deleted_at is null
+    where not (c.host_manages_only and s.user_id = c.created_by)  -- 0180
+      and s.deleted_at is null
       -- ⚠️ 비공개 운동은 챌린지 참가자에게도 열지 않는다. 기존 visibility 의미 존중.
       and s.visibility = 'group'
       and s.status in ('active', 'completed')
@@ -2585,6 +2891,24 @@ begin
 end;
 $function$;
 
+-- ── get_challenge_crew_candidates ──
+CREATE OR REPLACE FUNCTION public.get_challenge_crew_candidates(p_challenge_id uuid)
+ RETURNS TABLE(user_id uuid, nickname text, avatar_url text, requested boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select p.id, p.nickname, p.avatar_url,
+         exists (
+           select 1 from public.crew_requests r
+            where r.requester_id = (select auth.uid())
+              and r.addressee_id = p.id and r.status = 'pending'
+         )
+  from public.challenge_crew_candidates(p_challenge_id, (select auth.uid())) t
+  join public.profiles p on p.id = t.user_id
+  order by p.nickname, p.id;
+$function$;
+
 -- ── get_challenge_participant_profiles ──
 CREATE OR REPLACE FUNCTION public.get_challenge_participant_profiles(p_challenge_id uuid)
  RETURNS TABLE(id uuid, nickname text, avatar_url text)
@@ -2605,6 +2929,30 @@ AS $function$
         (select auth.uid())
       )
     )
+$function$;
+
+-- ── get_challenge_peers ──
+CREATE OR REPLACE FUNCTION public.get_challenge_peers()
+ RETURNS TABLE(user_id uuid, nickname text, avatar_url text, challenge_id uuid, challenge_name text, challenge_active boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select distinct on (theirs.user_id)
+         theirs.user_id, p.nickname, p.avatar_url, c.id, c.name, c.status = 'active'
+  from public.challenge_participants mine
+  join public.challenges c on c.id = mine.challenge_id
+   and (c.status = 'active' or (c.status = 'ended' and c.end_date >= date '2027-01-01'))
+  join public.challenge_participants theirs
+    on theirs.challenge_id = c.id and theirs.status = 'joined'
+  join public.profiles p on p.id = theirs.user_id
+  where mine.user_id = (select auth.uid())
+    and mine.status = 'joined'
+    and theirs.user_id <> (select auth.uid())
+    and not (c.host_manages_only and theirs.user_id = c.created_by)
+    and not public.is_crew_with(theirs.user_id)
+    and not public.is_blocked_between((select auth.uid()), theirs.user_id)
+  order by theirs.user_id, (c.status = 'active') desc, c.start_date, c.id;
 $function$;
 
 -- ── get_challenge_period_sessions ──
@@ -2661,10 +3009,14 @@ begin
       on cp.user_id = s.user_id
      and cp.challenge_id = p_challenge_id
      and cp.status in ('joined', 'dropped')
-    where s.status = 'completed'
+    where not (c.host_manages_only and s.user_id = c.created_by)  -- 0180
+      and s.status = 'completed'
       and s.deleted_at is null
       and s.completed_at >= (c.start_date - 1)::timestamptz
       and s.completed_at <  (c.end_date + 2)::timestamptz
+      -- 0185: 챌린지가 끝난 뒤에 확인한 기록은 이미 난 결과를 바꾸지 않는다
+      and (s.auto_close_confirmed_at is null
+           or s.auto_close_confirmed_at < ((c.end_date + 1)::timestamp at time zone 'Asia/Seoul'))
       and (
         not c.photo_required
         or exists (
@@ -3816,6 +4168,34 @@ begin
   return new;
 end $function$;
 
+-- ── notify_challenge_ended ──
+CREATE OR REPLACE FUNCTION public.notify_challenge_ended(p_challenge_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public.notify(
+    t.user_id, null, 'challenge_ended', p_challenge_id,
+    '🏆 챌린지 결과가 나왔어요',
+    case when t.others > 0
+      then '이제 새 운동과 알림은 서로에게 안 가요. 계속 보려면 함께한 '
+           || t.others || '명에게 땀짝을 신청해 보세요 🤝'
+      else '챌린지 탭에서 최종 순위를 확인하세요'
+    end
+  )
+  from (
+    select cp.user_id,
+           (select count(*) from public.challenge_crew_candidates(p_challenge_id, cp.user_id)) as others
+    from public.challenge_participants cp
+    where cp.challenge_id = p_challenge_id and cp.status = 'joined'
+  ) t;
+exception when others then
+  -- 알림이 실패해도 챌린지는 끝나야 한다
+  raise warning 'notify_challenge_ended failed: % %', sqlstate, sqlerrm;
+end $function$;
+
 -- ── notify_challenge_goal_ready ──
 CREATE OR REPLACE FUNCTION public.notify_challenge_goal_ready(p_challenge_id uuid)
  RETURNS jsonb
@@ -4609,6 +4989,40 @@ begin
 end;
 $function$;
 
+-- ── reopen_auto_closed_workout ──
+CREATE OR REPLACE FUNCTION public.reopen_auto_closed_workout(p_session_id uuid)
+ RETURNS workout_sessions
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  s public.workout_sessions;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  select * into s from public.workout_sessions
+   where id = p_session_id and user_id = auth.uid() for update;
+  if not found then raise exception 'session_not_found'; end if;
+  if s.status <> 'cancelled' or s.auto_closed_at is null or s.auto_close_confirmed_at is not null then
+    raise exception 'not_auto_closed';
+  end if;
+  if exists (select 1 from public.workout_sessions
+              where user_id = s.user_id and status = 'active') then
+    raise exception 'active_session_exists';
+  end if;
+
+  -- 친구 화면은 취소 이벤트를 보고 "운동 중"을 내린다 — 자동으로 남긴 그 줄만 지운다
+  delete from public.workout_events
+   where session_id = s.id and event_type = 'workout_cancelled';
+  update public.workout_sessions
+     set status = 'active', auto_closed_at = null, auto_close_asked_at = null,
+         auto_close_ask_at = now() + interval '60 minutes',
+         auto_close_at = now() + interval '90 minutes'
+   where id = s.id
+  returning * into s;
+  return s;
+end $function$;
+
 -- ── reorder_workout_images ──
 CREATE OR REPLACE FUNCTION public.reorder_workout_images(p_session_id uuid, p_image_ids uuid[])
  RETURNS void
@@ -4699,6 +5113,57 @@ begin
   returning id into v_id;
 
   return jsonb_build_object('status', 'received', 'reportId', v_id);
+end $function$;
+
+-- ── report_workout_activity ──
+CREATE OR REPLACE FUNCTION public.report_workout_activity(p_session_id uuid, p_kind text, p_anchor timestamp with time zone, p_target_seconds integer DEFAULT NULL::integer)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  s public.workout_sessions;
+  v_anchor timestamptz;
+  v_target interval;
+  v_ask timestamptz;
+  v_close timestamptz;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if p_anchor is null or p_kind is null
+     or p_kind not in ('strength', 'cardio', 'interval', 'extended') then
+    raise exception 'invalid_activity';
+  end if;
+  select * into s from public.workout_sessions
+   where id = p_session_id and user_id = auth.uid() for update;
+  if not found then raise exception 'session_not_found'; end if;
+  if s.status <> 'active' then raise exception 'invalid_status:%', s.status; end if;
+
+  -- 근력의 기준은 아직 안 끝난 휴식의 끝일 수 있어 30분 뒤까지 받는다
+  v_anchor := greatest(s.started_at, least(p_anchor,
+    now() + case when p_kind = 'strength' then interval '30 minutes' else interval '0' end));
+  v_target := make_interval(secs => least(greatest(coalesce(p_target_seconds, 0), 0), 21600));
+
+  if p_kind = 'strength' then
+    v_close := v_anchor + interval '60 minutes';
+  elsif p_kind = 'extended' then
+    v_ask := v_anchor + interval '60 minutes';
+    v_close := v_anchor + interval '90 minutes';
+  elsif v_target = interval '0' then
+    v_ask := v_anchor + interval '120 minutes';
+    v_close := v_anchor + interval '180 minutes';
+  else
+    v_ask := v_anchor + v_target + interval '30 minutes';
+    v_close := v_anchor + v_target + interval '60 minutes';
+  end if;
+
+  update public.workout_sessions
+     set last_activity_at = v_anchor,
+         auto_close_ask_at = v_ask,
+         auto_close_at = v_close,
+         auto_close_asked_at = case when auto_close_ask_at is distinct from v_ask
+                                    then null else auto_close_asked_at end
+   where id = s.id;
 end $function$;
 
 -- ── request_challenge_consent_if_ready ──
@@ -5179,6 +5644,7 @@ begin
          and s.completed_at <= now()
          and s.completed_at >= (c.start_date::timestamp at time zone 'Asia/Seoul')
        where c.status = 'active'
+         and not (c.host_manages_only and other.user_id = c.created_by)  -- 0180
          and v_today between c.start_date and c.end_date
          -- 0176의 `<= 10`과 짝이다
          and (select count(*) from public.challenge_participants n
@@ -5405,8 +5871,9 @@ AS $function$
     select 1 from workout_sessions s
     where s.id = sid
       and s.visibility = 'group'
-      and (s.user_id = (select auth.uid())    -- 0039: 자기접근 복원
-           or public.is_crew_with(s.user_id)) -- 0039
+      and (s.user_id = (select auth.uid())           -- 0039: 자기접근
+           or public.is_crew_with(s.user_id)         -- 0039
+           or public.challenge_session_shared(s.id)) -- 0184
   )
 $function$;
 
@@ -6070,6 +6537,7 @@ AS $function$
         join public.challenge_participants theirs on theirs.challenge_id = mine.challenge_id
        where p_include_challenge
          and mine.user_id = p_actor
+         and not (c.host_manages_only and c.created_by = p_actor)  -- 0180
          and mine.status = 'joined'
          and theirs.status = 'joined'
          and theirs.user_id <> p_actor
@@ -6097,8 +6565,9 @@ AS $function$
       and s.visibility = 'group'
       and s.status = 'completed'
       and s.deleted_at is null
-      and (s.user_id = (select auth.uid())    -- 0039: 0004가 갖고 있던 자기접근 복원
-           or public.is_crew_with(s.user_id)) -- 0039
+      and (s.user_id = (select auth.uid())           -- 0039: 자기접근
+           or public.is_crew_with(s.user_id)         -- 0039
+           or public.challenge_session_shared(s.id)) -- 0184
   )
 $function$;
 
@@ -6241,6 +6710,9 @@ end $function$;
 -- program_enrollments_update_own  [UPDATE]  roles=public
 --   using  : (user_id = auth.uid())
 --   check  : (user_id = auth.uid())
+-- ── push_landings ──
+-- push_landings_insert_own  [INSERT]  roles=authenticated
+--   check  : (user_id = ( SELECT auth.uid() AS uid))
 -- ── push_subscriptions ──
 -- push_subscriptions_own  [ALL]  roles=authenticated
 --   using  : (user_id = auth.uid())
@@ -6380,6 +6852,8 @@ end $function$;
 --   using  : (user_id = auth.uid())
 -- sessions_insert_own_draft  [INSERT]  roles=public
 --   check  : ((user_id = auth.uid()) AND (status = 'draft'::text) AND (started_at IS NULL) AND (completed_at IS NULL) AND ((group_id IS NULL) OR is_group_member(group_id, auth.uid())) AND ((program_enrollment_id IS NULL) OR owns_program_enrollment(program_enrollment_id)))
+-- sessions_select_challenge  [SELECT]  roles=authenticated
+--   using  : ((visibility = 'group'::text) AND (status = 'completed'::text) AND (deleted_at IS NULL) AND challenge_session_shared(id))
 -- sessions_select_own_or_crew  [SELECT]  roles=public
 --   using  : ((user_id = auth.uid()) OR ((visibility = 'group'::text) AND (status = 'completed'::text) AND (deleted_at IS NULL) AND is_crew_with(user_id)))
 -- sessions_update_own  [UPDATE]  roles=public
@@ -6401,6 +6875,14 @@ end $function$;
 -- ── xp_transactions ──
 -- xp_transactions_own_select  [SELECT]  roles=authenticated
 --   using  : (user_id = auth.uid())
+-- ── year_goals ──
+-- year_goals_insert_own  [INSERT]  roles=authenticated
+--   check  : (user_id = ( SELECT auth.uid() AS uid))
+-- year_goals_select_own  [SELECT]  roles=authenticated
+--   using  : (user_id = ( SELECT auth.uid() AS uid))
+-- year_goals_update_own  [UPDATE]  roles=authenticated
+--   using  : (user_id = ( SELECT auth.uid() AS uid))
+--   check  : (user_id = ( SELECT auth.uid() AS uid))
 
 -- ════════════════════════════════════════════════════════════
 -- 인덱스
@@ -6473,6 +6955,8 @@ end $function$;
 -- CREATE UNIQUE INDEX program_enrollments_one_active_version ON public.program_enrollments USING btree (user_id, program_key, program_version) WHERE (status = 'active'::text);
 -- CREATE UNIQUE INDEX program_enrollments_pkey ON public.program_enrollments USING btree (id);
 -- CREATE INDEX program_enrollments_user_recent ON public.program_enrollments USING btree (user_id, created_at DESC);
+-- CREATE UNIQUE INDEX push_landings_pkey ON public.push_landings USING btree (id);
+-- CREATE INDEX push_landings_user_idx ON public.push_landings USING btree (user_id);
 -- CREATE UNIQUE INDEX push_subscriptions_endpoint_key ON public.push_subscriptions USING btree (endpoint);
 -- CREATE UNIQUE INDEX push_subscriptions_pkey ON public.push_subscriptions USING btree (id);
 -- CREATE INDEX push_subscriptions_user_idx ON public.push_subscriptions USING btree (user_id);
@@ -6522,6 +7006,7 @@ end $function$;
 -- CREATE INDEX workout_routines_user_updated ON public.workout_routines USING btree (user_id, updated_at DESC);
 -- CREATE UNIQUE INDEX workout_session_feedback_pkey ON public.workout_session_feedback USING btree (session_id);
 -- CREATE INDEX workout_session_feedback_user_recent ON public.workout_session_feedback USING btree (user_id, created_at DESC);
+-- CREATE INDEX workout_sessions_auto_close_due ON public.workout_sessions USING btree (auto_close_at) WHERE ((status = 'active'::text) AND (auto_close_at IS NOT NULL));
 -- CREATE UNIQUE INDEX workout_sessions_one_active ON public.workout_sessions USING btree (user_id) WHERE (status = 'active'::text);
 -- CREATE UNIQUE INDEX workout_sessions_pkey ON public.workout_sessions USING btree (id);
 -- CREATE INDEX workout_sessions_program_progress ON public.workout_sessions USING btree (program_enrollment_id, program_week, program_session) WHERE (program_enrollment_id IS NOT NULL);
@@ -6534,3 +7019,4 @@ end $function$;
 -- CREATE UNIQUE INDEX xp_transactions_pkey ON public.xp_transactions USING btree (id);
 -- CREATE UNIQUE INDEX xp_transactions_source_unique ON public.xp_transactions USING btree (user_id, reason, source_type, source_id) WHERE (transaction_type = 'earn'::text);
 -- CREATE INDEX xp_transactions_user_recent ON public.xp_transactions USING btree (user_id, created_at DESC);
+-- CREATE UNIQUE INDEX year_goals_pkey ON public.year_goals USING btree (user_id, year);
