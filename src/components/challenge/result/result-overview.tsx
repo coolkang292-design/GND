@@ -60,8 +60,8 @@ export function ResultOverview({
             <div className="text-center">
               <p className="text-[12px] text-muted">종합 점수</p>
               <p
-                className={`font-mono leading-tight font-black ${
-                  (mine.scoreText ?? "").length > 7 ? "text-[17px]" : "text-[28px]"
+                className={`font-mono leading-tight font-black whitespace-nowrap ${
+                  (mine.scoreText ?? "").length > 7 ? "text-[17px]" : (mine.scoreText ?? "").length > 5 ? "text-[22px]" : "text-[28px]"
                 } ${mine.rank === 1 ? "text-gold" : "text-text"}`}
               >
                 {mine.scoreText ?? mine.overall.toFixed(1)}

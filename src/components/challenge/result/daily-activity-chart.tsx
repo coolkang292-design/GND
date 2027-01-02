@@ -8,7 +8,7 @@ const BW = 3.6;
 const H = 88;
 
 /**
- * 시안 `일별 활동` — 날마다 계획(회색)·실제(라임) 막대 한 쌍 + 말풍선.
+ * 시안 `일별 활동` — 날마다 계획(회색)·실제(강조색: 어둡게 라임, 밝게 검정) 막대 한 쌍 + 말풍선.
  * 높이 = 세트 수(계획 세트 / 완료 세트) — 계획과 실제가 같은 단위를 가진 유일한 값이다.
  * 말풍선 = 그날 계획 개수 · 운동 횟수(시안 `계획 1회 · 실제 1회`).
  * 처음엔 마지막 운동일이 선택돼 있다(시안처럼 말풍선이 떠 있는 상태).
@@ -33,7 +33,7 @@ export function DailyActivityChart({ bars }: { bars: DailyBar[] }) {
         >
           <p className="font-bold">{formatShortDay(picked.dayKey)}</p>
           <p className="flex items-center gap-1 text-muted">
-            <i className="inline-block h-1.5 w-1.5 rounded-full bg-faint" />
+            <i className="inline-block h-1.5 w-1.5 rounded-full bg-faint opacity-60" />
             계획 {picked.planCount}회
           </p>
           <p className="flex items-center gap-1 text-muted">

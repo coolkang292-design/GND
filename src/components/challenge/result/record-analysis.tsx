@@ -61,7 +61,7 @@ export function RecordAnalysis({ me, rewards, mode = "ended" }: { me: MyReport; 
           <h3 className="text-[15px] font-extrabold">일별 활동</h3>
           <div className="flex gap-3 text-[11px] text-muted">
             <span className="flex items-center gap-1">
-              <i className="inline-block h-2 w-2 rounded-full bg-faint" />
+              <i className="inline-block h-2 w-2 rounded-full bg-faint opacity-60" />
               계획
             </span>
             <span className="flex items-center gap-1">
