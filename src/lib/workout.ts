@@ -16,6 +16,8 @@ import {
   isIntervalBlockIndex,
   mergeRecentSessions,
   normalizeIntervalStartIndex,
+  recordedInterval,
+  TABATA_EXERCISE_COUNT,
 } from "@/lib/domain/tabata";
 import { firstWorkoutImagePath, workoutImageList } from "@/lib/domain/social";
 import {
@@ -904,11 +906,39 @@ export async function cancelWorkout(
 
 // ── 운동·세트 저장 (완료 시 일괄 기록) ───────────────────────────
 
+/**
+ * 기록에 저장할 종목 — 세트를 **하나도** 안 한 종목은 뺀다 (사용자 지시 2027-01-02).
+ *
+ * 예전엔 목록을 통째로 저장해, 계획만 하고 안 한 종목 이름이 달력·오늘 기록에 한 것처럼
+ * 남았다. 일부만 한 종목은 그대로 둔다(안 한 세트는 `is_completed = false`).
+ *
+ * ⚠️ `sortOrder`는 **목록에서의 원래 번호**다. 인터벌 위치(`interval_start_index`)가 시작할 때
+ *    이 번호로 굳어서, 앞 종목이 빠졌다고 당기면 블록이 밀린다. 번호가 비는 것은 정상이고,
+ *    읽는 쪽은 `recordedInterval`을 쓴다.
+ * ⚠️ 인터벌 블록 4종은 **한 덩어리**다 — 하나라도 했으면 다 두고, 통째로 안 했으면 다 뺀다.
+ */
+export function exercisesToRecord(
+  exercises: readonly LocalExercise[],
+  interval: { startIndex?: number | null } | null,
+): { exercise: LocalExercise; sortOrder: number }[] {
+  const start = interval ? normalizeIntervalStartIndex(interval.startIndex) : null;
+  const inBlock = (index: number) =>
+    start !== null && index >= start && index < start + TABATA_EXERCISE_COUNT;
+  const did = (exercise: LocalExercise) => exercise.sets.some((set) => set.done);
+  const didBlock = exercises.some((exercise, index) => inBlock(index) && did(exercise));
+  return exercises
+    .map((exercise, sortOrder) => ({ exercise, sortOrder }))
+    .filter(({ exercise, sortOrder }) => (inBlock(sortOrder) ? didBlock : did(exercise)));
+}
+
 export async function saveSessionExercises(
   sessionId: string,
-  exercises: LocalExercise[],
+  list: LocalExercise[],
+  interval: { startIndex?: number | null } | null = null,
 ): Promise<void> {
   const supabase = getSupabaseBrowserClient();
+  const recorded = exercisesToRecord(list, interval);
+  const exercises = recorded.map((item) => item.exercise);
 
   // 재시도에도 안전하도록 기존 행 제거 후 삽입 (세트는 cascade)
   const { error: delError } = await supabase
@@ -922,13 +952,13 @@ export async function saveSessionExercises(
   const { data: inserted, error: exError } = await supabase
     .from("workout_exercises")
     .insert(
-      exercises.map((ex, i) => ({
+      recorded.map(({ exercise: ex, sortOrder }) => ({
         session_id: sessionId,
         exercise_name: ex.name,
         exercise_type: ex.exerciseType,
         body_part: ex.bodyPart,
         measure: ex.measure,
-        sort_order: i,
+        sort_order: sortOrder,
       })),
     )
     .select("id");
@@ -1537,7 +1567,7 @@ export type CalendarSession = CompletedSession & {
   exerciseNames: string[];
   recordNote: string | null; // 🏅 기록 갱신 문구 (0018)
   tabataMinutes: number | null; // 🔥 타바타 코스 분수 (0019)
-  /** 인터벌 블록이 몇 번째부터인가 (0144). 없거나 null이면 0 — 옛 기록 */
+  /** `exerciseNames`에서 인터벌 블록이 시작하는 자리 (0145). 없거나 null이면 0 — 옛 기록 */
   intervalStartIndex?: number | null;
   /**
    * 이 세션에 붙은 사진 수 (0103) — `LatePhotoButton`을 그릴지 정한다.
@@ -1833,8 +1863,7 @@ export async function getCompletedSessions(
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((e) => e.exercise_name),
     recordNote: r.record_note ?? null,
-    tabataMinutes: r.tabata_minutes ?? null,
-    intervalStartIndex: r.interval_start_index ?? null,
+    ...recordedInterval(r.workout_exercises ?? [], r.tabata_minutes, r.interval_start_index),
     photoCount: workoutImageList(r.workout_images).length,
   }));
 }
@@ -1987,6 +2016,7 @@ export async function updateSessionCaption(
  */
 export async function getSessionCopySource(sessionId: string): Promise<{
   tabataMinutes: number | null;
+  intervalStartIndex: number | null;
   exerciseNames: string[];
   ownerId: string;
 } | null> {
@@ -1994,7 +2024,7 @@ export async function getSessionCopySource(sessionId: string): Promise<{
   const { data, error } = await supabase
     .from("workout_sessions")
     .select(
-      "id, user_id, tabata_minutes, workout_exercises(exercise_name, sort_order)",
+      "id, user_id, tabata_minutes, interval_start_index, workout_exercises(exercise_name, sort_order)",
     )
     .eq("id", sessionId)
     .maybeSingle();
@@ -2004,11 +2034,12 @@ export async function getSessionCopySource(sessionId: string): Promise<{
   const row = data as {
     user_id: string;
     tabata_minutes: number | null;
+    interval_start_index: number | null;
     workout_exercises: { exercise_name: string; sort_order: number }[] | null;
   };
 
   return {
-    tabataMinutes: row.tabata_minutes ?? null,
+    ...recordedInterval(row.workout_exercises ?? [], row.tabata_minutes, row.interval_start_index),
     exerciseNames: [...(row.workout_exercises ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((e) => e.exercise_name),

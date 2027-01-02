@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, newSet, type LocalExercise, type LocalSet, type WorkoutDraft } from "@/lib/workout";
+import { emptyDraft, exercisesToRecord, newSet, type LocalExercise, type LocalSet, type WorkoutDraft } from "@/lib/workout";
 import {
   autoCloseBasis,
   autoCloseTimes,
@@ -212,6 +212,19 @@ describe("저장할 기록 — 완료한 것과 직접 적은 것만", () => {
     const result = settle(d, [], true);
     expect(result).toMatchObject({ ok: true, durationSeconds: 1680, endedAtMs: S + 28 * m });
     expect(result.ok && result.exercises.map((e) => e.sets[0].done)).toEqual([true, true, true, true, true, false]);
+  });
+  it("저장할 때는 답한 인터벌이 남고, 안 한 종목과 안 했다고 답한 인터벌은 빠진다", () => {
+    const d = draft({
+      tabataMinutes: 8,
+      intervalStartIndex: 1,
+      exercises: [ex("벤치", "weight", [{ done: true, doneAtMs: S + 20 * m }]), ...block, ex("스쿼트", "weight", [{}])],
+    });
+    const recorded = (intervalDone: boolean) => {
+      const result = settle(d, [], intervalDone);
+      return result.ok && exercisesToRecord(result.exercises, { startIndex: 1 }).map((item) => item.exercise.name);
+    };
+    expect(recorded(true)).toEqual(["벤치", "a", "b", "c", "d"]);
+    expect(recorded(false)).toEqual(["벤치"]);
   });
   it("인터벌만 하다 안 끝냈으면 저장할 것이 없다", () =>
     expect(settle(draft({ tabataMinutes: 8, exercises: block }), [], false)).toEqual({

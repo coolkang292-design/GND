@@ -289,6 +289,34 @@ export function splitIntervalPlan<T>(
 }
 
 /**
+ * 저장된 기록에서 인터벌을 **실제로 했는지**와, 종목 이름 배열에서 블록이 시작하는 자리.
+ *
+ * 안 한 종목은 기록에 저장하지 않는다(`exercisesToRecord`, 2027-01-02). 그래서
+ * ① `sort_order`에 빈 번호가 생겨 시작 번호와 배열 자리가 다를 수 있고,
+ * ② 인터벌을 통째로 건너뛰면 블록 행이 없는데 세션의 `tabata_minutes`는 남는다
+ *    (시작할 때만 넣을 수 있는 칸이다) — 그때는 인터벌이 아닌 기록으로 읽는다.
+ */
+export function recordedInterval(
+  rows: readonly { sort_order: number }[],
+  tabataMinutes: number | null | undefined,
+  startIndex: number | null | undefined,
+): { tabataMinutes: number | null; intervalStartIndex: number | null } {
+  const skipped =
+    rows.length > 0 &&
+    !rows.some((row) => isIntervalBlockIndex(tabataMinutes, row.sort_order, startIndex));
+  if (tabataMinutes === null || tabataMinutes === undefined || skipped) {
+    return { tabataMinutes: null, intervalStartIndex: null };
+  }
+  return {
+    tabataMinutes,
+    intervalStartIndex:
+      startIndex === null || startIndex === undefined
+        ? null
+        : rows.filter((row) => row.sort_order < startIndex).length,
+  };
+}
+
+/**
  * 이 자리가 인터벌 블록인가.
  *
  * 인터벌 세션에서 자리(`sort_order`)를 모르면 **블록으로 본다.** 블록의

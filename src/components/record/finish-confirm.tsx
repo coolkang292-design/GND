@@ -45,7 +45,7 @@ export function FinishConfirm({
           안 한 세트가 {incomplete}개 남았어요
         </h2>
         <p id="finish-confirm-body" className="mt-2 text-[14px] break-keep text-muted">
-          한 것만 기록돼요. 이대로 끝낼까요?
+          한 것만 기록되고, 오늘 계획은 비워져요. 이대로 끝낼까요?
         </p>
         <button
           type="button"

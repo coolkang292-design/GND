@@ -16,11 +16,9 @@
  */
 import {
   datesNeedingMerge,
-  isGeneralPlan,
   mergePlanExercises,
   pickDayGeneralPlan,
   planDayMerge,
-  remainingAfterWorkout,
   settleOtherDayPlan,
 } from "@/lib/domain/day-plan";
 import { errorText } from "@/lib/domain/error-text";
@@ -28,7 +26,6 @@ import type { PlanExercise } from "@/lib/domain/workout-plan";
 import {
   createWorkoutPlan,
   deleteWorkoutPlan,
-  getWorkoutPlanById,
   getWorkoutPlansByDate,
   updateWorkoutPlan,
   type WorkoutPlan,
@@ -184,15 +181,6 @@ async function addToDayPlanNow(input: DayPlanAddInput): Promise<DayPlanAddResult
 }
 
 /**
- * - `deleted`: 계획을 지웠다 (다 했거나, 인터벌·프로그램 회차)
- * - `trimmed`: 안 한 종목만 남기고 고쳤다
- * - `kept`: 계획 종목을 하나도 안 해서 그대로 뒀다
- * - `gone`: 계획이 이미 없다
- * - `locked`: 지난 계획이라 DB가 막았다 — 기록으로 남는다. 실패가 아니다
- */
-export type SettlePlanResult = "deleted" | "trimmed" | "kept" | "gone" | "locked";
-
-/**
  * 지난 계획이라 쓰기가 막혔는가 (0116 `guard_past_workout_plan`).
  *
  * `PGRST116`은 RLS가 행을 가려 `.single()`이 0행을 받았을 때의 PostgREST 코드다 —
@@ -209,45 +197,46 @@ export function isPastPlanLocked(error: unknown): boolean {
 }
 
 /**
- * 운동을 완료한 뒤 묶인 계획을 정리한다 (사용자 결정 2026-10-13).
- * 예전에는 무조건 지웠다(`record/page.tsx` 완료 흐름).
+ * 기록 탭에서 운동을 끝내면 **그날 계획을 비운다** (사용자 지시 2027-01-02).
+ *
+ * 2026-10-13~12-31에는 안 한 종목을 계획에 남겼다("오전에 절반만"을 위해). 그런데 운동을
+ * 끝낸 뒤에도 안 한 종목이 운동 탭·달력에 잔영처럼 남아서, 끝내면 다 비우기로 바꿨다.
+ *
+ * - 묶인 계획(`boundPlanId`)은 종류·날짜와 상관없이 지운다 — 방금 한 그 계획이다
+ * - 안 한 **프로그램 회차**는 남긴다. 지우면 진행표에서 그 회차가 사라져 되살릴 길이 없다
+ * - 지난 계획 잠금(0116)은 정상이다 — 자정을 넘겨 끝낸 운동이면 계획은 그대로 남는다
+ *
+ * 하나가 실패해도 나머지는 지우고, 마지막에 첫 오류를 던진다. 돌려주는 값은 지운 수다.
  */
-export async function settlePlanAfterWorkout(
-  planId: string,
-  workout: { name: string; sets: { done: boolean }[] }[],
-): Promise<SettlePlanResult> {
-  const plan = await getWorkoutPlanById(planId);
-  if (!plan) return "gone";
-  try {
-    if (!isGeneralPlan(plan)) {
-      await deleteWorkoutPlan(plan.id);
-      return "deleted";
-    }
-    const remaining = remainingAfterWorkout(plan.exercises, workout);
-    if (remaining.length === 0) {
-      await deleteWorkoutPlan(plan.id);
-      return "deleted";
-    }
-    if (remaining.length === plan.exercises.length) return "kept";
-    await updateWorkoutPlan({
-      planId: plan.id,
-      sourceSessionId: plan.sourceSessionId,
-      exercises: remaining,
-      tabataMinutes: null,
-    });
-    return "trimmed";
-  } catch (error) {
-    // 자정 전에 시작한 운동을 자정 뒤에 끝내면 계획 날짜가 이미 어제다. 0116이 지난
-    // 계획의 수정·삭제를 막는 것은 정상 동작이고, 계획은 기록으로 남는다. 운동 저장은
-    // 이미 끝났으니 이걸 실패로 올리면 사용자에게 없는 오류를 보이게 된다
-    if (isPastPlanLocked(error)) return "locked";
-    throw error;
+export async function clearDayPlansAfterWorkout(input: {
+  userId: string;
+  planDate: string;
+  boundPlanId: string | null;
+}): Promise<number> {
+  const plans = await getWorkoutPlansByDate(input.userId, input.planDate);
+  const ids = new Set<string>();
+  if (input.boundPlanId) ids.add(input.boundPlanId);
+  for (const plan of plans) {
+    if (!plan.programEnrollmentId) ids.add(plan.id);
   }
+  let cleared = 0;
+  const failures: unknown[] = [];
+  for (const id of ids) {
+    try {
+      await deleteWorkoutPlan(id);
+      cleared += 1;
+    } catch (error) {
+      if (!isPastPlanLocked(error)) failures.push(error);
+    }
+  }
+  if (failures.length > 0) throw failures[0];
+  return cleared;
 }
 
 /**
- * 운동을 끝낸 뒤 **목록이 묶이지 않은** 그날 계획도 정리한다 (사용자 결정 2026-11-26).
- * 규칙은 `settleOtherDayPlan`. 묶인 계획(`excludeId`)은 `settlePlanAfterWorkout`이 맡는다.
+ * 챌린지 화면의 바로 달리기(`run-session.ts`) 뒤에 그날 계획에서 **한 종목만** 뺀다
+ * (2026-11-26). 규칙은 `settleOtherDayPlan`. 기록 탭은 `clearDayPlansAfterWorkout`을 쓴다 —
+ * 달리기 하나를 적었다고 저녁에 할 근력 계획까지 지우지 않는다.
  *
  * ⚠️ 최선 노력이다. 운동 저장은 이미 끝났다 — 계획 하나를 못 고쳤다고 완료 화면에 오류를
  *    띄우지 않는다. 지난 계획 잠금(0116)도 정상이라 조용히 넘긴다. 한 계획이 실패해도

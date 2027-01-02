@@ -334,8 +334,7 @@ import {
   addToDayPlan,
   consolidateDayPlans,
   isPastPlanLocked,
-  settleOtherDayPlans,
-  settlePlanAfterWorkout,
+  clearDayPlansAfterWorkout,
 } from "@/lib/day-plan-store";
 import { DailyQuestCard } from "@/components/record/daily-quest-card";
 import { EvolutionMissionCard } from "@/components/record/evolution-mission-card";
@@ -4239,7 +4238,7 @@ function WorkoutScreen({ userId }: { userId: string }) {
    * 퀘스트 하나로, 한 번에 이어서). 시트를 거치지 않는다: 퀘스트 카드가 이미 무엇을 할지 보여 줬고,
    * 몇 분을 할지는 인터벌 차례에 열리는 시트에서 다시 고를 수 있다.
    *
-   * - 목록이 묶인 계획(일반)은 그대로 묶어 둔다 — 인터벌 계획은 끝낸 뒤 `settleOtherDayPlans`가 정리한다
+   * - 목록이 묶인 계획(일반)은 그대로 묶어 둔다 — 인터벌 계획은 끝낸 뒤 `clearDayPlansAfterWorkout`이 지운다
    * - 이어하기 종목 중 목록에 이미 있는 이름은 빼고 붙인다(`followUpsNotInList`)
    * - 담기 전에 기다리던 계획 쓰기를 내보낸다 — 인터벌이 든 목록은 계획에 쓰지 않으므로
    *   (`decidePlanPush`), 0.6초 안에 고친 세트가 달력에 못 간다
@@ -4750,7 +4749,11 @@ function WorkoutScreen({ userId }: { userId: string }) {
         // 이미 닫혔으면 거절되는 것이 정상이라 넘어간다 — 진짜 문제는 아래 저장이 알려 준다
         await reportWorkoutActivity(draft.sessionId, closeBasis).catch(() => undefined);
       }
-      await saveSessionExercises(draft.sessionId, draft.exercises);
+      await saveSessionExercises(
+        draft.sessionId,
+        draft.exercises,
+        draft.tabataMinutes !== null ? { startIndex: draft.intervalStartIndex } : null,
+      );
       // 완료 + XP를 한 트랜잭션으로 처리한다(0022 complete_workout_v2).
       // finishWorkout는 이미 완료된 세션(0 XP 재종료 등)을 오류가 아니라
       // 조용한 성공으로 처리해, 종료 불가 상태에 갇히지 않게 한다.
@@ -4803,38 +4806,18 @@ function WorkoutScreen({ userId }: { userId: string }) {
         setResultPhotoCount(0);
         setResultPhotoDone(false);
       }
-      let planCleanupFailed = false;
-      if (draft.scheduledPlanId) {
-        try {
-          // 세트를 하나도 안 한 종목은 오늘 계획에 남긴다 (사용자 결정 2026-10-13).
-          // 자정을 넘겨 끝낸 운동이면 계획이 잠겨 있다("locked") — 실패가 아니다.
-          // 인터벌·프로그램 회차 계획은 예전처럼 통째로 지운다(`settlePlanAfterWorkout`)
-          await settlePlanAfterWorkout(draft.scheduledPlanId, draft.exercises);
-        } catch {
-          planCleanupFailed = true;
-        }
-      }
-      // 묶이지 않은 그날 계획도 한 종목만 뺀다 (2026-11-26) — 퀘스트(제안)로 운동했거나
-      // 일반+인터벌을 한 번에 했으면 다른 계획이 달력에 "예정"으로 남았다. 규칙은 `settleOtherDayPlan`.
+      // 끝내면 그날 계획을 비운다 — 안 한 종목도 남기지 않는다 (사용자 지시 2027-01-02).
       // 날짜는 **시작한 날**이다 — 자정을 넘겨 끝냈다고 새 날 계획을 지우면 안 된다.
-      // 최선 노력이라 실패해도 완료 흐름은 그대로 간다(안내도 띄우지 않는다)
+      let planCleanupFailed = false;
       try {
-        await settleOtherDayPlans({
+        await clearDayPlansAfterWorkout({
           userId,
           planDate: dayKey(new Date(draft.startedAtMs ?? Date.now()), resolveTimeZone()),
-          excludeId: draft.scheduledPlanId,
-          regular: withoutIntervalBlock(
-            draft.tabataMinutes,
-            draft.exercises,
-            draft.intervalStartIndex,
-          ),
-          intervalBlock:
-            draft.tabataMinutes !== null
-              ? splitIntervalPlan(draft.exercises, draft.intervalStartIndex).block
-              : null,
+          boundPlanId: draft.scheduledPlanId,
         });
       } catch (error) {
-        console.warn("[plan-sync] 운동 뒤 오늘 계획 정리 실패", error);
+        console.warn("[plan-sync] 운동 뒤 오늘 계획 비우기 실패", error);
+        planCleanupFailed = true;
       }
       const recapExercises = withoutIntervalBlock(
         draft.tabataMinutes,
