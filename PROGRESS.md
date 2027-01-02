@@ -1,6 +1,8 @@
 # GND 진행 기록 (새 세션 시작용)
 
-## 2027-01-02 — 종료를 안 누른 운동을 자동으로 닫는다 (feat/workout-auto-close, **DB 0185·0186 적용됨(1/2) · 0187·0188 미적용 · 앱 미배포**)
+## 2027-01-02 — 종료를 안 누른 운동을 자동으로 닫는다 (feat/workout-auto-close, **DB 0185·0186 적용됨(1/2) · 0187·0188 미적용 · 앱 배포됨(1/2)**)
+
+- **배포(1/2 12:13)**: `git archive` 복사본 → `vercel --prod --scope gnd4`. 운영 `/api/version` = `5635f1a8`(archive), 번들에 "종료를 안 눌러서 운동을 닫아 뒀어요"·`report_workout_activity`·`complete_auto_closed_workout` 있음. **자동으로 닫는 예약(0188)은 아직 꺼져 있다** — 신호가 실제로 쌓이는지 본 뒤 승인받아 켠다. 업데이트 공지 발송 안 함. [미검증] 실제 폰에서 신호 전송·확인 창, 서버가 실제로 닫는 순간.
 
 - 계기: 친구 화면에 "281분째 운동 중". 설계 `docs/superpowers/specs/2027-01-02-workout-auto-close-design.md`, 계획 `docs/superpowers/plans/2027-01-02-workout-auto-close.md`.
 - 규칙(`domain/auto-close.ts` = 0185의 `report_workout_activity`, 숫자가 두 곳에 있다): 근력 마지막 동작 + 60분에 닫음. 유산소·인터벌은 시작 + 목표 + 30분에 묻고 + 60분에 닫음, 목표가 없으면 2시간/3시간. "아직 하는 중"은 답한 때부터 60분/90분. 신호가 없는 운동은 서버가 안 닫는다.
