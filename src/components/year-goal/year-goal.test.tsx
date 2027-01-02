@@ -153,3 +153,16 @@ describe("진행 카드", () => {
     expect(screen.queryByRole("button", { name: "나중에 정할게" })).toBeNull();
   });
 });
+
+describe("올해 목표 막대 색", () => {
+  it("버튼색(accent)이 아니라 다른 진행 막대와 같은 막대색을 쓴다 — 흰 바탕에서 라임은 안 보인다", async () => {
+    m.getYearGoal.mockResolvedValue({ workoutDays: 160, distanceKm: 360 });
+    render(<YearGoalCard userId="u" />);
+    const bars = await screen.findAllByRole("progressbar");
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar.classList.contains("bg-surface-3")).toBe(true);
+      expect(bar.firstElementChild!.classList.contains("bg-accent-fill")).toBe(true);
+    }
+  });
+});
