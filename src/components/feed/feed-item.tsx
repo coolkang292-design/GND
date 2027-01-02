@@ -114,7 +114,7 @@ export function WorkoutSummary({
       {cells.length > 0 && (
         <div
           className="grid divide-x divide-line rounded-card-sm border border-line bg-surface-2/60 py-2.5"
-          style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${cells.length}, auto)` }}
         >
           {cells.map((c) => (
             <div key={c.key} className="flex min-w-0 items-center justify-center gap-2 px-1.5">
