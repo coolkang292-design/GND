@@ -1,5 +1,13 @@
 # GND 진행 기록 (새 세션 시작용)
 
+## 2027-01-02 — 디자인 통일: 라임 + 검정 (feat/design-consistency, DB 변경 없음, **앱 배포됨(1/2)**)
+
+- 사용자 지시로 색·막대·글자 크기·누르는 넓이·문구를 통일했다. 계획과 근거는 `docs/superpowers/plans/2027-01-02-design-consistency.md`.
+- 규칙: 라임 `bg-accent`는 누르는 곳과 지금 있는 탭에만. 밝은 화면의 `--accent-text`·`--accent-fill`은 `#171a17`, 어두운 화면 색은 그대로. 진행 막대는 `ui/progress-bar.tsx` 하나만 쓴다(시험이 지킨다).
+- **배포(1/2 13:30)**: `git archive` 복사본 → `vercel --prod --scope gnd4`. 운영 `/api/version` = `576c4a6a`(archive), 새 색·새 오류 문구·새 소식 있음, 옛 초록·옛 오류 문구 0건. 업데이트 공지 발송 안 함.
+- 확인: 픽스처 A·B로 콕·좋아요·댓글 양쪽 화면. 안 고친 기존 문제 — 댓글 직후 내 이름이 `땀짝`, 좋아요 알림 둘째 줄이 `like`.
+- [미검증] 챌린지 만들기의 목표 설정 단계, global-error, 실제 iPhone.
+
 ## 2027-01-02 — 종료를 안 누른 운동을 자동으로 닫는다 (feat/workout-auto-close, **DB 0185·0186 적용됨(1/2) · 0187·0188 미적용 · 앱 배포됨(1/2)**)
 
 - **배포(1/2 12:13)**: `git archive` 복사본 → `vercel --prod --scope gnd4`. 운영 `/api/version` = `5635f1a8`(archive), 번들에 "종료를 안 눌러서 운동을 닫아 뒀어요"·`report_workout_activity`·`complete_auto_closed_workout` 있음. **자동으로 닫는 예약(0188)은 아직 꺼져 있다** — 신호가 실제로 쌓이는지 본 뒤 승인받아 켠다. 업데이트 공지 발송 안 함. [미검증] 실제 폰에서 신호 전송·확인 창, 서버가 실제로 닫는 순간.
